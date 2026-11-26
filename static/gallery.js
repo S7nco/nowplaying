@@ -41,12 +41,12 @@ let playing = true;
 
 const FAV_KEY = "nowplaying-favorites";
 let favorites = new Set();
-try { favorites = new Set(JSON.parse(localStorage.getItem(FAV_KEY) || "[]")); } catch (e) {}
+try { favorites = new Set(JSON.parse(localStorage.getItem(FAV_KEY) || "[]")); } catch (e) { }
 
 // Adds or removes one theme on the server, then shows the server's full list,
 // which also picks up anything another gallery tab changed
 function saveFavorite(name, on) {
-    try { localStorage.setItem(FAV_KEY, JSON.stringify([...favorites])); } catch (e) {}
+    try { localStorage.setItem(FAV_KEY, JSON.stringify([...favorites])); } catch (e) { }
     fetch("/favorites/" + encodeURIComponent(name), { method: on ? "PUT" : "DELETE" })
         .then(r => r.ok ? r.json() : Promise.reject())
         .then(applyServerFavorites)
@@ -56,7 +56,7 @@ function saveFavorite(name, on) {
 // Replaces this tab's favorites with the server's list and redraws the stars
 function applyServerFavorites(list) {
     favorites = new Set(list);
-    try { localStorage.setItem(FAV_KEY, JSON.stringify(list)); } catch (e) {}
+    try { localStorage.setItem(FAV_KEY, JSON.stringify(list)); } catch (e) { }
     document.querySelectorAll(".fav").forEach(b =>
         styleStar(b, favorites.has(b.dataset.name))
     );
@@ -65,22 +65,22 @@ function applyServerFavorites(list) {
 }
 
 function saveFavorites() {
-    try { localStorage.setItem(FAV_KEY, JSON.stringify([...favorites])); } catch (e) {}
+    try { localStorage.setItem(FAV_KEY, JSON.stringify([...favorites])); } catch (e) { }
     fetch("/favorites", {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify([...favorites]),
-    }).catch(() => {});
+    }).catch(() => { });
 }
 
 async function loadFavorites() {
-    try { 
+    try {
         const res = await fetch("/favorites", { cache: "no-store" });
         const state = await res.json();
         if (state.saved) {
             // there is a saved favorites.json: the server's list is the truth
             favorites = new Set(state.list);
-            try { localStorage.setItem(FAV_KEY, JSON.stringify(state.list)); } catch (e) {}
+            try { localStorage.setItem(FAV_KEY, JSON.stringify(state.list)); } catch (e) { }
         } else if (favorites.size > 0) {
             // no saved file (fresh folder): this browser's stars go up to the server
             saveFavorites();
@@ -88,7 +88,7 @@ async function loadFavorites() {
             // nothing anywhere: show the default list from config.toml
             favorites = new Set(state.list);
         }
-    } catch {}
+    } catch { }
 }
 
 // Coming back to this tab or window: pick up stars changed in another tab or browser
@@ -99,7 +99,7 @@ async function refreshFavorites() {
         if (!state.saved) return; // nothing saved yet: keep what this tab shows
         const same = state.list.length === favorites.size && state.list.every(n => favorites.has(n));
         if (!same) applyServerFavorites(state.list);
-    } catch {}
+    } catch { }
 }
 document.addEventListener("visibilitychange", () => {
     if (document.visibilityState === "visible") refreshFavorites();
@@ -131,7 +131,7 @@ function toggleFavorite(name) {
 function applyPlaying(frame) {
     try {
         frame.contentWindow.setPreviewPaused?.(!playing);
-    } catch (e) {}
+    } catch (e) { }
 }
 
 function applyPlayingAll() {
@@ -151,11 +151,11 @@ let pumping = false;
 function pump() {
     if (pumping) return;
     pumping = true;
-   const timer = setInterval(() => {
-    const view = loadQueue.shift();
-    if (!view) { clearInterval(timer); pumping = false; return; }
-    if (view.isConnected) loadView(view);
-   }, LOAD_GAP);
+    const timer = setInterval(() => {
+        const view = loadQueue.shift();
+        if (!view) { clearInterval(timer); pumping = false; return; }
+        if (view.isConnected) loadView(view);
+    }, LOAD_GAP);
 }
 
 function loadView(view) {
@@ -207,7 +207,7 @@ function clearViews(container) {
 
 // Waits for the overlay inside the frame to start, then sizes the card around it
 // and re-sizes it whenever the overlay's size changes (fonts loading, a new song's text)
-function whenReady (frame, view) {
+function whenReady(frame, view) {
     frame.addEventListener("load", () => {
         const win = frame.contentWindow;
         const ready = () => {
@@ -243,19 +243,19 @@ function readTags(frame) {
     const tags = [];
     if (setting("--popup") === "1") tags.push("popup");
     if (shown("eq")) tags.push("equalizer");
-    if(setting("--spectrum") === "1" || setting("--ring-bars")) tags.push("music reactive");
-    if(shown("artwork")) tags.push("cover");
-    if(shown("progress")) tags.push("progress bar");
-    if(shown("time")) tags.push("time");
-    if(shown("album")) tags.push("album");
-    if(shown("line")) tags.push("one line");
+    if (setting("--spectrum") === "1" || setting("--ring-bars")) tags.push("music reactive");
+    if (shown("artwork")) tags.push("cover");
+    if (shown("progress")) tags.push("progress bar");
+    if (shown("time")) tags.push("time");
+    if (shown("album")) tags.push("album");
+    if (shown("line")) tags.push("one line");
     return tags;
 }
 
 function showTags(frame, view) {
     if (!frame.isConnected) return;
     const box = view.parentElement.querySelector(".tags");
-    box.replaceChildren(box.querySelector(".size"), ...readTags(frame).map(t => 
+    box.replaceChildren(box.querySelector(".size"), ...readTags(frame).map(t =>
         el("span", { className: "tag" }, t)));
 }
 
@@ -272,7 +272,7 @@ function layout(view) {
     const s = Number(view.dataset.urlScale) || 1;
     const obsW = Math.ceil((r.width + r.left * 2) * s);
     const obsH = Math.ceil((r.height + r.top * 2) * s);
-    view.dataset.obsSize = `${obsW}×${obsH}`; 
+    view.dataset.obsSize = `${obsW}×${obsH}`;
     const sizeTag = view.parentElement.querySelector(".size");
     if (sizeTag) sizeTag.textContent = `${obsW}×${obsH}`;
 
@@ -430,7 +430,7 @@ function openBig(name, fromHistory = false) {
         const win = e.detail.contentWindow;
         const isPopup = win.getComputedStyle(win.document.documentElement).getPropertyValue("--popup").trim() === "1";
         replayBtn.hidden = !isPopup;
-        replayBtn.onclick = () =>  win.replayPopup?.();
+        replayBtn.onclick = () => win.replayPopup?.();
     }, { once: true });
 
     // the URL to paste into OBS; click the box to select it all
@@ -577,7 +577,7 @@ function scanTheme(name) {
         const finish = () => {
             clearTimeout(timer);
             let tags = [];
-            try { tags = readTags(frame); } catch {}
+            try { tags = readTags(frame); } catch { }
             frame.remove();
             resolve(tags);
         };
@@ -639,7 +639,7 @@ function showTagChips() {
 function renderFavorites(rebuild = false) {
     const box = document.getElementById("favorites");
     const known = allThemeNames();
-    const wanted = (filter === "all" || filter === "favorites") 
+    const wanted = (filter === "all" || filter === "favorites")
         ? [...favorites].filter(n => known.includes(n) && matches(n)).sort(byName)
         : [];
 
@@ -656,7 +656,7 @@ function renderFavorites(rebuild = false) {
         }
         return;
     }
-    
+
     box.querySelector(".empty")?.remove();
     let grid = box.querySelector(".grid");
     if (!grid) {
@@ -760,14 +760,14 @@ function setPreviewBg(name) {
     document.body.dataset.bg = name;
     document.querySelectorAll(".sw").forEach(c =>
         c.classList.toggle("on", c.dataset.bg === name));
-    try { localStorage.setItem(BG_KEY, name); } catch (e) {}
+    try { localStorage.setItem(BG_KEY, name); } catch (e) { }
 }
 
-document.querySelectorAll(".sw").forEach(chip => 
+document.querySelectorAll(".sw").forEach(chip =>
     chip.addEventListener("click", () => setPreviewBg(chip.dataset.bg)));
 
 let savedBg = "dark";
-try { savedBg = localStorage.getItem(BG_KEY) || "dark"; } catch (e) {}
+try { savedBg = localStorage.getItem(BG_KEY) || "dark"; } catch (e) { }
 setPreviewBg(savedBg);
 
 fetch("/themes.json")

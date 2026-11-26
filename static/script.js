@@ -1,16 +1,16 @@
- // ============================================================
- // Now Playing Overlay
- // Sections: Settings, Page Elements, State, Theme Loading,
- //           Helpers, Progress Bar, Data Polling, Marquee Text,
- //           Equalizer, Ring of Bars, Popup mode, Start
- //
- // ============================================================
+// ============================================================
+// Now Playing Overlay
+// Sections: Settings, Page Elements, State, Theme Loading,
+//           Helpers, Progress Bar, Data Polling, Marquee Text,
+//           Equalizer, Ring of Bars, Popup mode, Start
+//
+// ============================================================
 
- // ============================================================
- // Settings
- // ============================================================
+// ============================================================
+// Settings
+// ============================================================
 
- // Load the theme chosen in the URL (?theme=name), defaulting to the default theme if not specified
+// Load the theme chosen in the URL (?theme=name), defaulting to the default theme if not specified
 const params = new URLSearchParams(window.location.search);
 
 // Where the server lives (works from OBS, a browser, or another device)
@@ -49,7 +49,7 @@ const artworkEl = document.getElementById("artwork");
 const stationEl = document.getElementById("station");
 const eqEl = document.getElementById("eq");
 const eqBars = document.querySelectorAll("#eq span");
-const progressEl = document.getElementById("progress-bar"); 
+const progressEl = document.getElementById("progress-bar");
 const elapsedEl = document.getElementById("time-elapsed");  // may not exist in every theme
 const totalEl = document.getElementById("time-total");      // may not exist in every theme
 
@@ -111,7 +111,7 @@ async function fetchThemeFolders() {
         try {
             const res = await fetch(`${API}/themes.json`, { cache: "no-store" });
             if (res.ok) return await res.json();
-        } catch (e) {}
+        } catch (e) { }
         await new Promise(resolve => setTimeout(resolve, 1000));
     }
 }
@@ -127,7 +127,7 @@ async function loadTheme(name) {
     const href = `themes/${found.folder}/${found.theme}.css`;
     let tries = 0;
     themeLink.addEventListener("load", start, { once: true });
-    themeLink.addEventListener("error", () => { 
+    themeLink.addEventListener("error", () => {
         tries++;
         if (tries >= 5) { start(); return; }    // the file really can't be loaded: use the base style
         // a new address, because setting the same one again wouldn't load it again
@@ -139,7 +139,7 @@ async function loadTheme(name) {
 // Optional page background from the URL (?bg=black). Black in a browser, none inside OBS.
 function applyBackground() {
     const bg = params.get("bg") || (window.obsstudio ? null : "black");
-    if (bg && CSS.supports("color", bg)) document.body.style.background = bg; 
+    if (bg && CSS.supports("color", bg)) document.body.style.background = bg;
 }
 
 // Optional size from the URL (?scale=1.5)
@@ -206,7 +206,7 @@ function estimatedPosition() {
 // Takes the server's latest data and re-anchors the estimate when needed
 function syncProgress(data) {
     // Nothing playing: no song at all
-    if (!data.title) { 
+    if (!data.title) {
         lastKnownDuration = 0;
         lastTrack = null;
         isPlaying = false;
@@ -220,7 +220,7 @@ function syncProgress(data) {
     const trackChanged = trackKey !== lastTrack;
     const playing = data.playing === true;
     const stateChanged = trackChanged || playing !== isPlaying;
-    
+
     // Live radio and streams have no end time: no progress bar, but still playing and still popping up
     const live = data.position == null || !(data.duration > 0);
     if (live) {
@@ -280,7 +280,7 @@ function updateArtwork(data) {
             overlayEl.style.removeProperty("--cover");
             artworkEl.removeAttribute("src");
         }
-        return; 
+        return;
     }
 
     const src = data.artwork.startsWith("/") ? API + data.artwork : data.artwork;
@@ -310,8 +310,8 @@ function updateNowPlaying() {
     if (socketOpen) return;
     fetch(`${API}/nowplaying`)
         .then(response => response.json())
-       .then(applyNowPlaying)
-       .catch(console.error);
+        .then(applyNowPlaying)
+        .catch(console.error);
 }
 
 // ============================================================
@@ -336,13 +336,13 @@ function setMarquee(id, text) {
         const speed = cssNumber("--marquee-speed", MARQUEE_SPEED, 0.1, 10000);
         const pause = cssNumber("--marquee-pause", MARQUEE_PAUSE, 0, 600);
         const scroll = (span.offsetWidth / 2) / speed;
-        const total = scroll + pause; 
+        const total = scroll + pause;
         span.animate([
             { transform: "translateX(0)" },
             { transform: "translateX(0)", offset: pause / total },
             { transform: "translateX(-50%)" }
         ], { duration: total * 1000, iterations: Infinity });
-            
+
         el.classList.add("scrolling");
     }
 }
@@ -396,7 +396,7 @@ function updateSpectrum() {
     fetch(`${API}/spectrum`)
         .then(response => response.json())
         .then(data => applySpectrum(data.levels))
-        .catch(() => {});   //ignore errors while the server restarts
+        .catch(() => { });   //ignore errors while the server restarts
 }
 
 let socket = null;
@@ -414,7 +414,7 @@ function connectSocket() {
             applySpectrum(msg.levels);
         }
     };
-    socket.onclose = () => { 
+    socket.onclose = () => {
         socketOpen = false;
         setTimeout(connectSocket, 2000);
     };
@@ -444,7 +444,7 @@ function updateRing() {
     const n = ringBars.length;
     ringBars.forEach((bar, i) => {
         const t = Math.abs((i / n) * 2 - 1);
-        const pos = t * (eqLevels.length - 1 );
+        const pos = t * (eqLevels.length - 1);
         const lo = Math.floor(pos);
         const hi = Math.min(lo + 1, eqLevels.length - 1);
         const v = eqLevels[lo] + (eqLevels[hi] - eqLevels[lo]) * (pos - lo);
@@ -487,7 +487,7 @@ function showPopup(albumText) {
         overlayEl.dataset.phase = "hidden";
     }, cardMs + cfg.showMs));
 
-     // a gallery preview comes back after the popup ends, so it doesn't stay blank
+    // a gallery preview comes back after the popup ends, so it doesn't stay blank
     if (PREVIEW) popupTimers.push(setTimeout(() => {
         overlayEl.dataset.phase = "track";
     }, cardMs + cfg.showMs + 1200));

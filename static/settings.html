@@ -1,105 +1,114 @@
 <!DOCTYPE html>
 <html lang="en">
-    <head>
-        <meta charset="UTF-8">
-        <meta name="viewport" content="width=device-width, initial-scale=1.0">
-        <title>Now Playing: Settings</title>
-        <link rel="stylesheet" href="gallery.css">
-        <link rel="stylesheet" href="settings.css">
-    </head>
-    <body>
-        <h1>Settings</h1>
-        <p class="sub">Changes are saved to config.toml as you make them. <a href="gallery.html">Theme Gallery</a></p>
-        <div id="notice" class="notice" hidden></div>
 
-        <section class="panel">
-            <h2>Equalizer</h2>
-            <p class="hint">Play some music and adjust until the bars look right: near the top on loud parts, low on quiet parts.</p>
-            <div id="bars" class="bars"></div>
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Now Playing: Settings</title>
+    <link rel="stylesheet" href="gallery.css">
+    <link rel="stylesheet" href="settings.css">
+</head>
 
-            <label class="slider">
-                <span>Ceiling <small>A bar is full at this level</small></span>
-                <input type="range" id="eq_ceil_db" min="-60" max="0" step="1">
-                <output></output>
-            </label>
-            <label class="slider">
-                <span>Floor <small>A bar is empty at this level</small></span>
-                <input type="range" id="eq_floor_db" min="-120" max="-30" step="1">
-                <output></output>
-            </label>
-            <label class="slider">
-                <span>Tilt <small>Boost for the higher bars (right side)</small></span>
-                <input type="range" id="eq_tilt_db" min="0" max="8" step="0.5">
-                <output></output>
-            </label>
+<body>
+    <h1>Settings</h1>
+    <p class="sub">Changes are saved to config.toml as you make them. <a href="gallery.html">Theme Gallery</a></p>
+    <div id="notice" class="notice" hidden></div>
 
-            <div class="row-end">
-                <button id="eq-reset" class="chip">Reset to defaults</button>
-                <span id="eq-status" class="status"></span>
-            </div>
-        </section>
+    <section class="panel">
+        <h2>Equalizer</h2>
+        <p class="hint">Play some music and adjust until the bars look right: near the top on loud parts, low on quiet
+            parts.</p>
+        <div id="bars" class="bars"></div>
 
-        <section class="panel">
-            <h2>Players</h2>
-            <p class="hint">Now Playing shows whichever of these is playing. Each needs part of its media ID (to find its song) and its process name (for the equalizer; see Task Manager &gt; Details).</p>
-            <div class="player-head"><span>Media ID contains</span><span>Process Name</span><span></span></div>
-            <div id="players"></div>
-            <div class="row-end">
-                <button id="player-add" class="chip">+ Add Player</button>
-                <span id="players-status" class="status"></span>
-            </div>
+        <label class="slider">
+            <span>Ceiling <small>A bar is full at this level</small></span>
+            <input type="range" id="eq_ceil_db" min="-60" max="0" step="1">
+            <output></output>
+        </label>
+        <label class="slider">
+            <span>Floor <small>A bar is empty at this level</small></span>
+            <input type="range" id="eq_floor_db" min="-120" max="-30" step="1">
+            <output></output>
+        </label>
+        <label class="slider">
+            <span>Tilt <small>Boost for the higher bars (right side)</small></span>
+            <input type="range" id="eq_tilt_db" min="0" max="8" step="0.5">
+            <output></output>
+        </label>
 
-            <h3>Detected Right Now</h3>
-            <p class="hint">Media apps Windows can see at the moment. Start playing something in a player to make it show up here.</p>
-            <ul id="detected" class="detected"></ul>
-        </section>
+        <div class="row-end">
+            <button id="eq-reset" class="chip">Reset to defaults</button>
+            <span id="eq-status" class="status"></span>
+        </div>
+    </section>
 
-        <section class="panel">
-            <h2>Network</h2>
-            <p class="hint">Who can open the overlay. If OBS runs on this PC, "This PC only" is all you need.</p>
-            <label class="choice">
-                <input type="radio" name="bind" value="127.0.0.1">
-                <span>This PC only <small>Safest. OBS and browsers on this PC.</small></span>
-            </label>
-            <label class="choice">
-                <input type="radio" name="bind" value="0.0.0.0">
-                <span>Other devices on my network too <small>OBS on a second PC, a phone or a tablet. Settings can still only be changed on this PC.</small></span>
-            </label>
-            <label class="choice" id="bind-custom-row" hidden>
-                <input type="radio" name="bind" id="bind-custom">
-                <span>Set in config.toml: <code id="bind-custom-value"></code></span>
-            </label>
-            <p id="network-url" class="hint" hidden></p>
+    <section class="panel">
+        <h2>Players</h2>
+        <p class="hint">Now Playing shows whichever of these is playing. Each needs part of its media ID (to find its
+            song) and its process name (for the equalizer; see Task Manager &gt; Details).</p>
+        <div class="player-head"><span>Media ID contains</span><span>Process Name</span><span></span></div>
+        <div id="players"></div>
+        <div class="row-end">
+            <button id="player-add" class="chip">+ Add Player</button>
+            <span id="players-status" class="status"></span>
+        </div>
 
-            <label class="field">
-                <span>Port <small>Change it if another app already uses this one. OBS sources need the new address afterwards.</small></span>
-                <input type="number" id="port" min="1" max="65535">
-            </label>
+        <h3>Detected Right Now</h3>
+        <p class="hint">Media apps Windows can see at the moment. Start playing something in a player to make it show up
+            here.</p>
+        <ul id="detected" class="detected"></ul>
+    </section>
 
-            <h3>Other names for this PC</h3>
-            <p class="hint">Only needed if other devices reach this PC by another name, like desktop-abc.lan from your router. This PC's own name and addresses always work.</p>
-            <div id="hosts"></div>
-            <div class="row-end">
-                <button id="host-add" class="chip">+ Add Name</button>
-                <span id="network-status" class="status"></span>
-            </div>
+    <section class="panel">
+        <h2>Network</h2>
+        <p class="hint">Who can open the overlay. If OBS runs on this PC, "This PC only" is all you need.</p>
+        <label class="choice">
+            <input type="radio" name="bind" value="127.0.0.1">
+            <span>This PC only <small>Safest. OBS and browsers on this PC.</small></span>
+        </label>
+        <label class="choice">
+            <input type="radio" name="bind" value="0.0.0.0">
+            <span>Other devices on my network too <small>OBS on a second PC, a phone or a tablet. Settings can still
+                    only be changed on this PC.</small></span>
+        </label>
+        <label class="choice" id="bind-custom-row" hidden>
+            <input type="radio" name="bind" id="bind-custom">
+            <span>Set in config.toml: <code id="bind-custom-value"></code></span>
+        </label>
+        <p id="network-url" class="hint" hidden></p>
 
-            <div id="restart-box" class="restart" hidden>
-                <span>Restart Now Playing to use the new port or network setting.</span>
-                <button id="restart" class="chip">Restart Now</button>
-            </div>
-        </section>
+        <label class="field">
+            <span>Port <small>Change it if another app already uses this one. OBS sources need the new address
+                    afterwards.</small></span>
+            <input type="number" id="port" min="1" max="65535">
+        </label>
 
-        <section class="panel">
-            <h2>Startup</h2>
-            <label class="choice">
-                <input type="checkbox" id="startup">
-                <span>Start with Windows <small>Starts in the tray when you sign in.</small></span>
-            </label>
-            <p id="startup-note" class="hint" hidden></p>
-            <span id="startup-status" class="status"></span>
-        </section>
+        <h3>Other names for this PC</h3>
+        <p class="hint">Only needed if other devices reach this PC by another name, like desktop-abc.lan from your
+            router. This PC's own name and addresses always work.</p>
+        <div id="hosts"></div>
+        <div class="row-end">
+            <button id="host-add" class="chip">+ Add Name</button>
+            <span id="network-status" class="status"></span>
+        </div>
 
-    <script src="settings.js"></script> 
-    </body>
+        <div id="restart-box" class="restart" hidden>
+            <span>Restart Now Playing to use the new port or network setting.</span>
+            <button id="restart" class="chip">Restart Now</button>
+        </div>
+    </section>
+
+    <section class="panel">
+        <h2>Startup</h2>
+        <label class="choice">
+            <input type="checkbox" id="startup">
+            <span>Start with Windows <small>Starts in the tray when you sign in.</small></span>
+        </label>
+        <p id="startup-note" class="hint" hidden></p>
+        <span id="startup-status" class="status"></span>
+    </section>
+
+    <script src="settings.js"></script>
+</body>
+
 </html>

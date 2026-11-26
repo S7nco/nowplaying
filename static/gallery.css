@@ -7,21 +7,31 @@
 :root {
     color-scheme: dark;
 
-    --bg: #12141a;              /* page */
-    --panel: #1a1d26;           /* cards, inputs */
-    --line: #2a2e3a;            /* borders */
-    --line-strong: #3a4052;     /* button borders, hovered card */
-    --hover: #232838;           /* button hover, tags */
+    --bg: #12141a;
+    /* page */
+    --panel: #1a1d26;
+    /* cards, inputs */
+    --line: #2a2e3a;
+    /* borders */
+    --line-strong: #3a4052;
+    /* button borders, hovered card */
+    --hover: #232838;
+    /* button hover, tags */
     --text: #e6e8ee;
-    --muted: #8d93a3;           /* secondary text */
-    --subtle: #9aa3b8;          /* tag text, close button */
-    --accent: #b9cdf5;          /* selected chip / swatch */
+    --muted: #8d93a3;
+    /* secondary text */
+    --subtle: #9aa3b8;
+    /* tag text, close button */
+    --accent: #b9cdf5;
+    /* selected chip / swatch */
     --accent-bg: #25304a;
     --accent-line: #4d6aa8;
     --star: #f5c542;
 }
 
-* { box-sizing: border-box; }
+* {
+    box-sizing: border-box;
+}
 
 body {
     margin: 0;
@@ -31,17 +41,50 @@ body {
     font: 15px/1.5 system-ui, "Segoe UI", sans-serif;
 }
 
-h1 { margin: 0 0 4px; font-size: 22px; font-weight: 600; }
-h2 { margin: 26px 0 10px; font-size: 13px; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); }
-.sub { margin: 0 0 18px; color: var(--muted); font-size: 13px; }
-.count { margin: 6px 0 4px; color: var(--muted); font-size: 13px; }
-.empty { padding: 8px 0; color: #6a7080; font-size: 13px; }
+h1 {
+    margin: 0 0 4px;
+    font-size: 22px;
+    font-weight: 600;
+}
+
+h2 {
+    margin: 26px 0 10px;
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--muted);
+}
+
+.sub {
+    margin: 0 0 18px;
+    color: var(--muted);
+    font-size: 13px;
+}
+
+.count {
+    margin: 6px 0 4px;
+    color: var(--muted);
+    font-size: 13px;
+}
+
+.empty {
+    padding: 8px 0;
+    color: #6a7080;
+    font-size: 13px;
+}
 
 /* ============================================================
    Toolbar: search, filter chips, play/pause, background swatches
    ============================================================ */
 
-.bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 8px; }
+.bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 8px;
+}
 
 input[type=search] {
     flex: 1;
@@ -64,45 +107,151 @@ input[type=search] {
     font-size: 13px;
     cursor: pointer;
 }
-.chip.on { background: var(--accent-bg); border-color: var(--accent-line); color: var(--accent); }
-.chip .n { margin-left: 6px; color: var(--muted); font-variant-numeric: tabular-nums; }
-.chip.on .n { color: inherit; opacity: 0.7; }
 
-.sep { width: 1px; height: 20px; margin: 0 4px; background: var(--line); }
+.chip.on {
+    background: var(--accent-bg);
+    border-color: var(--accent-line);
+    color: var(--accent);
+}
 
-#playToggle.paused { border-color: #4a6fb5; color: #9db8f0; }
+.chip .n {
+    margin-left: 6px;
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+}
 
-.swatches { display: inline-flex; align-items: center; gap: 6px; margin-left: 6px; padding-left: 14px; border-left: 1px solid var(--line); }
-.sw { width: 20px; height: 20px; padding: 0; border-radius: 50%; border: 2px solid var(--line-strong); cursor: pointer; }
-.sw:hover { border-color: #6b7389; }
-.sw.on { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-bg); }
+.chip.on .n {
+    color: inherit;
+    opacity: 0.7;
+}
+
+.sep {
+    width: 1px;
+    height: 20px;
+    margin: 0 4px;
+    background: var(--line);
+}
+
+#playToggle.paused {
+    border-color: #4a6fb5;
+    color: #9db8f0;
+}
+
+.swatches {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin-left: 6px;
+    padding-left: 14px;
+    border-left: 1px solid var(--line);
+}
+
+.sw {
+    width: 20px;
+    height: 20px;
+    padding: 0;
+    border-radius: 50%;
+    border: 2px solid var(--line-strong);
+    cursor: pointer;
+}
+
+.sw:hover {
+    border-color: #6b7389;
+}
+
+.sw.on {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 2px var(--accent-bg);
+}
 
 /* The Toolbar stays at the top while the themes scroll */
-.toolbar { position: sticky; top: 0; z-index: 5; margin: 0 -24px 8px; padding: 10px 24px 6px; background: var(--bg); border-bottom: 1px solid var(--line); }
-.toolbar .bar { margin-bottom: 0; }
+.toolbar {
+    position: sticky;
+    top: 0;
+    z-index: 5;
+    margin: 0 -24px 8px;
+    padding: 10px 24px 6px;
+    background: var(--bg);
+    border-bottom: 1px solid var(--line);
+}
+
+.toolbar .bar {
+    margin-bottom: 0;
+}
 
 /* A labelled row of filter chips */
-.filter-row { display: grid; grid-template-columns: 76px 1fr; align-items: center; gap: 8px; margin-top: 8px; }
-.filter-row:has(.tag-filters:empty) { display: none; }
-.filter-label { color: var(--muted); font-size: 11px; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; }
-.tag-filters .chip { padding: 3px 10px; font-size: 12px; text-transform: capitalize; }
-.tag-status { color: var(--muted); font-size: 12px; }
+.filter-row {
+    display: grid;
+    grid-template-columns: 76px 1fr;
+    align-items: center;
+    gap: 8px;
+    margin-top: 8px;
+}
 
-@media (max-width: 700px), (max-height: 600px) {
-    .toolbar { position: static; }
-    .filter-row { grid-template-columns: 1fr; gap: 4px; }
+.filter-row:has(.tag-filters:empty) {
+    display: none;
+}
+
+.filter-label {
+    color: var(--muted);
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+}
+
+.tag-filters .chip {
+    padding: 3px 10px;
+    font-size: 12px;
+    text-transform: capitalize;
+}
+
+.tag-status {
+    color: var(--muted);
+    font-size: 12px;
+}
+
+@media (max-width: 700px),
+(max-height: 600px) {
+    .toolbar {
+        position: static;
+    }
+
+    .filter-row {
+        grid-template-columns: 1fr;
+        gap: 4px;
+    }
 }
 
 /* Off-screen frame used to read a theme's tags. Not display: none, so its styles are still worked out */
-.scan-frame { position: fixed; left: -10000px; top: 0; width: 900px; height: 700px; border: 0; visibility: hidden; pointer-events: none; }
+.scan-frame {
+    position: fixed;
+    left: -10000px;
+    top: 0;
+    width: 900px;
+    height: 700px;
+    border: 0;
+    visibility: hidden;
+    pointer-events: none;
+}
 
 /* ============================================================
    Cards: grid, preview, name row, tags, star
    ============================================================ */
 
-.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 14px; align-items: start; }
+.grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+    gap: 14px;
+    align-items: start;
+}
 
-.card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+.card {
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    overflow: hidden;
+}
 
 /* The preview: a scaled iframe of the overlay. Its background comes from the swatches (see the end) */
 .view {
@@ -113,27 +262,99 @@ input[type=search] {
     overflow: hidden;
     cursor: pointer;
 }
-.view iframe { position: absolute; left: 0; top: 0; width: 900px; height: 700px; border: 0; transform-origin: 0 0; pointer-events: none; color-scheme: light; }
-.view .ph { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: #4a5060; font-size: 12px; }
 
-.row { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 12px; }
-.name { font-weight: 600; font-size: 14px; word-break: break-word; }
-.action { display: flex; align-items: center; gap: 6px; }
+.view iframe {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 900px;
+    height: 700px;
+    border: 0;
+    transform-origin: 0 0;
+    pointer-events: none;
+    color-scheme: light;
+}
 
-.tags { display: flex; flex-wrap: wrap; gap: 5px; padding: 0 12px 10px; }
-.tags:empty { display: none; }
-.tag { font-size: 11px; line-height: 1; padding: 4px 8px; border-radius: 10px; background: var(--hover); color: var(--subtle); }
-.tag.size { font-variant-numeric: tabular-nums; font-weight: 600; }
-.tag.size:empty { display: none; }
+.view .ph {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #4a5060;
+    font-size: 12px;
+}
 
-.fav { padding: 0 4px; border: 0; background: none; font-size: 18px; line-height: 1; color: #6b7389; cursor: pointer; }
-.fav:hover, .fav.on { color: var(--star); }
+.row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 10px 12px;
+}
+
+.name {
+    font-weight: 600;
+    font-size: 14px;
+    word-break: break-word;
+}
+
+.action {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+    padding: 0 12px 10px;
+}
+
+.tags:empty {
+    display: none;
+}
+
+.tag {
+    font-size: 11px;
+    line-height: 1;
+    padding: 4px 8px;
+    border-radius: 10px;
+    background: var(--hover);
+    color: var(--subtle);
+}
+
+.tag.size {
+    font-variant-numeric: tabular-nums;
+    font-weight: 600;
+}
+
+.tag.size:empty {
+    display: none;
+}
+
+.fav {
+    padding: 0 4px;
+    border: 0;
+    background: none;
+    font-size: 18px;
+    line-height: 1;
+    color: #6b7389;
+    cursor: pointer;
+}
+
+.fav:hover,
+.fav.on {
+    color: var(--star);
+}
 
 /* ============================================================
    Buttons: Open and Copy URL (on cards and in the enlarged view)
    ============================================================ */
 
-.open, .copy {
+.open,
+.copy {
     padding: 5px 10px;
     border-radius: 6px;
     border: 1px solid var(--line-strong);
@@ -141,20 +362,57 @@ input[type=search] {
     color: inherit;
     font: inherit;
 }
-.open { display: inline-block; font-size: 13px; text-decoration: none; }
-.copy { font-size: 12px; white-space: nowrap; cursor: pointer; }
-.open:hover, .copy:hover { background: var(--hover); }
-.copy.done { border-color: #3f8f5f; color: #8fdcaa; }
-.copy.failed { border-color: #a05050; color: #f08a8a; }
+
+.open {
+    display: inline-block;
+    font-size: 13px;
+    text-decoration: none;
+}
+
+.copy {
+    font-size: 12px;
+    white-space: nowrap;
+    cursor: pointer;
+}
+
+.open:hover,
+.copy:hover {
+    background: var(--hover);
+}
+
+.copy.done {
+    border-color: #3f8f5f;
+    color: #8fdcaa;
+}
+
+.copy.failed {
+    border-color: #a05050;
+    color: #f08a8a;
+}
+
 /* the hidden box the older copy method needs */
-.copy-box { position: fixed; top: 0; left: 0; width: 1px; height: 1px; opacity: 0; }
+.copy-box {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 1px;
+    height: 1px;
+    opacity: 0;
+}
 
 /* ============================================================
    Card hover: lift the card, and hint that the preview opens bigger
    ============================================================ */
 
-.card { transition: transform 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease; }
-.card:hover { transform: translateY(-2px); border-color: var(--line-strong); box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35); }
+.card {
+    transition: transform 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.card:hover {
+    transform: translateY(-2px);
+    border-color: var(--line-strong);
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
+}
 
 .grid .view::after {
     content: "⤢ Enlarge";
@@ -170,16 +428,29 @@ input[type=search] {
     transition: opacity 0.15s ease;
     pointer-events: none;
 }
+
 .grid .view:hover::after,
-.grid .view:focus-visible::after { opacity: 1; }
+.grid .view:focus-visible::after {
+    opacity: 1;
+}
 
 /* Keyboard focus on a preview: a clear outline inside its edge */
-.grid .view:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.grid .view:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: -2px;
+}
 
 /* People who turn off animations in Windows get no movement */
 @media (prefers-reduced-motion: reduce) {
-    .card, .grid .view::after { transition: none; }
-    .card:hover { transform: none; }
+
+    .card,
+    .grid .view::after {
+        transition: none;
+    }
+
+    .card:hover {
+        transform: none;
+    }
 }
 
 /* ============================================================
@@ -187,7 +458,8 @@ input[type=search] {
    ============================================================ */
 
 dialog.big {
-    padding: 0;                 /* keep at 0: the click-outside check relies on it */
+    padding: 0;
+    /* keep at 0: the click-outside check relies on it */
     width: min(960px, calc(100vw - 32px));
     max-height: calc(100vh - 32px);
     border: 1px solid #2a3040;
@@ -195,18 +467,57 @@ dialog.big {
     background: #151821;
     color: inherit;
 }
-dialog.big::backdrop { background: rgba(0, 0, 0, 0.7); }
-dialog.big .view { cursor: default; }
-dialog.big .tags { padding: 8px 16px; }
 
-.big-head { display: flex; align-items: center; justify-content: space-between; padding: 12px 16px; }
-.big-head h2 { margin: 0; font-size: 18px; }
+dialog.big::backdrop {
+    background: rgba(0, 0, 0, 0.7);
+}
 
-.close { padding: 0 4px; border: 0; background: none; font-size: 24px; line-height: 1; color: var(--subtle); cursor: pointer; }
-.close:hover { color: #fff; }
+dialog.big .view {
+    cursor: default;
+}
 
-.big-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 4px 16px 16px; }
-.big-foot .swatches { margin-left: auto; }
+dialog.big .tags {
+    padding: 8px 16px;
+}
+
+.big-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 12px 16px;
+}
+
+.big-head h2 {
+    margin: 0;
+    font-size: 18px;
+}
+
+.close {
+    padding: 0 4px;
+    border: 0;
+    background: none;
+    font-size: 24px;
+    line-height: 1;
+    color: var(--subtle);
+    cursor: pointer;
+}
+
+.close:hover {
+    color: #fff;
+}
+
+.big-foot {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    padding: 4px 16px 16px;
+}
+
+.big-foot .swatches {
+    margin-left: auto;
+}
+
 .big-url {
     flex: 1;
     min-width: 220px;
@@ -218,18 +529,42 @@ dialog.big .tags { padding: 8px 16px; }
     font: inherit;
     font-size: 13px;
 }
-.scale { display: inline-flex; gap: 4px; }
+
+.scale {
+    display: inline-flex;
+    gap: 4px;
+}
 
 /* ============================================================
    Preview backgrounds: each one is set once, and used by both
    its swatch and the previews (body[data-bg] is the current choice)
    ============================================================ */
 
-.sw[data-bg="dark"],    body[data-bg="dark"]    { --preview-bg: #0c0e13; }
-.sw[data-bg="black"],   body[data-bg="black"]   { --preview-bg: #000; }
-.sw[data-bg="white"],   body[data-bg="white"]   { --preview-bg: #fff; }
-.sw[data-bg="green"],   body[data-bg="green"]   { --preview-bg: #00b140; }
-.sw[data-bg="checker"], body[data-bg="checker"] {
+.sw[data-bg="dark"],
+body[data-bg="dark"] {
+    --preview-bg: #0c0e13;
+}
+
+.sw[data-bg="black"],
+body[data-bg="black"] {
+    --preview-bg: #000;
+}
+
+.sw[data-bg="white"],
+body[data-bg="white"] {
+    --preview-bg: #fff;
+}
+
+.sw[data-bg="green"],
+body[data-bg="green"] {
+    --preview-bg: #00b140;
+}
+
+.sw[data-bg="checker"],
+body[data-bg="checker"] {
     --preview-bg: repeating-conic-gradient(#3a3d45 0% 25%, #2a2c33 0% 50%) 50% / 8px 8px;
 }
-.sw { background: var(--preview-bg); }
+
+.sw {
+    background: var(--preview-bg);
+}

@@ -25,7 +25,8 @@
 /* ---------- Page ---------- */
 body {
     margin: 0;
-    padding: var(--offset, 0px);        /* empty space around the overlay, so glows and related variables are not clipped */
+    padding: var(--offset, 0px);
+    /* empty space around the overlay, so glows and related variables are not clipped */
     overflow: hidden;
     background: transparent;
     font-family: var(--font, sans-serif);
@@ -36,23 +37,30 @@ body {
 /* ---------- Overlay ---------- */
 
 #overlay {
-    position: relative;             /* so themes can add ::before / ::after effects */
+    position: relative;
+    /* so themes can add ::before / ::after effects */
     display: flex;
     align-items: center;
     gap: var(--gap, 12px);
     height: var(--overlay-height, 180px);
     width: var(--overlay-width, 620px);
-    box-sizing: border-box;         /* padding and border count inside the size */
+    box-sizing: border-box;
+    /* padding and border count inside the size */
     padding: var(--padding, 12px);
-    background: var(--panel-bg, rgba(10,10,10, 0.85));
+    background: var(--panel-bg, rgba(10, 10, 10, 0.85));
     border: var(--border, none);
     clip-path: var(--clip, none);
     border-radius: var(--radius, 0);
 }
 
 /* stay invisible until the script has chosen a phase */
-#overlay:not([data-phase]) { opacity: 0; }
-#overlay:not([data-phase]) > * { opacity: 0; }
+#overlay:not([data-phase]) {
+    opacity: 0;
+}
+
+#overlay:not([data-phase])>* {
+    opacity: 0;
+}
 
 /* ---------- Artwork ---------- */
 
@@ -62,30 +70,54 @@ body {
     object-fit: cover;
     border-radius: var(--artwork-radius, 8px);
     flex-shrink: 0;
-    box-sizing: border-box;     /* a border stays inside the cover size */
+    box-sizing: border-box;
+    /* a border stays inside the cover size */
     box-shadow: var(--artwork-shadow, none);
     border: var(--artwork-border, none);
 }
 
-#artwork[hidden] {display: none;}
+#artwork[hidden] {
+    display: none;
+}
 
 /* ---------- Text Column ---------- */
 #song-info {
     flex: 1;
-    min-width: 0;       /* Lets the text column shrink, which the marquee needs to detect overflow */
+    min-width: 0;
+    /* Lets the text column shrink, which the marquee needs to detect overflow */
     display: flex;
     flex-direction: column;
     text-align: var(--text-align, left);
 }
 
 /* order of items in the text column (themes can slot things in between) */
-#label      { order: 10; }
-#title      { order: 20; }
-#artist     { order: 30; }
-#album      { order: 40; }
-#line       { order: 50; }
-#progress   { order: 60; }
-#time       { order: 70;}
+#label {
+    order: 10;
+}
+
+#title {
+    order: 20;
+}
+
+#artist {
+    order: 30;
+}
+
+#album {
+    order: 40;
+}
+
+#line {
+    order: 50;
+}
+
+#progress {
+    order: 60;
+}
+
+#time {
+    order: 70;
+}
 
 /* ---------- Title ---------- */
 #title {
@@ -98,14 +130,20 @@ body {
 }
 
 /* ---------- Artist and Album ---------- */
-#artist, #album {
+#artist,
+#album {
     font-weight: var(--weight, 700);
     margin: 0;
     opacity: var(--secondary-opacity, 0.85);
 }
 
-#artist { font-size: var(--artist-size, var(--text-size, 20px)); }
-#album { font-size: var(--album-size, var(--text-size, 20px)); }
+#artist {
+    font-size: var(--artist-size, var(--text-size, 20px));
+}
+
+#album {
+    font-size: var(--album-size, var(--text-size, 20px));
+}
 
 /* ---------- Progress Bar ---------- */
 
@@ -114,7 +152,8 @@ body {
     height: var(--bar-height, 8px);
     background: var(--track, rgba(255, 255, 255, 0.3));
     border-radius: var(--bar-radius, 0);
-    overflow: hidden;           /* also clips the fill to the rounded corners */
+    overflow: hidden;
+    /* also clips the fill to the rounded corners */
     margin-top: 6px;
 }
 
@@ -124,9 +163,12 @@ body {
     background: var(--bar-color, var(--accent, white));
     transition: width 0.2s linear;
 }
+
 /* Live radio and streams: no progress bar or times (themes can override) */
 #overlay[data-live="1"] #progress,
-#overlay[data-live="1"] #time { visibility: hidden; }
+#overlay[data-live="1"] #time {
+    visibility: hidden;
+}
 
 /* ---------- Time ---------- */
 #time {
@@ -135,7 +177,12 @@ body {
 }
 
 /* ---------- Optional parts (hidden until a theme turns them on) ---------- */
-#eq, #label, #station, #line, #time, .extra {
+#eq,
+#label,
+#station,
+#line,
+#time,
+.extra {
     display: none;
 }
 
@@ -145,6 +192,7 @@ body {
     overflow: hidden;
     white-space: nowrap;
 }
-.marquee > span {
+
+.marquee>span {
     display: inline-block;
 }

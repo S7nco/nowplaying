@@ -174,9 +174,9 @@ function connectBars() {
         const msg = JSON.parse(event.data);
         if (msg.type === "spectrum") showLevels(msg.levels);
     };
-    barsSocket.onclose = () => { 
+    barsSocket.onclose = () => {
         barsOpen = false;
-        if (!restarting) setTimeout(connectBars, 2000); 
+        if (!restarting) setTimeout(connectBars, 2000);
     };
 }
 
@@ -233,7 +233,7 @@ async function savePlayers() {
     const rows = [...playersEl.querySelectorAll(".player")];
     if (rows.length === 0) {
         setStatus(playersStatus, "Keep at least one player.", true);
-        return; 
+        return;
     }
     let complete = true;
     for (const box of playersEl.querySelectorAll("input")) {
@@ -243,7 +243,7 @@ async function savePlayers() {
     }
     if (!complete) {
         setStatus(playersStatus, "Fill in both boxes for each player.", true);
-        return; 
+        return;
     }
     const ids = rows.map(row => row.children[0].value.trim());
     const processes = rows.map(row => row.children[1].value.trim());
@@ -486,7 +486,7 @@ load().catch(() => {
 });
 connectBars();
 loadDetected();
-loadStartup().catch(() => {});
+loadStartup().catch(() => { });
 setInterval(loadDetected, 5000);
 setInterval(refreshState, 2000);
 window.addEventListener("focus", refreshState);
