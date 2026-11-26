@@ -47,9 +47,13 @@
     Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText: async () => {} } });
     const copyButton = document.querySelector("#sections .copy");
     copyButton.click();
-    await sleep(100);
+    await sleep(600);
     copyButton.click();
-    await sleep(2500);
+    // the second click starts a fresh 1.2 s, so "Copied!" must still show 0.9 s later
+    // (0.3.2 kept the first click's timer by mistake and switched back 0.6 s early)
+    await sleep(900);
+    r.copyLabelSoonAfterSecondClick = copyButton.textContent;
+    await sleep(1600);
     r.copyLabelAfterTwoClicks = copyButton.textContent;
 
     // Another device over plain http has no clipboard API: the copy has to happen inside the enlarged view,

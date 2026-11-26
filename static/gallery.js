@@ -309,7 +309,7 @@ function copy(text, button) {
         button.textContent = label;
         button.classList.toggle("done", worked);
         button.classList.toggle("failed", !worked);
-        button.copyTime = setTimeout(() => {
+        button.copyTimer = setTimeout(() => {
             button.textContent = button.dataset.label;
             button.classList.remove("done", "failed");
         }, worked ? 1200 : 2500);
