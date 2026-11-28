@@ -30,6 +30,8 @@ mod files;
 mod settings;
 // Start with Windows: the registry entry, for the settings page and the tray
 mod startup;
+// this PC's address on your network
+mod network;
 
 // Lets the other files keep calling crate::log(...)
 pub use logging::log;
@@ -176,7 +178,7 @@ fn main() {
             please report it on GitHub with that file.",
             true,
         );
-        std::process::exit(1);
+        tray::exit_with_error();
     }));
 
     // Record that we started, and which settings and folder we're using

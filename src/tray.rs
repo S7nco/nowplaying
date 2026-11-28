@@ -1,10 +1,12 @@
 use crate::{audio, config, favorites, media, themes};
+use std::cell::RefCell;
 use std::collections::HashMap;
+use std::net::{IpAddr, Ipv4Addr};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 use tray_icon::{
-    Icon, MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent,
+    Icon, MouseButton, MouseButtonState, TrayIcon, TrayIconBuilder, TrayIconEvent,
     menu::{CheckMenuItem, Menu, MenuEvent, MenuId, MenuItem, PredefinedMenuItem, Submenu},
 };
 use windows::Win32::UI::WindowsAndMessaging::{
@@ -73,26 +75,59 @@ pub(crate) fn overlay_url(host: &str, theme: &str) -> String {
     }
 }
 
-/// This PC's address on the local network, e.g. 192.168.1.20.
-/// Asks Windows which local address it would use to reach an outside address.
-/// A UDP "connect" only picks a route; nothing is sent.
-fn local_ip() -> Option<std::net::IpAddr> {
-    let socket = std::net::UdpSocket::bind("0.0.0.0:0").ok()?;
-    socket.connect("8.8.8.8:80").ok()?;
-    Some(socket.local_addr().ok()?.ip())
+/// Can other devices connect with this bind_address?
+fn others_can_connect(bind: &str) -> bool {
+    let bind = bind.trim();
+    bind != "localhost" && !bind.parse::<IpAddr>().is_ok_and(|ip| ip.is_loopback())
+}
+
+/// The host part of the address other devices use, given bind_address and this PC's network address
+fn host_for_others(bind: &str, lan: Option<Ipv4Addr>) -> Option<String> {
+    let bind = bind.trim();
+    if !others_can_connect(bind) {
+        return None;
+    }
+    match bind {
+        "0.0.0.0" => lan.map(|ip| ip.to_string()), // every network: use this PC's address
+        "::" => None,                              // IPv6 only: there's no simple address to give
+        other if other.contains(':') => Some(format!("[{other}]")), // an IPv6 address needs [ ] in a URL
+        other => Some(other.to_string()), // a specific address was set: use it
+    }
 }
 
 /// The address other devices use to reach the overlay, or None if only this PC can connect
+/// (or this PC isn't on a network right now)
 pub(crate) fn network_host() -> Option<String> {
-    match config::get().bind_address.trim() {
-        "127.0.0.1" | "localhost" | "::1" => None, // This PC only
-        "0.0.0.0" => local_ip().map(|ip| ip.to_string()), // Every network: use this PC's address
-        other => Some(other.to_string()),          // A specific address was set: use it
-    }
+    host_for_others(&config::get().bind_address, crate::network::lan_address())
 }
 
 /// Set by the settings page's Restart button (POST /restart). The message loop checks it every 2 seconds.
 pub static RESTART_REQUESTED: AtomicBool = AtomicBool::new(false);
+
+// The tray icon. It lives on the tray's thread, and only that thread can remove it
+thread_local! {
+    static TRAY: RefCell<Option<TrayIcon>> = const { RefCell::new(None) };
+}
+
+// Another thread hit an error it can't continue from. The message loop checks this every 2 seconds
+static EXIT_REQUESTED: AtomicBool = AtomicBool::new(false);
+
+/// Removes the tray icon (on the tray's own thread)
+fn remove_icon() -> bool {
+    let icon = TRAY.try_with(|tray| tray.try_borrow_mut().ok().and_then(|mut t| t.take()));
+    matches!(icon, Ok(Some(_))) // dropping it here removes it from the tray
+}
+
+/// Closes the app after an error, without leaving its icon behind in the tray
+/// Call it after telling the user what happened
+pub fn exit_with_error() -> ! {
+    if !remove_icon() {
+        // Not the tray's thread: ask it to close the app. If it doesn't, close anyway
+        EXIT_REQUESTED.store(true, Ordering::Relaxed);
+        std::thread::sleep(Duration::from_secs(5));
+    }
+    std::process::exit(1)
+}
 
 // How long a new copy must keep running before this one closes. The new copy waits about 3 seconds
 // for this one to go (see main), so this has to be well under that
@@ -291,8 +326,10 @@ pub fn run(shared: Status) {
     // the two favorites submenus: filled from the favorites list (picked in the gallery)
     let open_menu = Submenu::new("Open in Browser", true);
     let copy_menu = Submenu::new("Copy URL", true);
-    // Copy Network URL: only when other devices can connect (bind_address isn't this-PC only)
-    let net_menu = network_host().map(|_| Submenu::new("Copy Network URL", true));
+    // Copy Network URL: shown whenever other devices are allowed to connect, even if the network
+    // isn't up yet (Start with Windows can be quicker than Wi-Fi). The address is looked up on click
+    let net_menu = others_can_connect(&config::get().bind_address)
+        .then(|| Submenu::new("Copy Network URL", true));
     let mut fav_items: Vec<MenuItem> = Vec::new();
     let mut seen_version = favorites::version();
     rebuild_favorites(
@@ -390,14 +427,19 @@ pub fn run(shared: Status) {
                     let _ = clipboard.set_text(url.clone());
                 }
             }
-            Some(Action::CopyNetwork(theme)) => {
-                // look the address up now, in case it changed since the app started
-                if let Some(host) = network_host() {
+            // look up the address now, in case it changed since the app started
+            Some(Action::CopyNetwork(theme)) => match network_host() {
+                Some(host) => {
                     if let Ok(mut clipboard) = arboard::Clipboard::new() {
                         let _ = clipboard.set_text(overlay_url(&host, &theme));
                     }
                 }
-            }
+                None => crate::show_message(
+                    "Couldn't find this PC's network address, so nothing was copied.\n\n\
+                    Check that this PC is connected to your network, then try again.",
+                    true,
+                ),
+            },
             Some(Action::ToggleStartup) => {
                 let on = !crate::startup::status().enabled;
                 if let Err(e) = crate::startup::set(on) {
@@ -442,6 +484,7 @@ pub fn run(shared: Status) {
         .with_icon(icon)
         .build()
         .unwrap();
+    TRAY.with(|t| *t.borrow_mut() = Some(tray));
 
     // the Windows message loop: keeps the tray icon alive and responsive
     unsafe {
@@ -450,6 +493,10 @@ pub fn run(shared: Status) {
         let mut msg = MSG::default();
         while GetMessageW(&mut msg, None, 0, 0).as_bool() {
             if msg.message == WM_TIMER {
+                // The server hit an error and asked to close (see exit_with_error)
+                if EXIT_REQUESTED.load(Ordering::Relaxed) {
+                    PostQuitMessage(0);
+                }
                 // The settings page asked for a Restart
                 if RESTART_REQUESTED.swap(false, Ordering::Relaxed) {
                     restart_app();
@@ -474,15 +521,22 @@ pub fn run(shared: Status) {
                 let current = shared.lock().unwrap().clone();
                 if current != last {
                     status_item.set_text(menu_text(&current.0));
-                    let _ = tray.set_tooltip(Some(&current.1));
+                    TRAY.with(|t| {
+                        if let Some(tray) = t.borrow().as_ref() {
+                            let _ = tray.set_tooltip(Some(&current.1));
+                        }
+                    });
                     last = current;
                 }
             }
             let _ = TranslateMessage(&msg);
             DispatchMessageW(&msg);
         }
-        // The loop ended (Quit or Restart): remove the tray icon before the app closes.
-        drop(tray);
+        // The loop ended (Quit, Restart, or an error): remove the tray icon before the app closes
+        remove_icon();
+        if EXIT_REQUESTED.load(Ordering::Relaxed) {
+            std::process::exit(1);
+        }
         crate::log("quit");
     }
 }
@@ -509,29 +563,52 @@ mod tests {
         let cut = truncate(&long, 60);
         assert!(cut.ends_with("...") && cut.chars().count() <= 63, "{cut}");
     }
-}
 
-// 0.3.3: Restart closed the app even when the new copy never started
-#[test]
-fn a_new_copy_that_cannot_start_is_reported() {
-    let missing = std::process::Command::new("no-such-program-for-this-test.exe");
-    assert!(start_new_copy(missing, Duration::ZERO).is_err());
-}
+    // 0.3.3: Restart closed the app even when the new copy never started
+    #[test]
+    fn a_new_copy_that_cannot_start_is_reported() {
+        let missing = std::process::Command::new("no-such-program-for-this-test.exe");
+        assert!(start_new_copy(missing, Duration::ZERO).is_err());
+    }
 
-#[test]
-fn a_new_copy_that_closes_right_away_is_reported() {
-    let mut quits = std::process::Command::new("cmd");
-    quits.args(["/C", "exit 1"]);
-    assert!(start_new_copy(quits, Duration::from_secs(2)).is_err());
-}
+    #[test]
+    fn a_new_copy_that_closes_right_away_is_reported() {
+        let mut quits = std::process::Command::new("cmd");
+        quits.args(["/C", "exit 1"]);
+        assert!(start_new_copy(quits, Duration::from_secs(2)).is_err());
+    }
 
-#[test]
-fn a_new_copy_that_keeps_running_is_accepted() {
-    // "pause" waits for a key press; it ends when the test lets go of its input
-    let mut stays = std::process::Command::new("cmd");
-    stays
-        .args(["/C", "pause"])
-        .stdin(std::process::Stdio::piped())
-        .stdout(std::process::Stdio::null());
-    assert!(start_new_copy(stays, Duration::from_millis(500)).is_ok());
+    #[test]
+    fn a_new_copy_that_keeps_running_is_accepted() {
+        // "pause" waits for a key press; it ends when the test lets go of its input
+        let mut stays = std::process::Command::new("cmd");
+        stays
+            .args(["/C", "pause"])
+            .stdin(std::process::Stdio::piped())
+            .stdout(std::process::Stdio::null());
+        assert!(start_new_copy(stays, Duration::from_millis(500)).is_ok());
+    }
+
+    // 0.3.3: Copy Network URL was missing if the network wasn't up when the app started
+    #[test]
+    fn copy_network_url_depends_on_the_setting_not_the_network() {
+        for bind in ["127.0.0.1", " 127.0.0.1 ", "localhost", "::1"] {
+            assert!(!others_can_connect(bind), "{bind:?}");
+        }
+        for bind in ["0.0.0.0", "192.168.1.20", "::"] {
+            assert!(others_can_connect(bind), "{bind:?}");
+        }
+    }
+
+    #[test]
+    fn the_network_url_uses_the_right_host() {
+        let lan = Some("192.168.1.20".parse().unwrap());
+        let host = |bind, lan| host_for_others(bind, lan);
+        assert_eq!(host("0.0.0.0", lan).as_deref(), Some("192.168.1.20"));
+        assert_eq!(host("0.0.0.0", None), None);
+        assert_eq!(host("127.0.0.1", lan), None);
+        assert_eq!(host("10.0.0.5", lan).as_deref(), Some("10.0.0.5"));
+        assert_eq!(host("fd00::5", lan).as_deref(), Some("[fd00::5]"));
+        assert_eq!(host("::", lan), None); // 0.3.3 gave the broken "http://:::5000/..."
+    }
 }

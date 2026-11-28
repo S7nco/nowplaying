@@ -335,7 +335,7 @@ pub async fn run() {
                 ),
             };
             crate::show_message(&format!("Now Playing couldn't start.\n\n{why}"), true);
-            std::process::exit(1);
+            crate::tray::exit_with_error();
         }
     };
     log(&format!(
@@ -379,6 +379,6 @@ pub async fn run() {
             ),
             true,
         );
-        std::process::exit(1);
+        crate::tray::exit_with_error();
     }
 }
