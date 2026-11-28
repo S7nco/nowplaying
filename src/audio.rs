@@ -37,18 +37,28 @@ pub fn find_pid(name: &str) -> Option<u32> {
     root.or(matches.first()).map(|p| p.pid().as_u32())
 }
 
-// Runs forever on its own thread. Looks for Apple Music, captures from it.
-// and if that fails waits 2 seconds and tries agains
+/// Which entry in process_name to capture: the active player, or the last entry if the list got shorter
+/// Used both to start a capture and to check it, so the two can't disagree
+fn player_index(active: usize, players: usize) -> usize {
+    active.min(players.saturating_sub(1))
+}
+
+// Runs forever on its own thread. Capture the active player's audio,
+// and if that fails, waits 2 seconds and tries again
 pub fn start(bands: Bands) {
     thread::spawn(move || {
+        // Find out which player is active before the first capture, so it doesn't start on the wrong one
+        let _ = crate::media::read_track();
         // what was last logged, so a capture that keeps failing doesn't fill the log
         let mut last_pid = None;
         let mut last_error = None;
         loop {
             let names = crate::media::split_list(&crate::config::get().process_name);
-            let index = crate::media::ACTIVE_APP
-                .load(Ordering::Relaxed)
-                .min(names.len().saturating_sub(1));
+            let index = player_index(
+                crate::media::ACTIVE_APP.load(Ordering::Relaxed),
+                names.len(),
+            );
+            let mut wait = true;
             if let Some(pid) = names.get(index).and_then(|n| find_pid(n)) {
                 if last_pid != Some(pid) {
                     crate::log(&format!("Capturing audio from process {pid}"));
@@ -56,7 +66,11 @@ pub fn start(bands: Bands) {
                     last_error = None;
                 }
                 match capture_loop(pid, index, &bands) {
-                    Ok(()) => last_error = None,
+                    // the player changed: switch to it straight away
+                    Ok(()) => {
+                        last_error = None;
+                        wait = false;
+                    }
                     Err(e) => {
                         let text = e.to_string();
                         if last_error.as_ref() != Some(&text) {
@@ -67,7 +81,9 @@ pub fn start(bands: Bands) {
                 }
             }
             *bands.lock().unwrap() = vec![0.0; BANDS];
-            thread::sleep(Duration::from_secs(2));
+            if wait {
+                thread::sleep(Duration::from_secs(2));
+            }
         }
     });
 }
@@ -126,12 +142,21 @@ fn capture_loop(pid: u32, index: usize, bands: &Bands) -> Result<(), Box<dyn Err
             *bands.lock().unwrap() = vec![0.0; BANDS];
             mono.clear();
         }
+        // Another player became active: switch now
+        let names = crate::media::split_list(&crate::config::get().process_name);
+        let active = player_index(
+            crate::media::ACTIVE_APP.load(Ordering::Relaxed),
+            names.len(),
+        );
+        if active != index {
+            crate::log("Active player changed, switching the audio capture");
+            return Ok(());
+        }
+        // The player was closed or restarted
         if last_check.elapsed() >= Duration::from_secs(3) {
             last_check = Instant::now();
-            let names = crate::media::split_list(&crate::config::get().process_name);
-            let active = crate::media::ACTIVE_APP.load(Ordering::Relaxed);
-            if active != index || names.get(index).and_then(|n| find_pid(n)) != Some(pid) {
-                crate::log(&format!("Player process changed, reconnecting"));
+            if names.get(index).and_then(|n| find_pid(n)) != Some(pid) {
+                crate::log("Player process changed, reconnecting");
                 return Ok(());
             }
         }
@@ -180,4 +205,24 @@ fn compute_bands(
         out.push(((db - DB_FLOOR) / range).clamp(0.0, 1.0));
     }
     out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_active_player_is_captured() {
+        assert_eq!(player_index(0, 3), 0);
+        assert_eq!(player_index(2, 3), 2);
+    }
+
+    // 0.3.2: removing the last active player made the capture start with one entry and check against another,
+    // so it reconnected (and logged it) every 5 seconds forever
+    #[test]
+    fn a_shorter_list_uses_its_last_entry_both_when_starting_and_checking() {
+        assert_eq!(player_index(2, 2), 1);
+        assert_eq!(player_index(5, 1), 0);
+        assert_eq!(player_index(3, 0), 0);
+    }
 }
