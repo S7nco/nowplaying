@@ -186,55 +186,91 @@ fn log_artwork_once(key: &(String, String), msg: String) {
 fn read_track_inner() -> windows::core::Result<Option<TrackInfo>> {
     let manager = manager()?;
 
-    // The sessions of the listed players: (session, position in app_id_match, playing?)
+    // The sessions of the listed players
     let wanted = split_list(&crate::config::get().app_id_match);
     let mut candidates = Vec::new();
-    for s in manager.GetSessions()? {
+    for session in manager.GetSessions()? {
         // A session that can't report its app (e.g. one that's closing) is skipped, not the whole read
-        let Ok(id) = s.SourceAppUserModelId() else {
+        let Ok(id) = session.SourceAppUserModelId() else {
             continue;
         };
         let id = id.to_string().to_lowercase();
         let Some(index) = wanted.iter().position(|w| id.contains(w.as_str())) else {
             continue;
         };
-        let Ok(status) = s.GetPlaybackInfo().and_then(|info| info.PlaybackStatus()) else {
+        let Ok(status) = session
+            .GetPlaybackInfo()
+            .and_then(|info| info.PlaybackStatus())
+        else {
             continue;
         };
-        candidates.push((s, index, status == PlaybackStatus::Playing));
+        let playing = status == PlaybackStatus::Playing;
+        candidates.push(Candidate {
+            session,
+            index,
+            playing,
+            id,
+        });
     }
-    prefer_playing(&mut candidates);
 
-    // The first one that answers. If it closes between being listed and being read, try the next.
-    match first_answer(&candidates, |(session, _, _)| read_session(session))? {
-        Some(((_, index, _), track)) => {
-            ACTIVE_APP.store(*index, Ordering::Relaxed);
-            Ok(track)
+    // Best first; the first one with a song is shown
+    let shown = LAST_SHOWN.lock().unwrap().clone();
+    candidates.sort_by_key(|c| preference(c.playing, shown.as_deref() == Some(c.id.as_str())));
+    match first_song(&candidates, |c| read_session(&c.session))? {
+        Some((c, track)) => {
+            ACTIVE_APP.store(c.index, Ordering::Relaxed);
+            *LAST_SHOWN.lock().unwrap() = Some(c.id.clone());
+            Ok(Some(track))
         }
-        None => Ok(None), // none of the players are running
+        None => Ok(None), // no player has a song right now
     }
 }
 
-/// A playing session first; otherwise the order Windows lists them in
-fn prefer_playing<T>(candidates: &mut [(T, usize, bool)]) {
-    candidates.sort_by_key(|(_, _, playing)| !*playing);
+/// One listed player's media session
+struct Candidate {
+    session: Session,
+    index: usize, // position in app_id_match (and process_name)
+    playing: bool,
+    id: String, // the app's media ID, which stays the same while it runs
 }
 
-/// Reads the candidates in order and returns the first that answers. One that fails is skipped
-/// (usually a player that's closing), but a timeout stops the search, so the last song stays on screen
-fn first_answer<C, R>(
+// The player whose song was shown last, so the overlay doesn't jump between players
+// when nothing is playing, or when Windows lists them in a different order
+static LAST_SHOWN: Mutex<Option<String>> = Mutex::new(None);
+
+/// Lower is better. A playing player beats a paused one; between equals, the one already shown wins.
+/// Anything still tied keeps the order Windows lists them in
+fn preference(playing: bool, shown_now: bool) -> u8 {
+    match (playing, shown_now) {
+        (true, true) => 0,
+        (true, false) => 1,
+        (false, true) => 2,
+        (false, false) => 3,
+    }
+}
+
+/// Reads the candidates in order and returns the first that has a song. One with no song (like a browser tab without a title)
+/// or that fails (usually a player that's closing) is skipped,
+/// but a timeout stops the search, so a frozen player's last song stays on screen
+fn first_song<C, R>(
     candidates: &[C],
-    mut read: impl FnMut(&C) -> windows::core::Result<R>,
+    mut read: impl FnMut(&C) -> windows::core::Result<Option<R>>,
 ) -> windows::core::Result<Option<(&C, R)>> {
     let mut failure = None;
+    let mut answered = false;
     for candidate in candidates {
         match read(candidate) {
-            Ok(answer) => return Ok(Some((candidate, answer))),
+            Ok(Some(song)) => return Ok(Some((candidate, song))),
+            Ok(None) => answered = true,
             Err(e) if e.code() == TIMED_OUT => return Err(e),
             Err(e) => failure = Some(e),
         }
     }
-    failure.map_or(Ok(None), Err)
+    // Only an error if no player could answer at all
+    match failure {
+        Some(e) if !answered => Err(e),
+        _ => Ok(None),
+    }
 }
 
 /// One player's song: title, artist, album, times, and cover
@@ -450,39 +486,78 @@ mod session_tests {
 
     const E_FAIL: HRESULT = HRESULT(0x80004005u32 as i32);
 
+    /// Sorts (name, playing) pairs the way read_track_inner does, with `shown` the player shown last
+    fn order(players: &[(&'static str, bool)], shown: Option<&str>) -> Vec<&'static str> {
+        let mut p = players.to_vec();
+        p.sort_by_key(|(name, playing)| preference(*playing, shown == Some(*name)));
+        p.iter().map(|(name, _)| *name).collect()
+    }
+
     #[test]
-    fn a_playing_player_comes_first_otherwise_windows_order_stays() {
-        let mut c = vec![
-            ("a", 0, false),
-            ("b", 1, true),
-            ("c", 2, false),
-            ("d", 3, true),
-        ];
-        prefer_playing(&mut c);
-        let order: Vec<&str> = c.iter().map(|x| x.0).collect();
-        assert_eq!(order, ["b", "d", "a", "c"]);
+    fn a_playing_player_comes_first() {
+        assert_eq!(
+            order(&[("apple", false), ("spotify", true)], None),
+            ["spotify", "apple"]
+        );
+        assert_eq!(
+            order(&[("apple", false), ("spotify", true)], Some("apple")),
+            ["spotify", "apple"]
+        );
+    }
+
+    // 0.3.2: with everything paused, the overlay jumped to whichever player Windows listed first
+    #[test]
+    fn with_nothing_playing_the_player_shown_last_stays() {
+        assert_eq!(
+            order(&[("apple", false), ("spotify", false)], Some("spotify")),
+            ["spotify", "apple"]
+        );
+    }
+
+    #[test]
+    fn with_two_playing_the_one_already_shown_stays() {
+        assert_eq!(
+            order(&[("apple", true), ("spotify", true)], Some("spotify")),
+            ["spotify", "apple"]
+        );
+        // nothing shown yet: the order Windows lists them in
+        assert_eq!(
+            order(&[("apple", true), ("spotify", true)], None),
+            ["apple", "spotify"]
+        );
+    }
+
+    // 0.3.2: a playing browser tab with no song title blanked the overlay, though another player had a song
+    #[test]
+    fn a_player_without_a_song_is_skipped() {
+        let players = ["tab without a title", "apple"];
+        let found = first_song(&players, |p| {
+            Ok(if *p == "apple" { Some(*p) } else { None })
+        })
+        .unwrap();
+        assert_eq!(found.map(|(_, song)| song), Some("apple"));
     }
 
     // 0.3.2: one player closing made the whole read fail, so the overlay went blank for a moment
     #[test]
     fn a_player_that_fails_is_skipped_for_the_next() {
         let players = ["closing", "fine"];
-        let found = first_answer(&players, |p| {
+        let found = first_song(&players, |p| {
             if *p == "closing" {
                 Err(E_FAIL.into())
             } else {
-                Ok(*p)
+                Ok(Some(*p))
             }
         })
         .unwrap();
-        assert_eq!(found.map(|(_, answer)| answer), Some("fine"));
+        assert_eq!(found.map(|(_, song)| song), Some("fine"));
     }
 
     #[test]
-    fn the_first_that_answers_wins() {
+    fn the_first_with_a_song_wins() {
         let players = ["first", "second"];
-        let found = first_answer(&players, |p| Ok::<_, windows::core::Error>(*p)).unwrap();
-        assert_eq!(found.map(|(_, answer)| answer), Some("first"));
+        let found = first_song(&players, |p| Ok::<_, windows::core::Error>(Some(*p))).unwrap();
+        assert_eq!(found.map(|(_, song)| song), Some("first"));
     }
 
     // A frozen player keeps its last song on screen (0.3.0's timeout fix), rather than jumping to another player
@@ -490,12 +565,12 @@ mod session_tests {
     fn a_timeout_stops_the_search() {
         let players = ["frozen", "fine"];
         let mut asked = 0;
-        let result = first_answer(&players, |p| {
+        let result = first_song(&players, |p| {
             asked += 1;
             if *p == "frozen" {
                 Err(TIMED_OUT.into())
             } else {
-                Ok(*p)
+                Ok(Some(*p))
             }
         });
         assert_eq!(result.err().map(|e| e.code()), Some(TIMED_OUT));
@@ -503,12 +578,21 @@ mod session_tests {
     }
 
     #[test]
-    fn when_every_player_fails_the_error_is_reported() {
+    fn errors_are_reported_only_when_no_player_answered() {
         let players = ["a", "b"];
-        let result = first_answer(&players, |_| Err::<(), _>(E_FAIL.into()));
+        let result = first_song(&players, |_| Err::<Option<()>, _>(E_FAIL.into()));
         assert_eq!(result.err().map(|e| e.code()), Some(E_FAIL));
+        // one failed, the other answered with no song: nothing to show, not an error
+        let result = first_song(&players, |p| {
+            if *p == "a" {
+                Err(E_FAIL.into())
+            } else {
+                Ok(None::<()>)
+            }
+        });
+        assert!(result.unwrap().is_none());
         assert!(
-            first_answer(&[] as &[&str], |p| Ok::<_, windows::core::Error>(*p))
+            first_song(&[] as &[&str], |p| Ok::<_, windows::core::Error>(Some(*p)))
                 .unwrap()
                 .is_none()
         );
