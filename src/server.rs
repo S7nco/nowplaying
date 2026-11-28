@@ -253,7 +253,7 @@ async fn restart() -> axum::response::Response {
         return (StatusCode::CONFLICT, problem).into_response();
     }
     crate::log("restart requested from the settings page");
-    crate::tray::RESTART_REQUESTED.store(true, std::sync::atomic::Ordering::Relaxed);
+    crate::restart::RESTART_REQUESTED.store(true, std::sync::atomic::Ordering::Relaxed);
     StatusCode::NO_CONTENT.into_response()
 }
 

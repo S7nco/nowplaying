@@ -34,6 +34,8 @@ mod settings;
 mod startup;
 // this PC's address on your network
 mod network;
+// Restart: from the tray menu or the settings page
+mod restart;
 
 // Lets the other files keep calling crate::log(...)
 pub use logging::log;

@@ -39,7 +39,7 @@ fn state() -> Value {
         "unknown": unknown,
         "error": error,
         // What other devices open, or null when only this PC can connect (uses the running settings)
-        "network_url": crate::tray::network_host().map(|h| crate::tray::overlay_url(&h, "default")),
+        "network_url": crate::network::network_host().map(|h| crate::network::overlay_url(&h, "default")),
     })
 }
 

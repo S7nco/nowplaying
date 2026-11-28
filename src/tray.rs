@@ -1,7 +1,8 @@
+use crate::network::{network_host, others_can_connect, overlay_url};
+use crate::restart::{RESTART_REQUESTED, restart_app};
 use crate::{audio, config, favorites, media, themes};
 use std::cell::RefCell;
 use std::collections::HashMap;
-use std::net::{IpAddr, Ipv4Addr};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -65,45 +66,6 @@ fn display_name(name: &str) -> String {
         .join(" ")
 }
 
-/// Builds the overlay address for a theme, using the port from config.toml
-pub(crate) fn overlay_url(host: &str, theme: &str) -> String {
-    let port = config::get().port;
-    if theme == "default" {
-        format!("http://{host}:{port}/overlay.html")
-    } else {
-        format!("http://{host}:{port}/overlay.html?theme={theme}")
-    }
-}
-
-/// Can other devices connect with this bind_address?
-fn others_can_connect(bind: &str) -> bool {
-    let bind = bind.trim();
-    bind != "localhost" && !bind.parse::<IpAddr>().is_ok_and(|ip| ip.is_loopback())
-}
-
-/// The host part of the address other devices use, given bind_address and this PC's network address
-fn host_for_others(bind: &str, lan: Option<Ipv4Addr>) -> Option<String> {
-    let bind = bind.trim();
-    if !others_can_connect(bind) {
-        return None;
-    }
-    match bind {
-        "0.0.0.0" => lan.map(|ip| ip.to_string()), // every network: use this PC's address
-        "::" => None,                              // IPv6 only: there's no simple address to give
-        other if other.contains(':') => Some(format!("[{other}]")), // an IPv6 address needs [ ] in a URL
-        other => Some(other.to_string()), // a specific address was set: use it
-    }
-}
-
-/// The address other devices use to reach the overlay, or None if only this PC can connect
-/// (or this PC isn't on a network right now)
-pub(crate) fn network_host() -> Option<String> {
-    host_for_others(&config::get().bind_address, crate::network::lan_address())
-}
-
-/// Set by the settings page's Restart button (POST /restart). The message loop checks it every 2 seconds.
-pub static RESTART_REQUESTED: AtomicBool = AtomicBool::new(false);
-
 // The tray icon. It lives on the tray's thread, and only that thread can remove it
 thread_local! {
     static TRAY: RefCell<Option<TrayIcon>> = const { RefCell::new(None) };
@@ -127,46 +89,6 @@ pub fn exit_with_error() -> ! {
         std::thread::sleep(Duration::from_secs(5));
     }
     std::process::exit(1)
-}
-
-// How long a new copy must keep running before this one closes. The new copy waits about 3 seconds
-// for this one to go (see main), so this has to be well under that
-const NEW_COPY_SETTLE: Duration = Duration::from_millis(500);
-
-/// Starts a new copy and checks it's still running a moment later
-fn start_new_copy(mut command: std::process::Command, settle: Duration) -> Result<(), String> {
-    let mut child = command
-        .spawn()
-        .map_err(|e| format!("Windows couldn't start the new copy: {e}"))?;
-    std::thread::sleep(settle);
-    match child.try_wait() {
-        Ok(Some(status)) => Err(format!("The new copy closed right away ({status}).")),
-        _ => Ok(()),
-    }
-}
-
-/// Starts a new copy (same folder, so static/ and config.toml are found), then closes this one.
-/// If the copy doesn't start, this one keeps running, so you're never left without the app.
-/// Must run on the tray's thread: PostQuitMessage ends the message loop of the thread that calls it
-fn restart_app() {
-    let started = std::env::current_exe()
-        .map_err(|e| e.to_string())
-        .and_then(|exe| {
-            let mut command = std::process::Command::new(exe);
-            command.arg("--restarted");
-            start_new_copy(command, NEW_COPY_SETTLE)
-        });
-    match started {
-        // End the message loop instead of exiting on the spot, so the tray icon is properly removed
-        Ok(()) => unsafe { PostQuitMessage(0) },
-        Err(why) => {
-            crate::log(&format!("restart failed, still running: {why}"));
-            crate::show_message(
-                &format!("Now Playing didn't restart, so it's still running. \n\n{why}"),
-                true,
-            );
-        }
-    }
 }
 
 // Adds one item per theme to a submenu
@@ -562,53 +484,5 @@ mod tests {
         let long = "x".repeat(100);
         let cut = truncate(&long, 60);
         assert!(cut.ends_with("...") && cut.chars().count() <= 63, "{cut}");
-    }
-
-    // 0.3.3: Restart closed the app even when the new copy never started
-    #[test]
-    fn a_new_copy_that_cannot_start_is_reported() {
-        let missing = std::process::Command::new("no-such-program-for-this-test.exe");
-        assert!(start_new_copy(missing, Duration::ZERO).is_err());
-    }
-
-    #[test]
-    fn a_new_copy_that_closes_right_away_is_reported() {
-        let mut quits = std::process::Command::new("cmd");
-        quits.args(["/C", "exit 1"]);
-        assert!(start_new_copy(quits, Duration::from_secs(2)).is_err());
-    }
-
-    #[test]
-    fn a_new_copy_that_keeps_running_is_accepted() {
-        // "pause" waits for a key press; it ends when the test lets go of its input
-        let mut stays = std::process::Command::new("cmd");
-        stays
-            .args(["/C", "pause"])
-            .stdin(std::process::Stdio::piped())
-            .stdout(std::process::Stdio::null());
-        assert!(start_new_copy(stays, Duration::from_millis(500)).is_ok());
-    }
-
-    // 0.3.3: Copy Network URL was missing if the network wasn't up when the app started
-    #[test]
-    fn copy_network_url_depends_on_the_setting_not_the_network() {
-        for bind in ["127.0.0.1", " 127.0.0.1 ", "localhost", "::1"] {
-            assert!(!others_can_connect(bind), "{bind:?}");
-        }
-        for bind in ["0.0.0.0", "192.168.1.20", "::"] {
-            assert!(others_can_connect(bind), "{bind:?}");
-        }
-    }
-
-    #[test]
-    fn the_network_url_uses_the_right_host() {
-        let lan = Some("192.168.1.20".parse().unwrap());
-        let host = |bind, lan| host_for_others(bind, lan);
-        assert_eq!(host("0.0.0.0", lan).as_deref(), Some("192.168.1.20"));
-        assert_eq!(host("0.0.0.0", None), None);
-        assert_eq!(host("127.0.0.1", lan), None);
-        assert_eq!(host("10.0.0.5", lan).as_deref(), Some("10.0.0.5"));
-        assert_eq!(host("fd00::5", lan).as_deref(), Some("[fd00::5]"));
-        assert_eq!(host("::", lan), None); // 0.3.3 gave the broken "http://:::5000/..."
     }
 }

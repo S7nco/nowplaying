@@ -1,5 +1,7 @@
 // This PC's address on your home network, for "Copy Network URL" and the Settings page
 
+use crate::config;
+
 use std::net::{IpAddr, Ipv4Addr, UdpSocket};
 use windows::Win32::NetworkManagement::IpHelper::{
     GAA_FLAG_INCLUDE_GATEWAYS, GAA_FLAG_SKIP_ANYCAST, GAA_FLAG_SKIP_DNS_SERVER,
@@ -119,6 +121,42 @@ fn adapters() -> Vec<Adapter> {
     found
 }
 
+/// Builds the overlay address for a theme, using the port from config.toml
+pub(crate) fn overlay_url(host: &str, theme: &str) -> String {
+    let port = config::get().port;
+    if theme == "default" {
+        format!("http://{host}:{port}/overlay.html")
+    } else {
+        format!("http://{host}:{port}/overlay.html?theme={theme}")
+    }
+}
+
+/// Can other devices connect with this bind_address?
+pub(crate) fn others_can_connect(bind: &str) -> bool {
+    let bind = bind.trim();
+    bind != "localhost" && !bind.parse::<IpAddr>().is_ok_and(|ip| ip.is_loopback())
+}
+
+/// The host part of the address other devices use, given bind_address and this PC's network address
+fn host_for_others(bind: &str, lan: Option<Ipv4Addr>) -> Option<String> {
+    let bind = bind.trim();
+    if !others_can_connect(bind) {
+        return None;
+    }
+    match bind {
+        "0.0.0.0" => lan.map(|ip| ip.to_string()), // every network: use this PC's address
+        "::" => None,                              // IPv6 only: there's no simple address to give
+        other if other.contains(':') => Some(format!("[{other}]")), // an IPv6 address needs [ ] in a URL
+        other => Some(other.to_string()), // a specific address was set: use it
+    }
+}
+
+/// The address other devices use to reach the overlay, or None if only this PC can connect
+/// (or this PC isn't on a network right now)
+pub(crate) fn network_host() -> Option<String> {
+    host_for_others(&config::get().bind_address, crate::network::lan_address())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -196,5 +234,27 @@ mod tests {
         let list = [adapter("203.0.113.7", ETHERNET, true, "Ethernet")];
         assert_eq!(best_address(&list, ip("203.0.113.7")), ip("203.0.113.7"));
         assert_eq!(best_address(&[], None), None);
+    }
+    // 0.3.3: Copy Network URL was missing if the network wasn't up when the app started
+    #[test]
+    fn copy_network_url_depends_on_the_setting_not_the_network() {
+        for bind in ["127.0.0.1", " 127.0.0.1 ", "localhost", "::1"] {
+            assert!(!others_can_connect(bind), "{bind:?}");
+        }
+        for bind in ["0.0.0.0", "192.168.1.20", "::"] {
+            assert!(others_can_connect(bind), "{bind:?}");
+        }
+    }
+
+    #[test]
+    fn the_network_url_uses_the_right_host() {
+        let lan = Some("192.168.1.20".parse().unwrap());
+        let host = |bind, lan| host_for_others(bind, lan);
+        assert_eq!(host("0.0.0.0", lan).as_deref(), Some("192.168.1.20"));
+        assert_eq!(host("0.0.0.0", None), None);
+        assert_eq!(host("127.0.0.1", lan), None);
+        assert_eq!(host("10.0.0.5", lan).as_deref(), Some("10.0.0.5"));
+        assert_eq!(host("fd00::5", lan).as_deref(), Some("[fd00::5]"));
+        assert_eq!(host("::", lan), None); // 0.3.3 gave the broken "http://:::5000/..."
     }
 }
