@@ -92,13 +92,13 @@ fn capture_loop(pid: u32, index: usize, bands: &Bands) -> Result<(), Box<dyn Err
     initialize_mta().ok()?;
 
     // 32-bit float, 48000 Hz, 2 channels (stereo)
-    let format = WaveFormat::new(32, 32, &SampleType::Float, 48000, 2, None);
+    let format = WaveFormat::new(32, 32, SampleType::Float, 48000, 2, None);
     let mut client = AudioClient::new_application_loopback_client(pid, true)?;
     let mode = StreamMode::EventsShared {
         autoconvert: true,
         buffer_duration_hns: 0,
     };
-    client.initialize_client(&format, &Direction::Capture, &mode)?;
+    client.initialize_client(&format, Direction::Capture, mode, None)?;
     let h_event = client.set_get_eventhandle()?;
     let capture = client.get_audiocaptureclient()?;
     client.start_stream()?;

@@ -349,7 +349,7 @@ pub fn run(shared: Status) {
     menu.append(&quit).unwrap();
 
     let handler_actions = actions.clone();
-    MenuEvent::set_event_handler(Some(move |event: MenuEvent| {
+    MenuEvent::set_event_handler(Some(Arc::new(move |event: MenuEvent| {
         let action = handler_actions.lock().unwrap().get(&event.id).cloned();
         match action {
             Some(Action::Open(url)) => {
@@ -383,7 +383,7 @@ pub fn run(shared: Status) {
             Some(Action::Quit) => unsafe { PostQuitMessage(0) },
             None => {}
         }
-    }));
+    })));
 
     // Left-click on the icon opens the Theme Gallery (right-click shows the menu)
     // A double-click arrives as two clicks, so ignore one within a second of the last.
