@@ -20,6 +20,8 @@ mod media;
 mod artwork;
 // handles the HTTP server and routes
 mod server;
+// the live song and equalizer feed to overlays
+mod live;
 // theme names and listing the theme folders
 mod themes;
 // handles the system tray icon and menu

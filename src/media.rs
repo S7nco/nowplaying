@@ -1,3 +1,4 @@
+use axum::Json;
 use serde::Serialize;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Mutex, OnceLock};
@@ -283,6 +284,16 @@ fn read_session(session: &Session) -> windows::core::Result<Option<TrackInfo>> {
         percent: Some(percent),
         playing: Some(playing),
     }))
+}
+
+/// GET /players/detected: the media apps Windows can see right now (for the settings page)
+pub(crate) async fn detected_players() -> Json<Vec<DetectedSession>> {
+    // Windows' media calls wait for an answer, so run them off the async threads
+    Json(
+        tokio::task::spawn_blocking(detected_sessions)
+            .await
+            .unwrap_or_default(),
+    )
 }
 
 #[cfg(test)]

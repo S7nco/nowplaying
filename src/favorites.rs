@@ -2,6 +2,8 @@
 // Saved in favorites.json next to the .exe. Until you star something, the
 // list from config.toml (tray_themes) is used as the default.
 
+use axum::Json;
+use axum::extract::Path;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Mutex, OnceLock};
 
@@ -79,4 +81,34 @@ pub fn set_one(name: &str, on: bool) -> Vec<String> {
         names.push(name.to_string());
     }
     store(&mut current, names)
+}
+
+// =============================================================================
+// Favorites: GET /favorites (returns { saved, list }: the favorite, themes, and whether
+//                           they came from a saved favorites.json)
+//            PUT /favorites (updates the list of favorite themes)
+// =============================================================================
+#[derive(serde::Serialize)]
+pub(crate) struct FavoriteState {
+    saved: bool,
+    list: Vec<String>,
+}
+
+pub(crate) async fn get_favorites() -> Json<FavoriteState> {
+    Json(FavoriteState {
+        saved: is_saved(),
+        list: get(),
+    })
+}
+
+pub(crate) async fn put_favorites(Json(names): Json<Vec<String>>) -> Json<Vec<String>> {
+    Json(set(names))
+}
+
+pub(crate) async fn add_favorite(Path(name): Path<String>) -> Json<Vec<String>> {
+    Json(set_one(&name, true))
+}
+
+pub(crate) async fn remove_favorite(Path(name): Path<String>) -> Json<Vec<String>> {
+    Json(set_one(&name, false))
 }

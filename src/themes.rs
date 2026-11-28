@@ -1,5 +1,6 @@
 // Theme files: which names are allowed, and listing the .css files in each folder
 
+use axum::Json;
 use std::collections::HashSet;
 use std::sync::Mutex;
 
@@ -77,6 +78,25 @@ pub fn sort_names(names: &mut [String]) {
 /// Every installed theme name, from all folders
 pub fn installed() -> Vec<String> {
     folders().iter().flat_map(|f| list(f)).collect()
+}
+
+// GET /themes.json: [{ name, themes }, ...] in the order the overlay searches them
+#[derive(serde::Serialize)]
+pub(crate) struct ThemeFolder {
+    name: String,
+    themes: Vec<String>,
+}
+
+pub(crate) async fn get_themes() -> Json<Vec<ThemeFolder>> {
+    Json(
+        folders()
+            .into_iter()
+            .map(|name| ThemeFolder {
+                themes: list(&name),
+                name,
+            })
+            .collect(),
+    )
 }
 
 #[cfg(test)]

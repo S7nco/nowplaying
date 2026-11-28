@@ -1,5 +1,7 @@
 // Restart: starts a new copy of the app, then closes this one
 
+use axum::http::StatusCode;
+use axum::response::IntoResponse;
 use std::sync::atomic::AtomicBool;
 use std::time::Duration;
 use windows::Win32::UI::WindowsAndMessaging::PostQuitMessage;
@@ -45,6 +47,17 @@ pub(crate) fn restart_app() {
             );
         }
     }
+}
+
+/// POST /restart: the settings page's Restart button, after a port or network change.
+/// Only from this PC (guard.rs refuses changes from other devices).
+pub(crate) async fn restart() -> axum::response::Response {
+    if let Some(problem) = crate::settings::restart_problem() {
+        return (StatusCode::CONFLICT, problem).into_response();
+    }
+    crate::log("restart requested from the settings page");
+    crate::restart::RESTART_REQUESTED.store(true, std::sync::atomic::Ordering::Relaxed);
+    StatusCode::NO_CONTENT.into_response()
 }
 
 #[cfg(test)]
