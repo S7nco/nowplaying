@@ -87,9 +87,25 @@ fn unknown_settings(text: &str) -> Vec<String> {
         .collect()
 }
 
+// The unknown settings already in the log. config.toml is read again on every save (once by the settings page and once by the file watcher)
+static WARNED: Mutex<Vec<String>> = Mutex::new(Vec::new());
+
+/// The names that weren't in the last warning
+fn newly_unknown(already: &[String], now: &[String]) -> Vec<String> {
+    now.iter()
+        .filter(|n| !already.contains(n))
+        .cloned()
+        .collect()
+}
+
 // They'd otherwise be ignored silently, and the real setting would quietly use its default
+// Each misspelled name is logged when it appears, not again while it stays in the file
 fn warn_unknown(names: &[String]) {
-    for name in names {
+    let mut warned = WARNED.lock().unwrap();
+    let new = newly_unknown(&warned, names);
+    *warned = names.to_vec();
+    drop(warned);
+    for name in &new {
         crate::log(&format!(
             "config.toml: unknown setting \"{name}\" is ignored. Check its spelling against config.example.toml"
         ));
@@ -146,4 +162,37 @@ pub fn watch() {
             }
         }
     });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn names(list: &[&str]) -> Vec<String> {
+        list.iter().map(|s| s.to_string()).collect()
+    }
+
+    // 0.3.2: a misspelled setting was logged twice on every save
+    #[test]
+    fn a_misspelled_setting_is_logged_once_until_it_changes() {
+        assert_eq!(newly_unknown(&[], &names(&["prot"])), names(&["prot"]));
+        // saved again with the same typo: nothing new
+        assert!(newly_unknown(&names(&["prot"]), &names(&["prot"])).is_empty());
+        // a second typo appears: only that one
+        assert_eq!(
+            newly_unknown(&names(&["prot"]), &names(&["prot", "eq_tlt_db"])),
+            names(&["eq_tlt_db"])
+        );
+        // fixed, then made again: logged again
+        assert_eq!(newly_unknown(&[], &names(&["prot"])), names(&["prot"]));
+    }
+
+    #[test]
+    fn misspelled_settings_are_found() {
+        assert_eq!(
+            unknown_settings("port = 5000\nprot = 5001\n"),
+            names(&["prot"])
+        );
+        assert!(unknown_settings("port = 5000\neq_tilt_db = 3.0\n").is_empty());
+    }
 }
