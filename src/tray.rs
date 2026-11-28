@@ -33,6 +33,12 @@ pub type Status = Arc<Mutex<(String, String)>>;
 // Small helpers
 // ============================================================
 
+/// Text for a menu item. Windows menus treat a single "&" as a keyboard shortcut marker and hide it,
+/// so "Simon & Garfunkel" would show without it. "&&" shows as one "&".
+fn menu_text(s: &str) -> String {
+    s.replace('&', "&&")
+}
+
 /// Shortens text to 'max' characters, adding "..." if it was cut
 fn truncate(s: &str, max: usize) -> String {
     if s.chars().count() <= max {
@@ -437,7 +443,7 @@ pub fn run(shared: Status) {
 
                 let current = shared.lock().unwrap().clone();
                 if current != last {
-                    status_item.set_text(&current.0);
+                    status_item.set_text(menu_text(&current.0));
                     let _ = tray.set_tooltip(Some(&current.1));
                     last = current;
                 }
@@ -448,5 +454,29 @@ pub fn run(shared: Status) {
         // The loop ended (Quit or Restart): remove the tray icon before the app closes.
         drop(tray);
         crate::log("quit");
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    // 0.3.2: "Simon & Garfunkel" showed in the tray as "Simon  Garfunkel"
+    #[test]
+    fn ampersands_show_in_the_menu() {
+        assert_eq!(
+            menu_text("Playing: Mrs. Robinson - Simon & Garfunkel"),
+            "Playing: Mrs. Robinson - Simon && Garfunkel"
+        );
+        assert_eq!(menu_text("R&B && Soul"), "R&&B &&&& Soul");
+        assert_eq!(menu_text("No Song Detected"), "No Song Detected");
+    }
+
+    #[test]
+    fn long_text_is_shortened_with_dots() {
+        assert_eq!(truncate("short", 60), "short");
+        let long = "x".repeat(100);
+        let cut = truncate(&long, 60);
+        assert!(cut.ends_with("...") && cut.chars().count() <= 63, "{cut}");
     }
 }
