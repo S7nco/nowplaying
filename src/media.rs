@@ -3,6 +3,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Mutex, OnceLock};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use windows::Media::Control::{
+    GlobalSystemMediaTransportControlsSession as Session,
     GlobalSystemMediaTransportControlsSessionManager as Manager,
     GlobalSystemMediaTransportControlsSessionPlaybackStatus as PlaybackStatus,
 };
@@ -116,7 +117,13 @@ pub fn read_track() -> TrackInfo {
             track
         }
         Err(e) => {
-            let text = format!("Reading media sessions failed: {e}");
+            // An empty answer (code 0) reads "The operation completed successfully", which only confuses
+            let why = if e.code().is_ok() {
+                "a player stopped answering (it may have just closed)".to_string()
+            } else {
+                e.to_string()
+            };
+            let text = format!("Reading media sessions failed: {why}");
             let mut last = LAST_ERROR.lock().unwrap();
             if *last != text {
                 crate::log(&text);
@@ -179,10 +186,9 @@ fn log_artwork_once(key: &(String, String), msg: String) {
 fn read_track_inner() -> windows::core::Result<Option<TrackInfo>> {
     let manager = manager()?;
 
-    // Find the Apple Music session.
-    // Find a session from any of the listed players; prefer one that is playing
+    // The sessions of the listed players: (session, position in app_id_match, playing?)
     let wanted = split_list(&crate::config::get().app_id_match);
-    let mut found: Option<(_, usize, bool)> = None;
+    let mut candidates = Vec::new();
     for s in manager.GetSessions()? {
         // A session that can't report its app (e.g. one that's closing) is skipped, not the whole read
         let Ok(id) = s.SourceAppUserModelId() else {
@@ -192,20 +198,47 @@ fn read_track_inner() -> windows::core::Result<Option<TrackInfo>> {
         let Some(index) = wanted.iter().position(|w| id.contains(w.as_str())) else {
             continue;
         };
-        let is_playing = s.GetPlaybackInfo()?.PlaybackStatus()? == PlaybackStatus::Playing;
-        let better = match &found {
-            None => true,
-            Some((_, _, was_playing)) => is_playing && !*was_playing,
+        let Ok(status) = s.GetPlaybackInfo().and_then(|info| info.PlaybackStatus()) else {
+            continue;
         };
-        if better {
-            found = Some((s, index, is_playing));
+        candidates.push((s, index, status == PlaybackStatus::Playing));
+    }
+    prefer_playing(&mut candidates);
+
+    // The first one that answers. If it closes between being listed and being read, try the next.
+    match first_answer(&candidates, |(session, _, _)| read_session(session))? {
+        Some(((_, index, _), track)) => {
+            ACTIVE_APP.store(*index, Ordering::Relaxed);
+            Ok(track)
+        }
+        None => Ok(None), // none of the players are running
+    }
+}
+
+/// A playing session first; otherwise the order Windows lists them in
+fn prefer_playing<T>(candidates: &mut [(T, usize, bool)]) {
+    candidates.sort_by_key(|(_, _, playing)| !*playing);
+}
+
+/// Reads the candidates in order and returns the first that answers. One that fails is skipped
+/// (usually a player that's closing), but a timeout stops the search, so the last song stays on screen
+fn first_answer<C, R>(
+    candidates: &[C],
+    mut read: impl FnMut(&C) -> windows::core::Result<R>,
+) -> windows::core::Result<Option<(&C, R)>> {
+    let mut failure = None;
+    for candidate in candidates {
+        match read(candidate) {
+            Ok(answer) => return Ok(Some((candidate, answer))),
+            Err(e) if e.code() == TIMED_OUT => return Err(e),
+            Err(e) => failure = Some(e),
         }
     }
-    let Some((session, index, _)) = found else {
-        return Ok(None); // None of the players are running
-    };
-    ACTIVE_APP.store(index, Ordering::Relaxed);
+    failure.map_or(Ok(None), Err)
+}
 
+/// One player's song: title, artist, album, times, and cover
+fn read_session(session: &Session) -> windows::core::Result<Option<TrackInfo>> {
     let props = within_time(session.TryGetMediaPropertiesAsync()?)?.join()?;
     let title = props.Title()?.to_string();
     let artist_raw = props.Artist()?.to_string();
@@ -407,5 +440,77 @@ mod cover_tests {
     fn a_song_without_a_cover_keeps_trying() {
         assert!(!cover_settled(&cover("First", None, 0, 60), &song("First")));
         assert!(!cover_settled(&None, &song("First")));
+    }
+}
+
+#[cfg(test)]
+mod session_tests {
+    use super::*;
+    use windows::core::HRESULT;
+
+    const E_FAIL: HRESULT = HRESULT(0x80004005u32 as i32);
+
+    #[test]
+    fn a_playing_player_comes_first_otherwise_windows_order_stays() {
+        let mut c = vec![
+            ("a", 0, false),
+            ("b", 1, true),
+            ("c", 2, false),
+            ("d", 3, true),
+        ];
+        prefer_playing(&mut c);
+        let order: Vec<&str> = c.iter().map(|x| x.0).collect();
+        assert_eq!(order, ["b", "d", "a", "c"]);
+    }
+
+    // 0.3.2: one player closing made the whole read fail, so the overlay went blank for a moment
+    #[test]
+    fn a_player_that_fails_is_skipped_for_the_next() {
+        let players = ["closing", "fine"];
+        let found = first_answer(&players, |p| {
+            if *p == "closing" {
+                Err(E_FAIL.into())
+            } else {
+                Ok(*p)
+            }
+        })
+        .unwrap();
+        assert_eq!(found.map(|(_, answer)| answer), Some("fine"));
+    }
+
+    #[test]
+    fn the_first_that_answers_wins() {
+        let players = ["first", "second"];
+        let found = first_answer(&players, |p| Ok::<_, windows::core::Error>(*p)).unwrap();
+        assert_eq!(found.map(|(_, answer)| answer), Some("first"));
+    }
+
+    // A frozen player keeps its last song on screen (0.3.0's timeout fix), rather than jumping to another player
+    #[test]
+    fn a_timeout_stops_the_search() {
+        let players = ["frozen", "fine"];
+        let mut asked = 0;
+        let result = first_answer(&players, |p| {
+            asked += 1;
+            if *p == "frozen" {
+                Err(TIMED_OUT.into())
+            } else {
+                Ok(*p)
+            }
+        });
+        assert_eq!(result.err().map(|e| e.code()), Some(TIMED_OUT));
+        assert_eq!(asked, 1);
+    }
+
+    #[test]
+    fn when_every_player_fails_the_error_is_reported() {
+        let players = ["a", "b"];
+        let result = first_answer(&players, |_| Err::<(), _>(E_FAIL.into()));
+        assert_eq!(result.err().map(|e| e.code()), Some(E_FAIL));
+        assert!(
+            first_answer(&[] as &[&str], |p| Ok::<_, windows::core::Error>(*p))
+                .unwrap()
+                .is_none()
+        );
     }
 }
