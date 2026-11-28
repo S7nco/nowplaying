@@ -10,6 +10,8 @@
 mod audio;
 // reads config.toml
 mod config;
+// writes changes into config.toml, keeping its comments
+mod config_file;
 // the list of favorite themes
 mod favorites;
 // handles logging to nowplaying.log
