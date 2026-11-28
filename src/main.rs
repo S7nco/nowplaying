@@ -16,6 +16,8 @@ mod favorites;
 mod logging;
 // song info from the media players (Apple Music, Spotify)
 mod media;
+// the current song's cover
+mod artwork;
 // handles the HTTP server and routes
 mod server;
 // theme names and listing the theme folders

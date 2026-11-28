@@ -1,0 +1,191 @@
+// The current song's cover: reading it from Windows and saving it as static/cover.jpg
+
+use crate::media::within_time;
+use std::sync::Mutex;
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+use windows::Media::Control::GlobalSystemMediaTransportControlsSessionMediaProperties as MediaProperties;
+use windows::Storage::Streams::{
+    Buffer, DataReader, IRandomAccessStreamReference, InputStreamOptions,
+};
+
+// The current song's cover. Players can report a placeholder first (Apple Music does for about a second when it starts)
+// So the cover is checked again for a while after each song starts.
+const COVER_RECHECK: Duration = Duration::from_secs(15);
+
+struct Cover {
+    song: (String, String), // title and artist
+    url: Option<String>,    // what the overlay loads, once a cover has been saved
+    fingerprint: u64,       // of the saved image, to notice when the player reports a different one
+    since: Instant,         // when this song was first seen
+}
+
+static COVER: Mutex<Option<Cover>> = Mutex::new(None);
+
+/// A cover is final once it's been saved and the song has been playing for a while
+fn cover_settled(cover: &Option<Cover>, song: &(String, String)) -> bool {
+    matches!(cover, Some(c) if c.song == *song && c.url.is_some() && c.since.elapsed() >= COVER_RECHECK)
+}
+
+/// Save this image unless it's the one already saved
+fn cover_changed(cover: &Cover, fingerprint: u64) -> bool {
+    cover.url.is_none() || cover.fingerprint != fingerprint
+}
+
+fn fingerprint(bytes: &[u8]) -> u64 {
+    use std::hash::{Hash, Hasher};
+    let mut h = std::collections::hash_map::DefaultHasher::new();
+    bytes.hash(&mut h);
+    h.finish()
+}
+
+// The track we last logged an artwork problem for, so each track logs it only once
+static LAST_ART_LOG: Mutex<Option<(String, String)>> = Mutex::new(None);
+
+fn log_artwork_once(key: &(String, String), msg: String) {
+    let mut last = LAST_ART_LOG.lock().unwrap();
+    if last.as_ref() != Some(key) {
+        *last = Some(key.clone());
+        crate::log(&msg);
+    }
+}
+
+/// The address of the current song's cover, or None if there isn't one yet.
+/// `key` is the song's title and artist.
+pub fn current_cover(key: (String, String), props: &MediaProperties) -> Option<String> {
+    // Fetch the cover when the song changes, and keep checking it for a while in case it was a placeholder
+    let mut cover = COVER.lock().unwrap();
+    if !cover_settled(&cover, &key) {
+        if cover.as_ref().is_none_or(|c| c.song != key) {
+            *cover = Some(Cover {
+                song: key.clone(),
+                url: None,
+                fingerprint: 0,
+                since: Instant::now(),
+            });
+        }
+        let current = cover.as_mut().unwrap();
+        match props.Thumbnail() {
+            Ok(thumb) => match read_artwork(&thumb) {
+                Ok(Some(bytes)) if looks_like_image(&bytes) => {
+                    let print = fingerprint(&bytes);
+                    // the same image as the one already saved needs nothing
+                    if cover_changed(current, print) {
+                        match crate::files::write_atomic("static/cover.jpg", &bytes) {
+                            Ok(()) => {
+                                let secs = SystemTime::now()
+                                    .duration_since(UNIX_EPOCH)
+                                    .unwrap()
+                                    .as_secs_f64();
+                                current.url = Some(format!("/cover.jpg?timestamp={secs}"));
+                                current.fingerprint = print;
+                            }
+                            // e.g. a read-only folder; it's tried again on the next read, but logged once per song
+                            Err(e) => log_artwork_once(
+                                &key,
+                                format!("Artwork: couldn't save the cover: {e}"),
+                            ),
+                        }
+                    }
+                }
+                Ok(Some(bytes)) => log_artwork_once(
+                    &key,
+                    format!(
+                        "Artwork: {} bytes isn't an image yet, retrying",
+                        bytes.len()
+                    ),
+                ),
+                Ok(None) => log_artwork_once(&key, "Artwork: empty thumbnail".to_string()),
+                Err(e) => log_artwork_once(&key, format!("Artwork: read failed: {e}")),
+            },
+            Err(e) => log_artwork_once(&key, format!("Artwork: no thumbnail: {e}")),
+        }
+    }
+    cover.as_ref().and_then(|c| c.url.clone())
+}
+
+// JPEG, PNG, BMP, or WebP files start with these bytes. Anything else isn't a cover yet.
+fn looks_like_image(b: &[u8]) -> bool {
+    b.len() > 200
+        && (b.starts_with(&[0xFF, 0xD8])
+            || b.starts_with(&[0x89, 0x50, 0x4E, 0x47])
+            || b.starts_with(b"BM")
+            || b.starts_with(b"RIFF"))
+}
+
+fn read_artwork(thumb: &IRandomAccessStreamReference) -> windows::core::Result<Option<Vec<u8>>> {
+    let stream = within_time(thumb.OpenReadAsync()?)?.join()?;
+    let size = stream.Size()? as u32;
+    if size == 0 {
+        return Ok(None);
+    }
+    let buffer = Buffer::Create(size)?;
+    let reader =
+        within_time(stream.ReadAsync(&buffer, size, InputStreamOptions::ReadAhead)?)?.join()?;
+    let reader = DataReader::FromBuffer(&reader)?;
+    let mut bytes = vec![0u8; size as usize];
+    reader.ReadBytes(&mut bytes)?;
+    Ok(Some(bytes))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_real_images_count_as_covers() {
+        let mut jpeg = vec![0xFF, 0xD8];
+        jpeg.resize(300, 0);
+        let mut png = vec![0x89, 0x50, 0x4E, 0x47];
+        png.resize(300, 0);
+        assert!(looks_like_image(&jpeg));
+        assert!(looks_like_image(&png));
+        assert!(!looks_like_image(&[0xFF, 0xD8, 0, 0]));
+        assert!(!looks_like_image(&vec![0u8; 300]));
+    }
+
+    fn song(t: &str) -> (String, String) {
+        (t.to_string(), "Artist".to_string())
+    }
+
+    fn cover(t: &str, url: Option<&str>, print: u64, age_secs: u64) -> Option<Cover> {
+        Some(Cover {
+            song: song(t),
+            url: url.map(String::from),
+            fingerprint: print,
+            since: Instant::now() - Duration::from_secs(age_secs),
+        })
+    }
+
+    // 0.3.1: Apple Music's placeholder at startup stayed for the whole first song
+    #[test]
+    fn a_new_cover_replaces_the_placeholder_while_the_song_is_new() {
+        let c = cover(
+            "First",
+            Some("/cover.jpg?timestamp=1"),
+            fingerprint(b"placeholder"),
+            1,
+        );
+        assert!(!cover_settled(&c, &song("First")));
+        assert!(cover_changed(
+            c.as_ref().unwrap(),
+            fingerprint(b"real cover")
+        ));
+        assert!(!cover_changed(
+            c.as_ref().unwrap(),
+            fingerprint(b"placeholder")
+        ));
+    }
+
+    #[test]
+    fn the_cover_settles_after_a_while() {
+        let c = cover("First", Some("/cover.jpg?timestamp=1"), 1, 20);
+        assert!(cover_settled(&c, &song("First")));
+        assert!(!cover_settled(&c, &song("Second")));
+    }
+
+    #[test]
+    fn a_song_without_a_cover_keeps_trying() {
+        assert!(!cover_settled(&cover("First", None, 0, 60), &song("First")));
+        assert!(!cover_settled(&None, &song("First")));
+    }
+}
