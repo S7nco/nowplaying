@@ -11,7 +11,7 @@ $folder  = "dist\NowPlaying"     # the folder that goes inside the zip
 
 # 1. Build
 Write-Host "Building release..."
-cargo build --release
+cargo build --release --locked
 if ($LASTEXITCODE -ne 0) { throw "The build failed" }
 
 # 2. Start with a clean dist folder
