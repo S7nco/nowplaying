@@ -12,7 +12,7 @@ serves the overlay as a local web page, and ships with themes, an audio equalize
 ## Features
 
 - Song title, artist, album, cover art, and a progress bar with optional elapsed / total time
-- Works with the Apple Music app for Windows and the Spotify desktop app, and follows whichever one is playing. Other media apps can be added in Settings
+- Works with the Apple Music app for Windows and the Spotify desktop app, and follows whichever one is playing (when nothing is playing, it stays on the one you last used). Other media apps can be added in Settings
 - Live equalizer and music-reactive glows, driven by the player's audio
 - Popup mode: appears when the song changes, then fades out
 - A Theme Gallery to preview every theme, with search, folder and feature filters, favorites and test backgrounds. Click a theme to see it bigger, with the exact OBS size
@@ -166,7 +166,7 @@ Most settings can be changed on the [Settings](#settings) page. To edit them by 
 |`eq_ceil_db` | `-27.0` | Equalizer level shown as a full bar (see below) |
 | `eq_tilt_db` | `3.0` | How much each higher band is boosted (see below) |
 
-`process_name` and `app_id_match` take a comma-separated list, matched by position: the first entry in each belongs to the first player, the second to the second player, and so on. The overlay follows the player that is playing.
+`process_name` and `app_id_match` take a comma-separated list, matched by position: the first entry in each belongs to the first player, the second to the second player, and so on. The overlay follows the player that is playing, and stays on the last one when nothing is.
 
 ## Tuning the equalizer
 
@@ -185,7 +185,7 @@ Change one value at a time, by about 5 for the floor and ceiling and by about 0.
 ## Troubleshooting
 - **The overlay is blank.** Check that a player is playing, and look at the tray status line to see what the app detects.
 - **Spotify isn't detected.** In Spotify, turn on **Show desktop overlay when using media keys**, then restart Spotify. Make sure it's the desktop app, since the web player in a browser shows up under the browser's name.
-- **The equalizer doesn't move.** In Settings > Players, check that the process name matches the player in Task Manager (Details tab). Restart the app after the player updates.
+- **The equalizer doesn't move.** In Settings > Players, check that the process name matches the player in Task Manager (Details tab).
 - **The port is already in use.** Another program is using port 5000. Change the port in Settings > Network and click **Restart Now**. If the app can't start, change `port` in `config.toml`.
 - **A new theme isn't showing.** Refresh the Theme Gallery page. Check the file name uses only letters, numbers, `-` and `_`, and that Windows isn't hiding the extension and naming it `mytheme.css.txt`. Skipped themes are listed in `nowplaying.log`.
 - **The overlay doesn't load from another PC or phone.** In Settings > Network, choose **Other devices on my network too**, click **Restart Now**, and use the address shown there instead of `localhost`.
@@ -233,7 +233,7 @@ You can also use the PC's name instead of its address, e.g. `http://DESKTOP-ABC:
 
 ## Building from Source
 
-You need [Rust](https://rustup.rs) (a recent version: the project uses the 2024 edition, so Rust 1.85 or newer). Then:
+You need [Rust](https://rustup.rs) 1.95 or newer (the libraries the app uses require it). Then:
 
 ```
 cargo build --release

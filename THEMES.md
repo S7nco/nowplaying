@@ -1,10 +1,10 @@
 # Making a theme
 A theme is one CSS file. The overlay page (style.css) provides the layout, and a theme changes the look by setting CSS variables, and optionally by adding its own CSS rules.
 
-- Put your theme in *static/themes/custom/* (your own themes), or see the ones in *static/themes/examples/*, *static/themes/styles/* and *static/themes/game-inspired/*. Any new folder in *static/themes/* also works and gets its own section in the Theme Gallery.
+- Put your theme in *static/themes/custom/* (your own themes), or see the ones in *static/themes/examples/*, *static/themes/styles/*, *static/themes/game-inspired/* and *static/themes/seasonal/*. Any new folder in *static/themes/* also works and gets its own section in the Theme Gallery.
 - Use it by adding *?theme=NAME* to the overlay URL, for example *http://localhost:5000/overlay.html?theme=neon*. The name is the file name without the *.css*, and can use only letters, numbers, `-` and `_` (no spaces or extra dots).
 - If two themes have the same name, the first one found is used, custom first, examples last, and the other folders in alphabetical order.
-- Open the Theme Gallery (*/gallery.html*) to preview it. Refresh the page after adding a theme, and hard refresh (Ctrl+Shift+R) after editing one.
+- Open the Theme Gallery (*/gallery.html*) to preview it. Refresh the page after adding or editing a theme.
 
 Every variable has a fallback, so a theme only needs to set the ones it wants to change.
 
@@ -84,7 +84,7 @@ A popup theme stays hidden and shows up only when the song changes.
 | `--popup-card-time` | `2.5` | Seconds the first card is shown | 
 | `--popup-show-time` | `7` | Seconds the title and artist show | 
 
-The album card is skipped when there is no album. Spotify does not provide one, so Spotify songs go straight to the title and artist. For a single named after the song, the card shows the original album name, for example "*Song - Single*".
+The album card is skipped when the player sends no album, so the popup goes straight to the title and artist. For a single named after the song, the card shows the original album name, for example "*Song - Single*".
 
 ### Music Reaction
 
@@ -124,7 +124,9 @@ Besides the variables, you can write normal CSS for these.
 | `#progress`, `#progress-bar` | The bar and its fill | 
 | `#time`, `#time-elapsed`, `#time-total` | The times (hidden unless a theme shows it) |
 | `#eq` | The equalizer (hidden unless a theme shows it) |
-| `#label`, `#station` | Spare elements, hidden by default. Themes use them for extra shapes or text. |
+| `#ring`, `#ring i` | The ring of bars, when `--ring-bars` is set |
+| `--a`, `--v` on `#ring i` | Each ring bar's angle, and its level (0 to 1) |
+| `#label`, `#station` | `#label` holds "NOW PLAYING", and `#station` the popup's first card. Both are hidden by default |
 | `#extra-1` to `#extra-8` | Eight spare, empty elements for drawing shapes. Each one also has *::before* and *::after*, so you can draw up to 24 more shapes. |
 
 Hidden elements stay hidden until your theme shows them, for example *#time { display: block; }*
@@ -185,7 +187,7 @@ The overlay sets *--energy* (0 to 1, the bass level). Use it to make a glow puls
 - **Heavy effects**. Big blurs and many animated layers use CPU in OBS. A gradient looks the same as blur for glows and costs far less.
 - **Blur in the gallery**. Blur filters can flicker in Firefox's gallery previews. They are fine in OBS.
 - **Test backgrounds**. The gallery has color swatches (dark, black, white, green, checker) to check transparent themes.
-- **Fonts**. Put font files in a fonts folder and load them with *@font-face* at the top of your theme.
+- **Fonts**. Put font files in a folder in *static/fonts* and load them with *@font-face* at the top of your theme.
 - **Sharing**. A theme is one file, so you can share it by sending the *.css* file.
 
 ## Using themes from other people
