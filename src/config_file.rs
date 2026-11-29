@@ -5,7 +5,7 @@ use serde_json::{Map, Value};
 
 /// Writes only the changed settings into config.toml. Everything else in the file stays exactly as it was.
 pub(crate) fn write(changes: &Map<String, Value>) -> std::io::Result<()> {
-    let text = std::fs::read_to_string(config::FILE).unwrap_or_default();
+    let text = existing_text(config::FILE)?;
     let mut doc: toml_edit::DocumentMut = text.parse().map_err(std::io::Error::other)?;
     let defaults = toml::Table::try_from(Config::default()).unwrap_or_default();
     let mut missing = Vec::new(); // settings not in the file yet: (name, "name = value")
@@ -32,6 +32,15 @@ pub(crate) fn write(changes: &Map<String, Value>) -> std::io::Result<()> {
     // Make sure the result still reads back correctly before saving it
     out.parse::<toml::Table>().map_err(std::io::Error::other)?;
     crate::files::write_atomic(config::FILE, out.as_bytes())
+}
+
+/// What the file holds now: empty if there's no file yet. Any other problem stops the save, because
+/// writing over a file that couldn't be read would lose every other setting in it
+fn existing_text(path: &str) -> std::io::Result<String> {
+    match std::fs::read_to_string(path) {
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(String::new()),
+        result => result,
+    }
 }
 
 /// Puts a new setting's line right after the last "# name = ..." comment, so it lands next to its
@@ -75,6 +84,16 @@ fn to_toml(value: &Value, decimal: bool) -> Option<toml_edit::Value> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    // 0.3.4: a config.toml that couldn't be read was rewritten with only the changed setting
+    #[test]
+    fn only_a_missing_file_counts_as_empty() {
+        assert_eq!(
+            existing_text("no-such-file-for-this-test.toml").unwrap(),
+            ""
+        );
+        assert!(existing_text("src").is_err()); // a folder can't be read as a file
+    }
 
     #[test]
     fn new_setting_goes_under_its_example() {

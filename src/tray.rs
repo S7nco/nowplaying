@@ -1,4 +1,4 @@
-use crate::network::{network_host, others_can_connect, overlay_url};
+use crate::network::{has_network_url, network_host, overlay_url};
 use crate::restart::{RESTART_REQUESTED, restart_app};
 use crate::{audio, config, favorites, media, themes};
 use std::cell::RefCell;
@@ -250,7 +250,7 @@ pub fn run(shared: Status) {
     let copy_menu = Submenu::new("Copy URL", true);
     // Copy Network URL: shown whenever other devices are allowed to connect, even if the network
     // isn't up yet (Start with Windows can be quicker than Wi-Fi). The address is looked up on click
-    let net_menu = others_can_connect(&config::get().bind_address)
+    let net_menu = has_network_url(&config::get().bind_address)
         .then(|| Submenu::new("Copy Network URL", true));
     let mut fav_items: Vec<MenuItem> = Vec::new();
     let mut seen_version = favorites::version();

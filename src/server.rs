@@ -29,6 +29,11 @@ pub async fn run() {
     start_broadcasters(state.clone());
 
     let app = Router::new()
+        // the app's address on its own opens the gallery
+        .route(
+            "/",
+            get(|| async { axum::response::Redirect::temporary("/gallery.html") }),
+        )
         // get() is used to tie URL to a function
         .route("/nowplaying", get(nowplaying))
         .route("/spectrum", get(spectrum))

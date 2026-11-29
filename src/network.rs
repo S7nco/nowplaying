@@ -154,7 +154,16 @@ fn host_for_others(bind: &str, lan: Option<Ipv4Addr>) -> Option<String> {
 /// The address other devices use to reach the overlay, or None if only this PC can connect
 /// (or this PC isn't on a network right now)
 pub(crate) fn network_host() -> Option<String> {
-    host_for_others(&config::get().bind_address, crate::network::lan_address())
+    let cfg = config::get();
+    if !has_network_url(&cfg.bind_address) {
+        return None; // don't look up the network when it isn't needed
+    }
+    host_for_others(&cfg.bind_address, lan_address())
+}
+
+/// Whether there can be an address to give other devices with this bind_address
+pub(crate) fn has_network_url(bind: &str) -> bool {
+    others_can_connect(bind) && bind.trim() != "::" // "::" is IPv6 only: there's no simple address
 }
 
 #[cfg(test)]
@@ -244,6 +253,15 @@ mod tests {
         for bind in ["0.0.0.0", "192.168.1.20", "::"] {
             assert!(others_can_connect(bind), "{bind:?}");
         }
+    }
+
+    #[test]
+    fn there_is_no_network_url_for_this_pc_only_or_ipv6_any() {
+        assert!(has_network_url("0.0.0.0"));
+        assert!(has_network_url("192.168.1.20"));
+        assert!(!has_network_url("127.0.0.1"));
+        // 0.3.4 showed Copy Network URL for "::", which could only fail
+        assert!(!has_network_url(" :: "));
     }
 
     #[test]

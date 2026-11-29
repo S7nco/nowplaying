@@ -14,7 +14,13 @@ pub fn folders() -> Vec<String> {
         .flatten()
         .filter(|e| e.file_type().is_ok_and(|t| t.is_dir()))
         .map(|e| e.file_name().to_string_lossy().into_owned())
-        .filter(|name| valid_name(name))
+        .filter(|name| {
+            let ok = valid_name(name);
+            if !ok {
+                log_skipped("theme folder", name);
+            }
+            ok
+        })
         .collect();
     let rank = |name: &str| match name {
         "custom" => 0,
@@ -34,8 +40,20 @@ pub fn valid_name(name: &str) -> bool {
             .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
 }
 
-// Files already reported as skipped, so the log gets each one once
+// Files and folders already reported as skipped, so the log gets each one once
 static REPORTED: Mutex<Option<HashSet<String>>> = Mutex::new(None);
+
+fn log_skipped(what: &str, name: &str) {
+    let mut reported = REPORTED.lock().unwrap();
+    if reported
+        .get_or_insert_with(HashSet::new)
+        .insert(format!("{what} {name}"))
+    {
+        crate::log(&format!(
+            "Skipped {what} \"{name}\": use only letters, numbers, - and _ in the name"
+        ));
+    }
+}
 
 /// Theme names (file names without .css) in one folder, sorted. Bad names are skipped and logged.
 pub fn list(folder: &str) -> Vec<String> {
@@ -54,16 +72,7 @@ pub fn list(folder: &str) -> Vec<String> {
         if valid_name(&name) {
             names.push(name);
         } else {
-            let file = format!("{folder}/{name}.css");
-            let mut reported = REPORTED.lock().unwrap();
-            if reported
-                .get_or_insert_with(HashSet::new)
-                .insert(file.clone())
-            {
-                crate::log(&format!(
-                    "Skipped theme \"{file}\": use only letters, numbers, - and _ in the name"
-                ));
-            }
+            log_skipped("theme", &format!("{folder}/{name}.css"));
         }
     }
     sort_names(&mut names);

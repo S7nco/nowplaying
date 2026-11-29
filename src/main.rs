@@ -43,6 +43,7 @@ mod restart;
 
 // Lets the other files keep calling crate::log(...)
 pub use logging::log;
+use std::path::{Path, PathBuf};
 
 /// Returns true if another copy of the app is already running.
 /// Uses a named mutex, which Windows releases automatically when the app exits
@@ -144,16 +145,36 @@ fn folder_for_log() -> String {
     }
 }
 
+/// The folder to run from: the exe's own, or for a "cargo build" inside target\, the project folder
+fn app_folder(exe: &Path) -> Option<PathBuf> {
+    let dir = exe.parent()?;
+    if dir.join("static").is_dir() {
+        return Some(dir.to_path_buf());
+    }
+    let target = dir.parent()?;
+    let project = target.parent()?;
+    (target.file_name()? == "target" && project.join("static").is_dir())
+        .then(|| project.to_path_buf())
+}
+
 // ============================================================
 // Main: starts the server, the status thread, and the tray icon
 // ============================================================
 fn main() {
-    // Run from the exe's own folder, so static/ and config.toml are found no matter how the app is launched
+    // Run from the folder that has static/, config.toml and icon.ico, however the app is launched
     if let Ok(exe) = std::env::current_exe()
-        && let Some(dir) = exe.parent()
-        && dir.join("static").is_dir()
+        && let Some(folder) = app_folder(&exe)
     {
-        let _ = std::env::set_current_dir(dir);
+        let _ = std::env::set_current_dir(folder);
+    }
+    // e.g. run from inside the zip, or the exe copied somewhere on its own
+    if !Path::new("static").is_dir() {
+        show_message(
+            "Now Playing can't find its \"static\" folder.\n\n\
+            Unzip the whole download, then run nowplaying.exe from inside the NowPlaying folder.",
+            true,
+        );
+        return;
     }
 
     // After "Restart", the old copy is still shutting down: wait up to ~3 seconds for it
@@ -214,4 +235,39 @@ fn main() {
     // the tray icon runs on the main thread and never returns
     let status = tray::start_status_thread();
     tray::run(status);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    // 0.3.4: double-clicking target\release\nowplaying.exe crashed, unable to find icon.ico
+    #[test]
+    fn the_app_folder_is_found_from_a_package_or_a_cargo_build() {
+        let root = std::env::temp_dir().join(format!("nowplaying-test-{}", std::process::id()));
+        let project = root.join("project");
+        let package = root.join("NowPlaying");
+        let elsewhere = root.join("elsewhere").join("release");
+        for dir in [
+            project.join("static"),
+            project.join("target").join("release"),
+            package.join("static"),
+            elsewhere.clone(),
+        ] {
+            std::fs::create_dir_all(dir).unwrap();
+        }
+        let built = project
+            .join("target")
+            .join("release")
+            .join("nowplaying.exe");
+        assert_eq!(app_folder(&built), Some(project.clone()));
+        assert_eq!(
+            app_folder(&package.join("nowplaying.exe")),
+            Some(package.clone())
+        );
+        // only a cargo build looks further up: never some other folder that happens to have "static"
+        std::fs::create_dir_all(root.join("static")).unwrap();
+        assert_eq!(app_folder(&elsewhere.join("nowplaying.exe")), None);
+        std::fs::remove_dir_all(root).unwrap();
+    }
 }
