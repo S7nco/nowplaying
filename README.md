@@ -17,6 +17,7 @@ serves the overlay as a local web page, and ships with themes, an audio equalize
 - Popup mode: appears when the song changes, then fades out
 - A Theme Gallery to preview every theme, with search, folder and feature filters, favorites and test backgrounds. Click a theme to see it bigger, with the exact OBS size
 - A Settings page for the equalizer, players, network and starting with Windows, with no files to edit
+- Works with Apple Music and Spotify out of the box, and other apps that show up in Windows' media controls can be added in Settings (tested with Windows Media Player and YouTube in Firefox)
 - Themes are plain CSS files. Examples are included, and you can make your own ([how to make a theme](THEMES.md))
 - Runs quietly in the system tray, with a status line showing the current song
 - Written in Rust. Uses a few MB of memory and almost no CPU
@@ -66,6 +67,7 @@ Open `http://localhost:5000/gallery.html`, or left-click the tray icon, to see e
 - Click a preview to enlarge it. The enlarged view shows the theme's OBS browser source size, its URL, and a scale control (1x, 1.5x, 2x) that updates both. Popup themes get a **Replay popup** button
 - Each card shows the theme's OBS size (width x height), including any room it needs for glows
 - Link straight to a theme with `gallery.html#name`, e.g. `http://localhost:5000/gallery.html#neon`
+- Open the Settings page with the **Settings** button at the top (only shown on the PC running Now Playing)
 - Click the star on a theme to add it to your **Favorites**, which appear at the top of the page
 - Use the colored dots to preview themes on a dark, black, white, green, or checkered background (useful for transparent themes)
 - Use **Playing / Paused** to freeze the previews
@@ -80,6 +82,7 @@ Right-click the tray icon and choose **Settings**, or open `http://localhost:500
 
 - **Equalizer:** adjust the bars while watching them move to your music
 - **Players:** add or remove players. **Detected Right Now** lists the media apps Windows can see, each with an **Add** button
+- **Browsers:** if you add one, such as Firefox, any video or audio it reports to Windows can show on the overlay, not just music, and the equalizer reacts to all of the browser's sound
 - **Network:** choose who can connect, change the port, and add other names for this PC. If a change needs a restart, a **Restart Now** button appears
 - **Startup:** start Now Playing when you sign in to Windows
 

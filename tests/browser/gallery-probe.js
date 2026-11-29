@@ -22,6 +22,10 @@
         sections: text("#sections h2").join(" | "),
         cardOrder: cards("#sections .card"),
     };
+    
+    const link = document.getElementById("settingsLink");
+    r.settingsLink = link && link.offsetWidth ? link.getAttribute("href") : "(none)";
+
     const search = async q => {
         const s = document.getElementById("search");
         s.value = q;
@@ -44,7 +48,7 @@
     await sleep(300);
 
     // Copy URL clicked twice quickly must go back to "Copy URL" (0.3.1 stayed on "Copied!")
-    Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText: async () => {} } });
+    Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText: async () => { } } });
     const copyButton = document.querySelector("#sections .copy");
     copyButton.click();
     await sleep(600);
