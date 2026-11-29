@@ -1,0 +1,37 @@
+name: Checks
+
+# Runs the tests and browser checks on every push to main (and when started by hand),
+# so problems show up before a release rather than during it
+on:
+    push:
+        branches: [main]
+    workflow_dispatch:
+
+permissions:
+    contents: read
+
+jobs:
+    check:
+        runs-on: windows-latest
+        timeout-minutes: 30
+        steps:
+            # Actions are pinned to exact commits; the comment says which version each one is
+            - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+              with: 
+                fetch-depth: 0 # the browser checks compare with the last release tag
+                persist-credentials: false
+            
+            - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable, 2026-11-14
+
+            - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+
+            - name: Run the tests
+              run: cargo test --locked
+
+            - name: Run the browser checks
+              shell: pwsh
+              run: |
+                powershell -NoProfile -ExecutionPolicy Bypass -File tests\browser\run.ps1 | Tee-Object -Variable output
+                $code = $LASTEXITCODE
+                @('## Browser checks', '', '```text') + $output + '```' | Out-File $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
+                exit $code
