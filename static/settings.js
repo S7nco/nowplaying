@@ -165,7 +165,7 @@ function showLevels(levels) {
 
 let barsSocket;
 let barsOpen = false;
-let restarting = false; // during a restart, don't retry (each failed try makes firefox wait longer)
+let restarting = false; // during a restart, don't retry (each failed try makes Firefox wait longer)
 
 function connectBars() {
     barsSocket = new WebSocket(`ws://${location.host}/ws?spectrum=1`);

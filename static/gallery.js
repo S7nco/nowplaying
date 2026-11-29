@@ -249,11 +249,12 @@ const themeTags = new Map();    // theme name -> its tags, filled in by scanTags
 const activeTags = new Set();   // the tag chips that are on
 const tagBar = document.getElementById("tagFilters");
 
-// Does this theme fit the search box and every selected tag?
+// "radio-tuner" and "Radio Tuner" both become "radio tuner", so a search can use either
 function searchable(text) {
     return text.toLowerCase().replace(/[-_\s]+/g, " ").trim();
 }
 
+// Does this theme fit the search box and every selected tag?
 function matches(name) {
     if (!searchable(name).includes(searchable(searchQuery()))) return false;
     const tags = themeTags.get(name) || [];

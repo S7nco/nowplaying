@@ -108,7 +108,7 @@ function whenReady(frame, view) {
     }, { once: true });
 }
 
-// Works out what theme includes by asking the page inside the frame, so the list never goes stale
+// Works out what a theme includes by asking the page inside the frame, so the list never goes stale
 function readTags(frame) {
     const win = frame.contentWindow;
     const doc = frame.contentDocument;
@@ -288,7 +288,7 @@ function findThemeName(name) {
     return all.find(n => n === name) || all.find(n => n.toLowerCase() === lower);
 }
 
-// Opens the theme used in the address (gallery.html#name)
+// Opens the theme named in the address (gallery.html#name)
 function openFromHash() {
     const name = findThemeName(location.hash.slice(1));
     if (!name) return;

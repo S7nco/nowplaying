@@ -7,23 +7,23 @@
 :root {
     color-scheme: dark;
 
-    --bg: #12141a;
     /* page */
-    --panel: #1a1d26;
+    --bg: #12141a;
     /* cards, inputs */
-    --line: #2a2e3a;
+    --panel: #1a1d26;
     /* borders */
-    --line-strong: #3a4052;
+    --line: #2a2e3a;
     /* button borders, hovered card */
-    --hover: #232838;
+    --line-strong: #3a4052;
     /* button hover, tags */
+    --hover: #232838;
     --text: #e6e8ee;
-    --muted: #8d93a3;
     /* secondary text */
-    --subtle: #9aa3b8;
+    --muted: #8d93a3;
     /* tag text, close button */
-    --accent: #b9cdf5;
+    --subtle: #9aa3b8;
     /* selected chip / swatch */
+    --accent: #b9cdf5;
     --accent-bg: #25304a;
     --accent-line: #4d6aa8;
     --star: #f5c542;
@@ -458,8 +458,8 @@ input[type=search] {
    ============================================================ */
 
 dialog.big {
-    padding: 0;
     /* keep at 0: the click-outside check relies on it */
+    padding: 0;
     width: min(960px, calc(100vw - 32px));
     max-height: calc(100vh - 32px);
     border: 1px solid #2a3040;

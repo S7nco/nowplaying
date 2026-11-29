@@ -19,14 +19,14 @@
                     (read by script.js)
     
     Set by script.js (don't set these in a theme)
-                    --cover, --level
+                    --cover, --level, --progress, --energy (and --a, --v on the ring bars)
 ============================================================ */
 
 /* ---------- Page ---------- */
 body {
     margin: 0;
-    padding: var(--offset, 0px);
     /* empty space around the overlay, so glows and related variables are not clipped */
+    padding: var(--offset, 0px);
     overflow: hidden;
     background: transparent;
     font-family: var(--font, sans-serif);
@@ -37,15 +37,15 @@ body {
 /* ---------- Overlay ---------- */
 
 #overlay {
-    position: relative;
     /* so themes can add ::before / ::after effects */
+    position: relative;
     display: flex;
     align-items: center;
     gap: var(--gap, 12px);
     height: var(--overlay-height, 180px);
     width: var(--overlay-width, 620px);
-    box-sizing: border-box;
     /* padding and border count inside the size */
+    box-sizing: border-box;
     padding: var(--padding, 12px);
     background: var(--panel-bg, rgba(10, 10, 10, 0.85));
     border: var(--border, none);
@@ -70,8 +70,8 @@ body {
     object-fit: cover;
     border-radius: var(--artwork-radius, 8px);
     flex-shrink: 0;
-    box-sizing: border-box;
     /* a border stays inside the cover size */
+    box-sizing: border-box;
     box-shadow: var(--artwork-shadow, none);
     border: var(--artwork-border, none);
 }
@@ -83,8 +83,8 @@ body {
 /* ---------- Text Column ---------- */
 #song-info {
     flex: 1;
-    min-width: 0;
     /* Lets the text column shrink, which the marquee needs to detect overflow */
+    min-width: 0;
     display: flex;
     flex-direction: column;
     text-align: var(--text-align, left);
@@ -152,8 +152,8 @@ body {
     height: var(--bar-height, 8px);
     background: var(--track, rgba(255, 255, 255, 0.3));
     border-radius: var(--bar-radius, 0);
-    overflow: hidden;
     /* also clips the fill to the rounded corners */
+    overflow: hidden;
     margin-top: 6px;
 }
 

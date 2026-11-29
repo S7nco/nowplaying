@@ -10,7 +10,7 @@
 // Settings
 // ============================================================
 
-// Load the theme chosen in the URL (?theme=name), defaulting to the default theme if not specified
+// The options in the address, e.g. ?theme=neon&scale=1.5
 const params = new URLSearchParams(window.location.search);
 
 // Where the server lives (works from OBS, a browser, or another device)
@@ -465,7 +465,7 @@ function popupConfig() {
     }
 }
 
-// Phases: "station" (album card) -> "track" (song_info) -> "hidden"
+// Phases: "station" (album card) -> "track" (song info) -> "hidden"
 function showPopup(albumText) {
     const cfg = popupConfig();
     popupTimers.forEach(clearTimeout);
@@ -497,7 +497,7 @@ function showPopup(albumText) {
 // Start
 // ============================================================
 
-// Runs once the theme has loaded (or failed everywhere)
+// Runs once the theme has loaded (or failed to load)
 function start() {
     useSpectrum = getComputedStyle(eqEl).display !== "none" || cssSetting("--spectrum") === "1";
     if (useSpectrum) buildRing();
