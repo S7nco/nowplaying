@@ -31,7 +31,7 @@ pub fn find_pid(name: &str) -> Option<u32> {
         .iter()
         .filter(|p| {
             !p.parent()
-                .map_or(false, |pp| matches.iter().any(|m| m.pid() == pp))
+                .is_some_and(|pp| matches.iter().any(|m| m.pid() == pp))
         })
         .max_by_key(|p| p.start_time());
     root.or(matches.first()).map(|p| p.pid().as_u32())
@@ -43,7 +43,7 @@ fn player_index(active: usize, players: usize) -> usize {
     active.min(players.saturating_sub(1))
 }
 
-// Runs forever on its own thread. Capture the active player's audio,
+// Runs forever on its own thread. Captures the active player's audio,
 // and if that fails, waits 2 seconds and tries again
 pub fn start(bands: Bands) {
     thread::spawn(move || {
@@ -122,7 +122,7 @@ fn capture_loop(pid: u32, index: usize, bands: &Bands) -> Result<(), Box<dyn Err
         }
 
         // Stereo pairs (left, right) -> one mono sample
-        for frame in queue.make_contiguous().chunks_exact(8) {
+        for frame in queue.make_contiguous().as_chunks::<8>().0 {
             let l = f32::from_le_bytes([frame[0], frame[1], frame[2], frame[3]]);
             let r = f32::from_le_bytes([frame[4], frame[5], frame[6], frame[7]]);
             mono.push((l + r) / 2.0);

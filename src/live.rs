@@ -15,7 +15,7 @@ use tokio::sync::broadcast;
 #[derive(Clone)]
 pub(crate) struct AppState {
     pub(crate) bands: audio::Bands,
-    // messages for every connected overlya: song updates, and spectrum levels
+    // messages for every connected overlay: song updates, and spectrum levels
     pub(crate) track_tx: broadcast::Sender<String>,
     pub(crate) spectrum_tx: broadcast::Sender<String>,
 }
@@ -25,12 +25,12 @@ static LAST_TRACK: OnceLock<Mutex<Option<(Instant, media::TrackInfo)>>> = OnceLo
 // The current song. Reads from Windows at most once a second, however many ask.
 async fn current_track() -> media::TrackInfo {
     let cache = LAST_TRACK.get_or_init(|| Mutex::new(None));
-    if let Some((time, info)) = cache.lock().unwrap().as_ref() {
-        if time.elapsed() < Duration::from_millis(1000) {
-            return info.clone();
-        }
+    if let Some((time, info)) = cache.lock().unwrap().as_ref()
+        && time.elapsed() < Duration::from_millis(1000)
+    {
+        return info.clone();
     }
-    // the Windows calls wait for an answer, so run them off the main asysnc threads
+    // the Windows calls wait for an answer, so run them off the main async threads
     let info = tokio::task::spawn_blocking(media::read_track)
         .await
         .unwrap();
@@ -103,10 +103,10 @@ async fn client_loop(mut socket: WebSocket, state: AppState, want_spectrum: bool
                 Some(Ok(_)) => None,
             },
         };
-        if let Some(text) = outgoing {
-            if socket.send(Message::Text(text.into())).await.is_err() {
-                break;
-            }
+        if let Some(text) = outgoing
+            && socket.send(Message::Text(text.into())).await.is_err()
+        {
+            break;
         }
     }
 }
@@ -130,7 +130,7 @@ pub(crate) fn start_broadcasters(state: AppState) {
             let position = value["position"].as_f64();
             let playing = value["playing"].as_bool().unwrap_or(false);
 
-            // everything except the position (it chanes every second)
+            // everything except the position (it changes every second)
             let mut key = value.clone();
             if let Some(obj) = key.as_object_mut() {
                 obj.remove("position");
@@ -152,7 +152,7 @@ pub(crate) fn start_broadcasters(state: AppState) {
             last_seen = position.map(|p| (p, Instant::now(), playing));
 
             // also resend every 10 seconds so the overlay stays in step
-            let due = last_sent.map_or(true, |t| t.elapsed() >= Duration::from_secs(10));
+            let due = last_sent.is_none_or(|t| t.elapsed() >= Duration::from_secs(10));
             if key != last_key || jumped || due {
                 let _ = track_tx.send(json!({ "type": "nowplaying", "data": value }).to_string());
                 last_key = key;

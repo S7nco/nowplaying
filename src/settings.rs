@@ -82,10 +82,10 @@ fn apply(changes: &Map<String, Value>) -> Result<(), Errors> {
     }
 
     // A new port or address must really work, or the next Restart would close the app
-    if changes.contains_key("port") || changes.contains_key("bind_address") {
-        if let Some((name, message)) = network_problem(candidate.port, &candidate.bind_address) {
-            return Err(one_error(name, message));
-        }
+    if (changes.contains_key("port") || changes.contains_key("bind_address"))
+        && let Some((name, message)) = network_problem(candidate.port, &candidate.bind_address)
+    {
+        return Err(one_error(name, message));
     }
 
     write(changes)
@@ -208,9 +208,11 @@ mod tests {
         assert!(errors.is_empty(), "{errors:?}");
     }
 
+    /// A setting's name, and a change that should be refused
+    type Case = (&'static str, Box<dyn Fn(&mut Config)>);
     #[test]
     fn bad_settings_are_refused_with_a_message() {
-        let cases: Vec<(&str, Box<dyn Fn(&mut Config)>)> = vec![
+        let cases: Vec<Case> = vec![
             ("port", Box::new(|c| c.port = 0)),
             (
                 "bind_address",

@@ -57,7 +57,7 @@ pub struct TrackInfo {
 // Which player is active: a position in the app_id_match list (audio.rs uses it to pick the process)
 pub static ACTIVE_APP: AtomicUsize = AtomicUsize::new(0);
 
-// "a. B" -> ["a", "b"]
+// "a, B" -> ["a", "b"]
 pub fn split_list(s: &str) -> Vec<String> {
     s.split(',')
         .map(|x| x.trim().to_lowercase())
@@ -65,7 +65,7 @@ pub fn split_list(s: &str) -> Vec<String> {
         .collect()
 }
 
-/// Always returns something. If anything fails, you get a TrackInfo full of nulls
+// The last error logged, so the same one is only logged once
 static LAST_ERROR: Mutex<String> = Mutex::new(String::new());
 
 // Held while reading from Windows, so a slow player can't pile up waiting threads
@@ -73,6 +73,7 @@ static READING: Mutex<()> = Mutex::new(());
 // The last good answer: used during another read, or if Windows stops answering
 static LAST_RESULT: Mutex<Option<TrackInfo>> = Mutex::new(None);
 
+/// Always returns something. If anything fails, you get a TrackInfo full of nulls
 pub fn read_track() -> TrackInfo {
     let Ok(_reading) = READING.try_lock() else {
         return LAST_RESULT.lock().unwrap().clone().unwrap_or_default();

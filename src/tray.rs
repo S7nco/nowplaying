@@ -53,7 +53,7 @@ fn truncate(s: &str, max: usize) -> String {
 
 /// "time-above" -> "Time Above", for showing theme names in the menu
 fn display_name(name: &str) -> String {
-    name.replace(|c| c == '-' || c == '_', " ")
+    name.replace(['-', '_'], " ")
         .split_whitespace()
         .map(|word| {
             let mut chars = word.chars();
@@ -100,12 +100,12 @@ fn fill_submenu(
     items: &mut Vec<MenuItem>,
 ) {
     if names.is_empty() {
-        let none = MenuItem::new("(none)", false, None); // greyed out)
+        let none = MenuItem::new("(none)", false, None); // greyed out
         sub.append(&none).unwrap();
         items.push(none);
     }
     for name in names {
-        let item = MenuItem::new(display_name(&name), true, None);
+        let item = MenuItem::new(display_name(name), true, None);
         sub.append(&item).unwrap();
         actions.insert(item.id().clone(), action(name));
         items.push(item);
@@ -113,7 +113,7 @@ fn fill_submenu(
 }
 
 // Fills (or refills) the two favorites submenus from the favorites list
-// The list is picked in the gallery; only themese that are installed are shown.
+// The list is picked in the gallery; only themes that are installed are shown.
 fn rebuild_favorites(
     open_menu: &Submenu,
     copy_menu: &Submenu,
@@ -166,14 +166,14 @@ fn rebuild_favorites(
 }
 
 /// Makes the tray menu follow Windows' dark mode setting.
-/// Uses unoffical uxtheme.dll functions, so it could stop working in a future Windows update.
+/// Uses unofficial uxtheme.dll functions, so it could stop working in a future Windows update.
 fn enable_dark_menus() {
     use windows::Win32::System::LibraryLoader::{GetProcAddress, LoadLibraryW};
     use windows::core::{PCSTR, w};
 
     unsafe {
         if let Ok(lib) = LoadLibraryW(w!("uxtheme.dll")) {
-            // Unoffical ordinals: 135 = SetPreferredAppMOde, 136 = FlushMenuThemes
+            // Unofficial ordinals: 135 = SetPreferredAppMode, 136 = FlushMenuThemes
             if let Some(f) = GetProcAddress(lib, PCSTR(135 as *const u8)) {
                 let set_mode: extern "system" fn(i32) -> i32 = std::mem::transmute(f);
                 set_mode(1); // 1 = follow system setting, 2 = always dark
@@ -186,7 +186,7 @@ fn enable_dark_menus() {
     }
 }
 
-/// Starts a backgound thread that reads the current song every 3 seconds
+/// Starts a background thread that reads the current song every 3 seconds
 pub fn start_status_thread() -> Status {
     // Background thread that keeps the status text up to date
     let shared = std::sync::Arc::new(std::sync::Mutex::new((
@@ -410,7 +410,7 @@ pub fn run(shared: Status) {
 
     // the Windows message loop: keeps the tray icon alive and responsive
     unsafe {
-        SetTimer(None, 1, 2000, None); // a WIM_TIMER message every 2 seconds
+        SetTimer(None, 1, 2000, None); // a WM_TIMER message every 2 seconds
         let mut last = (String::new(), String::new());
         let mut msg = MSG::default();
         while GetMessageW(&mut msg, None, 0, 0).as_bool() {

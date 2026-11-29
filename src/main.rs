@@ -30,7 +30,7 @@ mod themes;
 mod tray;
 // checks every request: right host, own pages only, changes from this PC only
 mod guard;
-// writing files safely (cover.jpg, favorites.json)
+// writing files safely (cover.jpg, favorites.json, config.toml)
 mod files;
 // the settings API: read and change config.toml from the settings page
 mod settings;
@@ -149,12 +149,11 @@ fn folder_for_log() -> String {
 // ============================================================
 fn main() {
     // Run from the exe's own folder, so static/ and config.toml are found no matter how the app is launched
-    if let Ok(exe) = std::env::current_exe() {
-        if let Some(dir) = exe.parent() {
-            if dir.join("static").is_dir() {
-                let _ = std::env::set_current_dir(dir);
-            }
-        }
+    if let Ok(exe) = std::env::current_exe()
+        && let Some(dir) = exe.parent()
+        && dir.join("static").is_dir()
+    {
+        let _ = std::env::set_current_dir(dir);
     }
 
     // After "Restart", the old copy is still shutting down: wait up to ~3 seconds for it
@@ -203,7 +202,7 @@ fn main() {
         folder_for_log()
     ));
 
-    // the web sever and audio run on their own thead
+    // the web server and audio run on their own thread
     std::thread::spawn(|| {
         tokio::runtime::Builder::new_current_thread()
             .enable_all()

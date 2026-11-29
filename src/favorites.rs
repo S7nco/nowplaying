@@ -14,7 +14,7 @@ static LIST: OnceLock<Mutex<Vec<String>>> = OnceLock::new();
 // Goes up every time the list changes, so the tray knows when to refresh
 static VERSION: AtomicU64 = AtomicU64::new(0);
 
-// True once a favorites.json exists (read at startup, or written by text)
+// True once a favorites.json exists (read at startup, or written since)
 static SAVED: AtomicBool = AtomicBool::new(false);
 
 fn list() -> &'static Mutex<Vec<String>> {
@@ -39,7 +39,7 @@ pub fn version() -> u64 {
     VERSION.load(Ordering::Relaxed)
 }
 
-/// Whether the list came from a saved favorites.json (false = just the tray_menu defaults)
+/// Whether the list came from a saved favorites.json (false = just the tray_themes defaults)
 pub fn is_saved() -> bool {
     list(); // make sure the file has been read
     SAVED.load(Ordering::Relaxed)
@@ -54,10 +54,10 @@ fn store(current: &mut Vec<String>, names: Vec<String>) -> Vec<String> {
             clean.push(name);
         }
     }
-    if let Ok(text) = serde_json::to_string_pretty(&clean) {
-        if let Err(e) = crate::files::write_atomic(FILE, text.as_bytes()) {
-            crate::log(&format!("Couldn't save favorites.json: {e}"));
-        }
+    if let Ok(text) = serde_json::to_string_pretty(&clean)
+        && let Err(e) = crate::files::write_atomic(FILE, text.as_bytes())
+    {
+        crate::log(&format!("Couldn't save favorites.json: {e}"));
     }
     *current = clean.clone();
     SAVED.store(true, Ordering::Relaxed);

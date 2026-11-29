@@ -1,5 +1,5 @@
 // Checks every request before it reaches the server's routes:
-// - Host: only localhost or an IP address (blocks "DNS rebinding", where a website pretends to be this PC)
+// - Host: only localhost, an IP address, this PC's name or allowed_hosts (blocks "DNS rebinding", where a website pretends to be this PC)
 // - Origin: /ws and changes only from the app's own pages (other websites can't listen in or change things)
 // - Changes (anything but GET/HEAD) only from this PC, even when bind_address lets other devices connect
 
@@ -31,12 +31,11 @@ pub async fn guard(
         return refuse("Unknown host");
     }
     // Browsers always send Origin for WebSockets and changes. It must be this server's own address.
-    if changes || websocket {
-        if let Some(origin) = origin {
-            if origin != format!("http://{host}") {
-                return refuse("Not allowed from other websites");
-            }
-        }
+    if (changes || websocket)
+        && let Some(origin) = origin
+        && origin != format!("http://{host}")
+    {
+        return refuse("Not allowed from other websites");
     }
     if changes && !peer.ip().is_loopback() {
         return refuse("Changes can only be made on the PC running Now Playing");
@@ -86,7 +85,7 @@ fn host_name(host: &str) -> &str {
 
 /// "localhost:5000", "127.0.0.1:5000", "192.168.1.20:5000" and "[::1]:5000" are fine;
 /// this PC's own name (e.g. "DESKTOP-ABC:5000" or "desktop-abc.local:5000"), plus any names
-/// listed in allowed_hosts. Other names like "evil.com", aren't
+/// listed in allowed_hosts. Other names like "evil.com" aren't
 fn host_allowed(host: &str) -> bool {
     let name = host_name(host);
     if name.is_empty() {
@@ -97,10 +96,10 @@ fn host_allowed(host: &str) -> bool {
     }
     // This PC's own name, for OBS on a second PC. A website can't use it as its address,
     // so allowing it doesn't weaken the DNS rebinding protection.
-    if let Ok(pc) = std::env::var("COMPUTERNAME") {
-        if name.eq_ignore_ascii_case(&pc) || name.eq_ignore_ascii_case(&format!("{pc}.local")) {
-            return true;
-        }
+    if let Ok(pc) = std::env::var("COMPUTERNAME")
+        && (name.eq_ignore_ascii_case(&pc) || name.eq_ignore_ascii_case(&format!("{pc}.local")))
+    {
+        return true;
     }
     in_allowed_hosts(name, &crate::config::get().allowed_hosts)
 }

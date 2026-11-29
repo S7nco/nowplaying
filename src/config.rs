@@ -46,8 +46,8 @@ impl Default for Config {
             port: 5000,
             process_name: "AmpLibraryAgent.exe, Spotify.exe".into(),
             app_id_match: "applemusic, spotify".into(),
-            eq_floor_db: -73.0, //-65
-            eq_ceil_db: -27.0,  //-15
+            eq_floor_db: -73.0,
+            eq_ceil_db: -27.0,
             eq_tilt_db: 3.0,
             tray_themes: vec!["default".into()],
             bind_address: "127.0.0.1".into(),
