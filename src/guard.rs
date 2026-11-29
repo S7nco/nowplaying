@@ -1,7 +1,8 @@
 // Checks every request before it reaches the server's routes:
 // - Host: only localhost, an IP address, this PC's name or allowed_hosts (blocks "DNS rebinding", where a website pretends to be this PC)
 // - Origin: /ws and changes only from the app's own pages (other websites can't listen in or change things)
-// - Changes (anything but GET/HEAD) only from this PC, even when bind_address lets other devices connect
+// - Changes (anything but GET/HEAD), and reading the settings, only from this PC,
+//  even when bind_address lets other devices connect
 
 use axum::extract::{ConnectInfo, Request};
 use axum::http::{HeaderValue, Method, StatusCode, header};
@@ -26,6 +27,7 @@ pub async fn guard(
         .map(|v| v.to_str().unwrap_or("").to_string());
     let changes = !matches!(*req.method(), Method::GET | Method::HEAD);
     let websocket = req.uri().path() == "/ws";
+    let not_from_here = this_pc_rule(req.uri().path(), changes, peer.ip().is_loopback());
 
     if !host_allowed(&host) {
         return refuse("Unknown host");
@@ -37,8 +39,8 @@ pub async fn guard(
     {
         return refuse("Not allowed from other websites");
     }
-    if changes && !peer.ip().is_loopback() {
-        return refuse("Changes can only be made on the PC running Now Playing");
+    if let Some(why) = not_from_here {
+        return refuse(why);
     }
     let mut response = next.run(req).await;
     if let Ok(policy) = HeaderValue::from_str(&content_policy(&host)) {
@@ -64,6 +66,19 @@ fn content_policy(host: &str) -> String {
         font-src 'self' data:; connect-src {connect}; frame-src 'self'; frame-ancestors 'self'; \
         base-uri 'none'; form-action 'none'"
     )
+}
+
+/// Why a request from this address is refused, if it is. Changes are for this PC only, and so is
+/// reading the settings: they show your setup and which media apps are open
+fn this_pc_rule(path: &str, changes: bool, from_this_pc: bool) -> Option<&'static str> {
+    if from_this_pc {
+        return None;
+    }
+    if changes {
+        return Some("Changes can only be made on the PC running Now Playing");
+    }
+    matches!(path, "/settings" | "/startup" | "/players/detected")
+        .then_some("Settings are only available on the PC running Now Playing")
 }
 
 fn refuse(why: &'static str) -> Response {
@@ -171,6 +186,27 @@ mod tests {
         assert!(in_allowed_hosts("PLAIN.lan", &list));
         assert!(!in_allowed_hosts("", &list));
         assert!(!in_allowed_hosts("evil.com", &list));
+    }
+
+    // 0.3.4: with "Other devices" on, they could read the settings and which media apps were open
+    #[test]
+    fn other_devices_can_watch_but_not_read_settings_or_change_anything() {
+        for path in ["/settings", "/startup", "/players/detected"] {
+            assert!(this_pc_rule(path, false, false).is_some(), "{path}");
+            assert_eq!(this_pc_rule(path, false, true), None, "{path}");
+        }
+        for path in [
+            "/overlay.html",
+            "/gallery.html",
+            "/nowplaying",
+            "/ws",
+            "/themes.json",
+            "/favorites",
+        ] {
+            assert_eq!(this_pc_rule(path, false, false), None, "{path}");
+        }
+        assert!(this_pc_rule("/favorites", true, false).is_some());
+        assert_eq!(this_pc_rule("/favorites", true, true), None);
     }
 
     // A typo in this text once blocked every stylesheet and request (caught before release)

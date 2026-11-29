@@ -83,7 +83,7 @@ Right-click the tray icon and choose **Settings**, or open `http://localhost:500
 - **Network:** choose who can connect, change the port, and add other names for this PC. If a change needs a restart, a **Restart Now** button appears
 - **Startup:** start Now Playing when you sign in to Windows
 
-Other devices can view this page, but settings can only be changed on the PC running Now Playing.
+Settings can only be opened on the PC running Now Playing at `http://localhost:5000/settings.html`.
 
 <img src="docs/settings.png" alt="Settings page" width="800">
 
@@ -214,7 +214,7 @@ Now Playing runs entirely on your PC. It doesn't send anything to the internet: 
 
 The Theme Gallery also remembers your favorites and preview background in your browser.
 
-**Who can connect.** By default, only this PC. Other websites open in your browser can't read what you're playing or change anything. With `bind_address = "0.0.0.0"`, other devices on your network can view the overlay and gallery, but only this PC can change anything (see Network Note).
+**Who can connect.** By default, only this PC. Other websites open in your browser can't read what you're playing or change anything. With `bind_address = "0.0.0.0"`, other devices on your network can view the overlay and gallery, but only this PC can change anything or see the settings (see Network Note).
 
 Themes can only load files from the app itself, so a theme can't contact other websites (see [THEMES.md](THEMES.md)).
 

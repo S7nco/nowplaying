@@ -25,6 +25,11 @@ function el(tag, props = {}, ...children) {
 
 async function getState() {
     const res = await fetch("/settings", { cache: "no-store" });
+    if (!res.ok) {
+        const error = new Error(await res.text());
+        error.refused = res.status === 403; // e.g. opened from another device
+        throw error;
+    }
     return res.json();
 }
 
@@ -44,6 +49,7 @@ function showState(state) {
     const notes = [];
     if (state.error) notes.push("config.toml has an error, so changes can't be saved until it's fixed:\n" + state.error);
     if (state.unknown && state.unknown.length) notes.push("config.toml has settings the app doesn't know (check their spelling): " + state.unknown.join(", "));
+    if (state.problems && state.problems.length) notes.push("config.toml has values that may not work:\n" + state.problems.join("\n"));
     notice.textContent = notes.join("\n\n");
     notice.hidden = notes.length === 0;
     showNetworkState(state);
@@ -480,8 +486,14 @@ startupBox.addEventListener("change", async () => {
 // Start
 // ==============================
 
-load().catch(() => {
-    notice.textContent = "Couldn't load the settings. Is Now Playing running?";
+load().catch(error => {
+    if (error.refused) {
+        // nothing on this page works from here, so show only why
+        document.querySelectorAll(".panel").forEach(panel => panel.hidden = true);
+        notice.textContent = `${error.message}. Open http://localhost:${location.port}/settings.html on that PC.`;
+    } else {
+        notice.textContent = "Couldn't load the settings. Is Now Playing running?";
+    }
     notice.hidden = false;
 });
 connectBars();

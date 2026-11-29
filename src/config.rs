@@ -29,6 +29,7 @@ fn slot() -> &'static RwLock<Arc<Config>> {
         let cfg = match read_file() {
             Ok((cfg, unknown)) => {
                 warn_unknown(&unknown);
+                warn_problems(&cfg);
                 cfg
             }
             Err(e) => {
@@ -112,10 +113,39 @@ fn warn_unknown(names: &[String]) {
     }
 }
 
+// The problems already in the log, so each is logged once, not again on every save
+static PROBLEMS_WARNED: Mutex<Vec<String>> = Mutex::new(Vec::new());
+
+/// Logs values that won't work as written (checked by settings.rs). They're still used as they are
+fn warn_problems(cfg: &Config) {
+    let now = crate::settings::problems(cfg);
+    let mut warned = PROBLEMS_WARNED.lock().unwrap();
+    for problem in newly_unknown(&warned, &now) {
+        crate::log(&format!("config.toml: {problem}"));
+    }
+    *warned = now;
+}
+
+/// The settings that differ, for the log. Numbers are shown; text and lists can hold private names
+fn changed_settings(old: &Config, new: &Config) -> Vec<String> {
+    let (Ok(old), Ok(new)) = (toml::Table::try_from(old), toml::Table::try_from(new)) else {
+        return Vec::new();
+    };
+    new.iter()
+        .filter(|(name, value)| old.get(name.as_str()) != Some(value))
+        .map(|(name, value)| match value {
+            toml::Value::Integer(n) => format!("{name}={n}"),
+            toml::Value::Float(n) => format!("{name}={}", *n as f32),
+            _ => name.clone(),
+        })
+        .collect()
+}
+
 // Reads config.toml again and uses it from now. If it has an error, current settings stay
 pub fn reload() -> Result<(), String> {
     let (mut new, unknown) = read_file()?;
     warn_unknown(&unknown);
+    warn_problems(&new);
     let old = get();
     let wanted = (new.port, new.bind_address.clone());
     let mut noted = RESTART_NOTED.lock().unwrap();
@@ -137,8 +167,8 @@ pub fn reload() -> Result<(), String> {
         return Ok(()); // saved without changes: nothing to do
     }
     crate::log(&format!(
-        "config reloaded: floor={} ceil={} tilt={}",
-        new.eq_floor_db, new.eq_ceil_db, new.eq_tilt_db
+        "config reloaded: {}",
+        changed_settings(&old, &new).join(", ")
     ));
     *slot().write().unwrap() = Arc::new(new);
     Ok(())
@@ -185,6 +215,20 @@ mod tests {
         );
         // fixed, then made again: logged again
         assert_eq!(newly_unknown(&[], &names(&["prot"])), names(&["prot"]));
+    }
+
+    // 0.3.4: the reload log line showed only the equalizer values, even when players changed
+    #[test]
+    fn the_reload_log_names_what_changed() {
+        let old = Config::default();
+        let mut new = old.clone();
+        new.eq_tilt_db = 2.5;
+        new.eq_ceil_db = -30.0;
+        new.app_id_match = "spotify".into();
+        assert_eq!(
+            changed_settings(&old, &new),
+            ["app_id_match", "eq_ceil_db=-30", "eq_tilt_db=2.5"]
+        );
     }
 
     #[test]

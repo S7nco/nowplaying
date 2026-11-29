@@ -12,6 +12,15 @@ window.addEventListener("error", e => probeErrors.push(e.message));
 (async () => {
     const sleep = ms => new Promise(r => setTimeout(r, ms));
     await sleep(1200);
+    // Opened from another device: the server refuses the settings, so only record what's shown
+    if (location.search.includes("refused")) {
+        await realFetch("/__result", { method: "POST", body: JSON.stringify({
+            notice: document.getElementById("notice").textContent,
+            panelsShown: [...document.querySelectorAll(".panel")].filter(p => !p.hidden).length,
+            errors: probeErrors.join("; "),
+        }) });
+        return;
+    }
     const val = id => document.getElementById(id)?.value;
     const r = {
         sliders: ["eq_floor_db", "eq_ceil_db", "eq_tilt_db"].map(id => val(id) + " " + document.getElementById(id).nextElementSibling.textContent).join(" | "),

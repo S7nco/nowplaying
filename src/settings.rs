@@ -38,6 +38,7 @@ fn state() -> Value {
         "defaults": Config::default(),
         "restart_needed": restart_needed,
         "unknown": unknown,
+        "problems": problems(&settings),
         "error": error,
         // What other devices open, or null when only this PC can connect (uses the running settings)
         "network_url": crate::network::network_host().map(|h| crate::network::overlay_url(&h, "default")),
@@ -94,6 +95,17 @@ fn apply(changes: &Map<String, Value>) -> Result<(), Errors> {
     config::reload().map_err(|e| one_error("config.toml", e))
 }
 
+/// What's wrong with these values, one line each: for values typed in config.toml by hand,
+/// which are shown on the settings page and logged
+pub(crate) fn problems(c: &Config) -> Vec<String> {
+    let mut errors = Errors::new();
+    check(c, &mut errors);
+    errors
+        .iter()
+        .map(|(name, message)| format!("{name}: {}", message.as_str().unwrap_or_default()))
+        .collect()
+}
+
 /// Values that would break things, with a message the settings page can show next to the setting
 fn check(c: &Config, errors: &mut Errors) {
     let mut bad = |name: &str, message: &str| {
@@ -103,11 +115,18 @@ fn check(c: &Config, errors: &mut Errors) {
         bad("port", "Must be between 1 and 65535");
     }
     let bind = c.bind_address.trim();
-    if bind != "localhost" && bind.parse::<std::net::IpAddr>().is_err() {
+    if bind != c.bind_address {
+        bad("bind_address", "Remove the spaces around the address");
+    } else if bind == "::" {
+        bad(
+            "bind_address",
+            "\"::\" isn't supported. Use 0.0.0.0 to let other devices connect",
+        );
+    } else if bind != "localhost" && bind.parse::<std::net::IpAddr>().is_err() {
         bad(
             "bind_address",
             "Must be an IP address, like 127.0.0.1 (this PC only) or 0.0.0.0 (other devices too)",
-        );
+        )
     }
     if !(-150.0..=0.0).contains(&c.eq_floor_db) {
         bad("eq_floor_db", "Must be between -150 and 0");
@@ -250,6 +269,20 @@ mod tests {
                 "{name} should be refused, got {errors:?}"
             );
         }
+    }
+
+    // 0.3.4: values typed into config.toml by hand were never checked
+    #[test]
+    fn hand_typed_values_are_reported() {
+        let mut c = sample();
+        assert!(problems(&c).is_empty());
+        c.bind_address = " 0.0.0.0".into();
+        assert_eq!(
+            problems(&c),
+            ["bind_address: Remove the spaces around the address"]
+        );
+        c.bind_address = "::".into();
+        assert!(problems(&c)[0].starts_with("bind_address: \"::\""));
     }
 
     #[test]

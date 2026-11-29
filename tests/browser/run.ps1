@@ -46,7 +46,7 @@ $edge = @("${env:ProgramFiles(x86)}\Microsoft\Edge\Application\msedge.exe", "$en
 if (-not $edge) { throw "Microsoft Edge wasn't found" }
 
 # ---------- the fake server ----------
-$settingsState = '{"settings":{"port":5000,"process_name":"AmpLibraryAgent.exe, spotify.exe","app_id_match":"applemusic, spotify","eq_floor_db":-82.0,"eq_ceil_db":-27.0,"eq_tilt_db":3.0,"tray_themes":["default"],"bind_address":"127.0.0.1","allowed_hosts":["desktop-abc.lan"]},"defaults":{"port":5000,"eq_floor_db":-73.0,"eq_ceil_db":-27.0,"eq_tilt_db":3.0},"restart_needed":false,"unknown":[],"error":null,"network_url":null}'
+$settingsState = '{"settings":{"port":5000,"process_name":"AmpLibraryAgent.exe, spotify.exe","app_id_match":"applemusic, spotify","eq_floor_db":-82.0,"eq_ceil_db":-27.0,"eq_tilt_db":3.0,"tray_themes":["default"],"bind_address":"127.0.0.1","allowed_hosts":["desktop-abc.lan"]},"defaults":{"port":5000,"eq_floor_db":-73.0,"eq_ceil_db":-27.0,"eq_tilt_db":3.0},"restart_needed":false,"unknown":[],"problems":["app_id_match: test problem"],"error":null,"network_url":null}'
 $png = [Convert]::FromBase64String("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M/AAwAFAQH/ijAFJQAAAABJRU5ErkJggg==")
 $types = @{ ".css" = "text/css"; ".js" = "text/javascript"; ".ttf" = "font/ttf"; ".html" = "text/html"; ".ico" = "image/x-icon"; ".png" = "image/png"; ".jpg" = "image/jpeg" }
 $probe = New-Object Net.Sockets.TcpListener([Net.IPAddress]::Loopback, 0); $probe.Start(); $port = $probe.LocalEndpoint.Port; $probe.Stop()
@@ -74,7 +74,7 @@ function Get-ThemeList($root) {
 }
 
 # Opens one page in Edge and serves it until the page posts its result to /__result
-function Invoke-Page($version, $path, [int]$failThemeList = 0) {
+function Invoke-Page($version, $path, [int]$failThemeList = 0, [switch]$refuseSettings) {
     $root = $roots[$version]
     $themeList = Get-ThemeList $root
     $result = $null
@@ -99,7 +99,7 @@ function Invoke-Page($version, $path, [int]$failThemeList = 0) {
             '^/nowplaying$' { Send-Text $c 200 "application/json" '{"title":null}'; break }
             '^/spectrum$' { Send-Text $c 200 "application/json" '{"levels":[0,0,0,0,0,0,0,0]}'; break }
             '^/favorites' { Send-Text $c 200 "application/json" $(if ($p -eq "/favorites" -and $c.Request.HttpMethod -eq "GET") { '{"saved":true,"list":["neon","Halloween","blurred"]}' } else { '["neon","Halloween","blurred"]' }); break }
-            '^/settings$' { Send-Text $c 200 "application/json" $settingsState; break }
+            '^/settings$' { if ($refuseSettings) { Send-Text $c 403 "text/plain" "Settings are only available on the PC running Now Playing" } else { Send-Text $c 200 "application/json" $settingsState }; break }
             '^/players/detected$' { Send-Text $c 200 "application/json" '[{"id":"AppleInc.AppleMusicWin_x!App","playing":true,"known":true}]'; break }
             '^/startup$' { Send-Text $c 200 "application/json" '{"enabled":true,"other_copy":false,"blocked":false,"can_enable":true}'; break }
             '^/cover-' { Send-Bytes $c 200 "image/png" $png; break }
@@ -128,6 +128,7 @@ foreach ($v in "baseline", "current") {
     $r.gallery = Invoke-Page $v "/gallery.html"
     $r.galleryHash = Invoke-Page $v "/gallery.html#HALLOWEEN"
     if ($v -eq "current" -or $hasSettings) { Write-Host ", settings" -NoNewline; $r.settings = Invoke-Page $v "/settings.html" }
+    if ($v -eq "current") { $r.refused = Invoke-Page $v "/settings.html?refused" -refuseSettings }
     if ($v -eq "current") { Write-Host ", theme retry" -NoNewline; $r.retry = Invoke-Page $v "/__probe/retry-probe.html" 2 }
     Write-Host ""
     $runs[$v] = $r
@@ -172,6 +173,8 @@ Test-Check "no script errors in the gallery" (-not $now.gallery.errors) $now.gal
 Test-Check "two EQ sliders moved quickly are both saved (0.3.0 lost one)" ($now.settings.twoSlidersSaved -match 'eq_ceil_db":-20' -and $now.settings.twoSlidersSaved -match 'eq_floor_db":-90') $now.settings.twoSlidersSaved
 Test-Check "'Saved' clears after a couple of seconds" (-not $now.settings.statusLater) $now.settings.statusLater
 Test-Check "no script errors on the settings page" (-not $now.settings.errors) $now.settings.errors
+Test-Check "values typed into config.toml that won't work are shown (0.3.4 never checked them)" ($now.settings.notice -match "app_id_match: test problem") $now.settings.notice
+Test-Check "opened from another device, the settings page says why and shows nothing else" ($now.refused.notice -match "only available on the PC" -and $now.refused.panelsShown -eq 0 -and -not $now.refused.errors) ($now.refused | ConvertTo-Json -Compress)
 
 # ---------- 2. comparison with the baseline ----------
 function Compare-Results($label, $a, $b) {
