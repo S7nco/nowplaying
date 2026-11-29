@@ -1,6 +1,6 @@
 /* Feature: artwork size */
 :root {
-    --artwork-size: 220px;
+    --artwork-width: 220px;
     --artwork-height: 220px;
     --overlay-height: 240px;
 }
