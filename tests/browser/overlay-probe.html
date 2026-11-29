@@ -49,6 +49,7 @@
             art: a.hidden ? "hidden" : (a.getAttribute("src") || "none").replace(/.*\//, ""),
             cover: (o.style.getPropertyValue("--cover") || "").replace(/.*\//, "").replace(/"\)$/, ""),
             progress: Math.round(parseFloat(d.getElementById("progress-bar").style.width || "0")),
+            progressVar: o.style.getPropertyValue("--progress") ? "set" : "unset",
             time: [d.getElementById("time-elapsed")?.textContent, d.getElementById("time-total")?.textContent].join("/"),
             errors: w.__probeErrors || "",
         };

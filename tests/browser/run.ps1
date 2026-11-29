@@ -79,10 +79,10 @@ function Invoke-Page($version, $path, [int]$failThemeList = 0, [switch]$refuseSe
     $themeList = Get-ThemeList $root
     $result = $null
     $listCalls = 0
-    $profile = Join-Path $work ("edge-" + [guid]::NewGuid().ToString("N"))
+    $edgeProfile = Join-Path $work ("edge-" + [guid]::NewGuid().ToString("N"))
     # Edge's own log messages go to files, so they don't clutter the results
-    $edgeProcess = Start-Process $edge -PassThru -WindowStyle Hidden -RedirectStandardOutput "$profile.out.log" -RedirectStandardError "$profile.err.log" `
-        -ArgumentList "--headless=new", "--disable-gpu", "--no-first-run", "--log-level=3", "--window-size=1400,1000", "--user-data-dir=`"$profile`"", "http://localhost:$port$path"
+    $edgeProcess = Start-Process $edge -PassThru -WindowStyle Hidden -RedirectStandardOutput "$edgeProfile.out.log" -RedirectStandardError "$edgeProfile.err.log" `
+        -ArgumentList "--headless=new", "--disable-gpu", "--no-first-run", "--log-level=3", "--window-size=1400,1000", "--user-data-dir=`"$edgeProfile`"", "http://localhost:$port$path"
     $deadline = (Get-Date).AddSeconds(180)
     while (-not $result -and (Get-Date) -lt $deadline) {
         if (-not $script:pending.Wait(250)) { continue }
@@ -113,7 +113,7 @@ function Invoke-Page($version, $path, [int]$failThemeList = 0, [switch]$refuseSe
     }
     Stop-Process -Id $edgeProcess.Id -Force -ErrorAction SilentlyContinue
     Start-Sleep -Milliseconds 400
-    Remove-Item $profile -Recurse -Force -ErrorAction SilentlyContinue
+    Remove-Item $edgeProfile -Recurse -Force -ErrorAction SilentlyContinue
     if (-not $result) { throw "$version $path didn't finish within 3 minutes" }
     $result | ConvertFrom-Json
 }
@@ -156,6 +156,13 @@ $bad = & $every "s4 no cover" { param($s) -not $s.cover }
 Test-Check "a song without a cover clears the old one (0.3.0 kept it)" ($bad.Count -eq 0) ($bad -join ", ")
 $bad = & $every "s1 normal" { param($s) $s.title -eq "Song Title" -or $s.title -eq "(hidden)" }
 Test-Check "song text appears" ($bad.Count -eq 0) ($bad -join ", ")
+# Every theme that reads var(--progress) must get it, and the others mustn't (it made blurred flicker in Firefox)
+$bad = @($themeRows | Where-Object {
+        $css = Get-ChildItem "$repo\static\themes" -Recurse -Filter "$($_.Name).css" | Select-Object -First 1
+        $expected = if ($css -and (Get-Content -LiteralPath $css.FullName -Raw) -match 'var\(\s*--progress(?![\w-])') { "set" } else { "unset" }
+        $_.Value."s1 normal".progressVar -ne $expected
+    } | ForEach-Object Name)
+Test-Check "--progress is set only for themes that use it (0.3.6 made blurred flicker in Firefox)" ($bad.Count -eq 0) ($bad -join ", ")
 $names = $now.overlay.themeNames
 Test-Check "theme names work in any capitalization (0.3.0 needed the exact case)" ($names.'upper NEON'.theme -like "*neon.css" -and $names.'lower halloween'.theme -like "*Halloween.css") "NEON -> $($names.'upper NEON'.theme), halloween -> $($names.'lower halloween'.theme)"
 Test-Check "an unknown theme still starts with the base style" ($names.unknown.started -and $names.unknown.theme -eq "(none)") ($names.unknown | ConvertTo-Json -Compress)

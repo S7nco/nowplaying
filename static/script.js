@@ -74,6 +74,9 @@ const eqLevels = new Array(eqBars.length).fill(0);
 let useSpectrum = false;
 let energy = 0;
 
+// Does this theme read --progress? (decided once the theme has loaded)
+let useProgress = false;
+
 // Pending popup timers
 let popupTimers = [];
 
@@ -185,6 +188,16 @@ function cssNumber(name, fallback, min, max) {
     return Number.isFinite(value) && value >= min && value <= max ? value : fallback;
 }
 
+// Does the theme's CSS use var(name)? If that can't be told, assume it does
+function themeReads(name) {
+    if (!themeLink.sheet) return false; // no theme loaded
+    const use = new RegExp(`var\\(\\s*${name}(?![\\w-])`);
+    try {
+        return [...themeLink.sheet.cssRules].some(rule =>
+            rule instanceof CSSImportRule || use.test(rule.cssText));
+    } catch (e) { return true; }
+}
+
 // Sets a CSS variable / text only when it changed, so the browser skips needless work
 function setVar(el, name, value) {
     if (el.style.getPropertyValue(name) !== String(value)) el.style.setProperty(name, value);
@@ -255,11 +268,12 @@ function tickProgressBar() {
         const position = Math.min(lastKnownDuration, estimatedPosition());
         const progress = Math.min(100, (position / lastKnownDuration) * 100);
         progressEl.style.width = progress + "%";
-        setVar(overlayEl, "--progress", (progress / 100).toFixed(3));
+        // only for themes that read it: in Firefox, changing it makes a var(--cover) background flicker
+        if (useProgress) setVar(overlayEl, "--progress", (progress / 100).toFixed(3));
         if (elapsedEl) setText(elapsedEl, formatTime(position));
         if (totalEl) setText(totalEl, formatTime(lastKnownDuration));
     } else {
-        setVar(overlayEl, "--progress", "0");
+        if (useProgress) setVar(overlayEl, "--progress", "0");
         if (elapsedEl) setText(elapsedEl, "0:00");
         if (totalEl) setText(totalEl, "0:00");
         progressEl.style.width = "0%";
@@ -501,6 +515,7 @@ function showPopup(albumText) {
 function start() {
     useSpectrum = getComputedStyle(eqEl).display !== "none" || cssSetting("--spectrum") === "1";
     if (useSpectrum) buildRing();
+    useProgress = themeReads("--progress");
     overlayEl.dataset.phase = PREVIEW ? "track" : (popupConfig().enabled ? "hidden" : "visible");     //always set a phase
     setInterval(updateNowPlaying, NOWPLAYING_POLL_MS);
     setInterval(tickProgressBar, PROGRESS_TICK_MS);
