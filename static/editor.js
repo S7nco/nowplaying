@@ -1,0 +1,676 @@
+// Theme editor page script (editor.html)
+// The preview is the real overlay in a frame. Changes are set as CSS variables on it,
+// and "Copy CSS" gives the theme with those variables added at the end
+
+// ============================================================
+// The controls
+// "vars" are the variables a control sets. "read" finds the current value in the preview
+// ============================================================
+const style = (selector, property) => doc => doc.defaultView.getComputedStyle(doc.querySelector(selector))[property];
+
+// The headings, in the order they're shown
+const GROUPS = ["Text", "Highlight", "Theme colors", "Panel", "Sizes"];
+
+// "min" and "max" are a size slider's range; "limits" is how far a typed number may go
+const CONTROLS = [
+    {
+        id: "font", group: "Text", label: "Font", type: "font",
+        about: "The font for all the text",
+        vars: ["--font"], read: style("#title", "fontFamily"),
+    },
+    {
+        id: "text", group: "Text", label: "Text color", type: "color",
+        about: "Artist, album and other text",
+        vars: ["--text"], read: style("#artist", "color"),
+    },
+    {
+        id: "title", group: "Text", label: "Title color", type: "color",
+        about: "The song title",
+        vars: ["--title-color"], read: style("#title", "color"),
+    },
+    {
+        id: "accent", group: "Highlight", label: "Accent color", hint: "Bar and highlights", type: "color",
+        about: "The main highlight color. The progress bar and title use it unless they have their own",
+        vars: ["--accent"], read: style("#progress-bar", "backgroundColor"),
+    },
+    {
+        id: "barFill", group: "Highlight", label: "Bar fill", hint: "Played part", type: "color",
+        about: "The played part of the progress bar",
+        vars: ["--bar-color"], read: style("#progress-bar", "backgroundColor"),
+    },
+    {
+        id: "barTrack", group: "Highlight", label: "Bar track", hint: "Part still to play", type: "color",
+        about: "The part of the progress bar still to play",
+        vars: ["--track"], read: style("#progress", "backgroundColor"),
+    },
+    {
+        id: "background", group: "Panel", label: "Background", type: "color", alpha: true,
+        about: "The panel behind the cover and text",
+        vars: ["--panel-bg"], read: style("#overlay", "backgroundColor"),
+    },
+    {
+        id: "radius", group: "Panel", label: "Corners", type: "size", min: 0, max: 60, limits: [0, 500],
+        about: "How round the panel's corners are",
+        vars: ["--radius"], read: style("#overlay", "borderTopLeftRadius"),
+    },
+    {
+        id: "padding", group: "Panel", label: "Padding", type: "size", min: 0, max: 60, limits: [0, 200],
+        about: "Space between the panel's edge and what's inside it",
+        vars: ["--padding"], read: style("#overlay", "paddingTop"),
+    },
+    {
+        id: "titleSize", group: "Sizes", label: "Title size", type: "size", min: 10, max: 72, limits: [1, 200],
+        about: "How big the song title is",
+        vars: ["--title-size"], read: style("#title", "fontSize"),
+    },
+    {
+        id: "textSize", group: "Sizes", label: "Text size", type: "size", min: 8, max: 48, limits: [1, 120],
+        about: "How big the artist and album are",
+        vars: ["--text-size", "--artist-size", "--album-size"], read: style("#artist", "fontSize"),
+    },
+    {
+        id: "cover", group: "Sizes", label: "Cover size", type: "size", min: 40, max: 300, limits: [10, 600],
+        about: "The width and height of the cover",
+        vars: ["--artwork-width", "--artwork-height"], read: style("#artwork", "width"),
+    },
+];
+
+// The theme's own color settings, like the gradient theme's --grad-a: plain colors set in its :root.
+// "text" is the theme's CSS file, for the comments that say what each one is
+function themeColors(doc, text) {
+    const ours = new Set(CONTROLS.flatMap(c => c.vars));
+    const found = new Map();
+    for (const rule of doc.getElementById("theme-link").sheet?.cssRules || []) {
+        if (rule.selectorText !== ":root") continue;
+        for (const name of rule.style) {
+            const value = rule.style.getPropertyValue(name).trim();
+            if (!name.startsWith("--") || ours.has(name) || value.includes("var(") || !CSS.supports("color", value)) continue;
+            // "--grad-b2" -> "Grad b2"
+            const label = name.slice(2).replace(/[-_]+/g, " ").replace(/^./, c => c.toUpperCase());
+            // "--ink: #1e2a6b;   /* ballpoint pen color for the text */" -> "Ballpoint pen color for the text"
+            const said = text.match(new RegExp(`${name}\\s*:[^;\\n]*;[ \\t]*/\\*\\s*(.*?)\\s*\\*/`))?.[1];
+            const about = said ? said.replace(/^./, c => c.toUpperCase()) : "";
+            found.set(name, {
+                id: "own" + name, group: "Theme colors", label, hint: about || name, about, type: "color", vars: [name],
+                read: d => d.defaultView.getComputedStyle(d.documentElement).getPropertyValue(name),
+                keepAlpha: readColor(value).alpha,  // a see-through color stays as see-through
+            });
+        }
+    }
+    return [...found.values()];
+}
+let controls = CONTROLS;    // this theme's: the standard ones and its own colors
+
+const FONTS = ["sans-serif", "serif", "monospace", "Segoe UI", "Arial", "Verdana", "Trebuchet MS",
+    "Georgia", "Times New Roman", "Consolas", "Courier New", "Impact", "Comic Sans MS", "Segoe Print"];
+
+// Two different values per variable: if the preview looks different between them, the theme uses it
+const TRIALS = {
+    color: ["rgb(1, 2, 3)", "rgb(4, 5, 6)"],
+    font: ["Courier New", "Impact"],
+    size: ["11px", "47px"],
+};
+
+// Shown when no song is playing
+const SAMPLE_COVER = "data:image/svg+xml," + encodeURIComponent(
+    "<svg xmlns='http://www.w3.org/2000/svg' width='300' height='300'><rect width='300' height='300' fill='#4d6aa8'/>" +
+    "<circle cx='150' cy='150' r='90' fill='#f5c542'/></svg>");
+const SAMPLE = {
+    title: "Sample Song Title", artist: "Sample Artist", album: "Sample Album", artwork: SAMPLE_COVER,
+    position: 75, duration: 210, playing: true,
+};
+
+// ============================================================
+// State: the changes made, and the history for Undo and Redo
+// ============================================================
+let themes = [];
+let theme = "";     // the theme being edited
+let changes = {};   // control id -> value, only for what was changed
+let past = [];
+let future = [];
+let copied = true;  // false once there are changes that weren't copied
+let frame = null;
+const rows = new Map(); // control id -> its row on the page
+
+const $ = id => document.getElementById(id);
+
+function el(tag, props = {}, ...children) {
+    const node = Object.assign(document.createElement(tag), props);
+    node.append(...children);
+    return node;
+}
+
+const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+
+// One step that Undo can take back. "before" is what the changes were before it
+function record(before) {
+    if (same(before, changes)) return;
+    past.push(before);
+    future = [];
+    copied = false;
+    updateButtons();
+}
+
+function goTo(state) {
+    changes = state;
+    copied = false;
+    $("output").hidden = true;
+    applyAll();
+    showValues();
+    updateButtons();
+}
+
+function undo() {
+    if (!past.length) return;
+    future.push(changes);
+    goTo(past.pop());
+}
+
+function redo() {
+    if (!future.length) return;
+    past.push(changes);
+    goTo(future.pop());
+}
+
+function updateButtons() {
+    $("undo").disabled = !past.length;
+    $("redo").disabled = !future.length;
+    $("reset").disabled = !Object.keys(changes).length;
+    rows.forEach((row, id) => {
+        row.classList.toggle("changed", id in changes);
+        row.extra?.classList.toggle("changed", id in changes);
+    });
+}
+
+const unsaved = () => !copied && Object.keys(changes).length > 0;
+
+// ============================================================
+// Values: what a control's value means in CSS
+// ============================================================
+function cssValue(control, value) {
+    if (control.type === "size") return value + "px";
+    if (control.type === "font") return /^(sans-serif|serif|monospace)$/.test(value) ? value : `"${value}"`;
+    const alpha = control.alpha ? value.alpha : control.keepAlpha ?? 1;
+    const hex = control.alpha ? value.color : value;
+    if (alpha === 1) return hex;
+    const n = parseInt(hex.slice(1), 16);
+    return `rgba(${n >> 16}, ${(n >> 8) & 255}, ${n & 255}, ${alpha})`;
+}
+
+// Any CSS color -> { color: "#rrggbb", alpha: 0 to 1 }
+const painter = document.createElement("canvas").getContext("2d", { willReadFrequently: true });
+function readColor(css) {
+    painter.clearRect(0, 0, 1, 1);
+    painter.fillStyle = "rgba(0, 0, 0, 0)";
+    painter.fillStyle = css;
+    painter.fillRect(0, 0, 1, 1);
+    const [r, g, b, a] = painter.getImageData(0, 0, 1, 1).data;
+    return { color: "#" + [r, g, b].map(v => v.toString(16).padStart(2, "0")).join(""), alpha: Math.round(a / 2.55) / 100 };
+}
+
+// What the theme itself uses, before any changes
+function themeValue(control) {
+    const css = control.read(frame.contentDocument);
+    if (control.type === "size") return Math.round(parseFloat(css)) || 0;
+    if (control.type === "font") return css.split(",")[0].replace(/["']/g, "").trim();
+    return control.alpha ? readColor(css) : readColor(css).color;
+}
+
+// The variables, set on the preview
+function applyAll() {
+    const root = frame?.contentDocument?.documentElement;
+    if (!root) return;
+    for (const control of controls) {
+        for (const name of control.vars) {
+            if (control.id in changes) root.style.setProperty(name, cssValue(control, changes[control.id]));
+            else root.style.removeProperty(name);
+        }
+    }
+    frame.contentWindow.remeasureMarquees?.();
+    fit();
+}
+
+// ============================================================
+// Which controls does the theme respond to?
+// ============================================================
+const BOX = ["width", "height", "padding-top", "padding-left", "background-color", "background-image",
+    "border-top-left-radius", "box-shadow", "opacity", "fill", "stroke"];
+const TEXT = ["color", "font-family", "font-size"];
+
+function snapshot(doc) {
+    const out = [];
+    for (const node of [doc.documentElement, doc.body, ...doc.body.querySelectorAll("*")]) {
+        if (node.tagName === "SCRIPT" || (node !== doc.documentElement && !node.checkVisibility({ visibilityProperty: true }))) continue;
+        const hasText = [...node.childNodes].some(n => n.nodeType === 3 && n.textContent.trim());
+        for (const pseudo of [null, "::before", "::after"]) {
+            const cs = doc.defaultView.getComputedStyle(node, pseudo);
+            if (pseudo && (cs.content === "none" || cs.content === "normal" || cs.display === "none")) continue;
+            const props = (pseudo ? cs.content !== '""' : hasText) ? [...BOX, ...TEXT] : BOX;
+            out.push(props.map(p => cs.getPropertyValue(p)).join("|"));
+        }
+    }
+    return out.join("\n");
+}
+
+function workingControls(doc, list) {
+    const sheet = doc.styleSheets[0];
+    // nothing may move or fade while comparing
+    const at = sheet.insertRule("*, *::before, *::after { animation: none !important; transition: none !important }", sheet.cssRules.length);
+    const root = doc.documentElement;
+    const works = list.filter(control => control.vars.some(name => {
+        const [a, b] = TRIALS[control.type].map(value => {
+            root.style.setProperty(name, value);
+            return snapshot(doc);
+        });
+        root.style.removeProperty(name);
+        return a !== b;
+    }));
+    sheet.deleteRule(at);
+    return works;
+}
+
+// ================================================================
+// The controls on the page
+// ================================================================
+
+// "#ffb86b", "ffb86b", "#fb8", "rgb(...)", "orange" -> { color, alpha }, or null if it isn't a color
+function typedColor(text) {
+    let css = text.trim();
+    if (/^([0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/i.test(css)) css = "#" + css;
+    if (!CSS.supports("color", css) || /^(inherit|initial|unset|revert|currentcolor)/i.test(css)) return null;
+    return readColor(css);
+}
+
+// The hover note on a label: "How round the panel's corners are (--radius)"
+function note(about, vars) {
+    const names = `(${vars.join(", ")})`;
+    return about ? `${about} ${names}` : names;
+}
+
+// A row: label, the field, its number, and ↺. The background gets a second row for its opacity
+function makeRow(control) {
+    let before = null;  // the changes when a drag or typing started, so it's all one step
+    const row = el("div", { className: "control" });
+    row.dataset.id = control.id;
+    const hint = el("small", {}, control.hint || "");
+
+    const set = value => {
+        before ??= { ...changes };
+        changes = { ...changes, [control.id]: value };
+        applyAll();
+        updateButtons();
+    };
+    const done = () => {
+        if (before) record(before);
+        before = null;
+        $("output").hidden = true;
+    };
+    // drag or pick: shows straight away, and becomes one Undo step when let go
+    const listen = (input, onValue) => {
+        input.addEventListener("input", () => onValue());
+        input.addEventListener("change", () => { onValue(); done(); });
+    };
+    const input = (type, label, props = {}) => {
+        const node = el(type === "select" ? "select" : "input", type === "select" ? props : { type, ...props });
+        node.setAttribute("aria-label", label);
+        return node;
+    };
+    // a box being typed in keeps its own Ctrl+Z until the value is taken (Enter, or leaving it)
+    const typing = box => {
+        box.addEventListener("input", () => { box.dataset.typing = "1"; });
+        box.addEventListener("change", () => { delete box.dataset.typing; });
+    };
+    const resetButton = () => {
+        const button = el("button", { className: "reset-one", title: "Back to the theme's " + control.label.toLowerCase() }, "↺");
+        button.addEventListener("click", () => {
+            const was = { ...changes };
+            const { [control.id]: removed, ...rest } = changes;
+            changes = rest;
+            record(was);
+            applyAll();
+            showValues();
+            updateButtons();
+        });
+        return button;
+    };
+
+    // A slider with a box to type the exact number in. Typing may go past the slider, up to "limits"
+    const numberField = (label, unit, min, max, [low, high], onValue) => {
+        const slider = input("range", label, { min, max, step: 1 });
+        const box = input("number", `${label} in ${unit === "%" ? "percent" : "pixels"}`, { min: low, max: high, step: 1 });
+        let last = 0;
+        const take = n => { last = n; onValue(n); };
+        typing(box);
+        listen(slider, () => { box.value = slider.value; take(Number(slider.value)); });
+        // while typing, only values that make sense are shown ("3" on the way to "38" is fine)
+        box.addEventListener("input", () => {
+            const n = Math.round(Number(box.value));
+            if (box.value !== "" && n >= low && n <= high) { slider.value = n; take(n); }
+        });
+        box.addEventListener("change", () => {
+            if (box.value === "") {
+                box.value = last;   // emptied: keep what it was
+            } else {
+                const n = Math.min(high, Math.max(low, Math.round(Number(box.value))));
+                box.value = slider.value = n;
+                take(n);
+            }
+            done();
+        });
+        return {
+            slider,
+            side: el("span", { className: "number" }, box, unit),
+            show: n => { last = n; slider.value = n; box.value = n; },
+        };
+    };
+
+    let field, side, show;
+    if (control.type === "font") {
+        const list = input("select", control.label);
+        list.append(...FONTS.map(f => el("option", { value: f }, f)));
+        listen(list, () => set(list.value));
+        field = list;
+        side = el("span");
+        show = value => {
+            if (![...list.options].some(o => o.value === value)) list.append(el("option", { value }, value));
+            list.value = value;
+        };
+    } else if (control.type === "size") {
+        const number = numberField(control.label, "px", control.min, control.max, control.limits, set);
+        field = number.slider;
+        side = number.side;
+        show = number.show;
+    } else {
+        const swatch = input("color", control.label);
+        const hex = input("text", control.label + " code", { className: "hex", spellcheck: false, maxLength: 40 });
+        hex.title = "A hex code like #ffb86b, or any CSS color";
+        const current = () => (control.id in changes ? changes[control.id] : row.original);
+        // the background's opacity has its own row, like the sizes
+        const opacity = control.alpha
+            ? numberField("Background opacity", "%", 0, 100, [0, 100], n => set({ color: swatch.value, alpha: n / 100 }))
+            : null;
+        if (opacity) {
+            row.extra = el("div", { className: "control" },
+                el("span", { className: "label", title: note("How see-through the background is: 0% is invisible, 100% is solid", control.vars) }, "Background opacity"),
+                opacity.slider, opacity.side, resetButton());
+            row.extra.dataset.id = "opacity";
+        }
+        const put = (color, a) => {
+            swatch.value = color;
+            if (document.activeElement !== hex) hex.value = color;
+            opacity?.show(Math.round(a * 100));
+        };
+        // a color picked for a background that's see-through, or a gradient, would show nothing: make it solid
+        const setColor = (color, a) => {
+            const kept = control.id in changes || !row.gradient ? current().alpha : 1;
+            const solid = a ?? (kept || 1);
+            put(color, solid);
+            set(opacity ? { color, alpha: solid } : color);
+            showGradient(false);
+        };
+        // a gradient background: its main color in the swatch, and a note that a color replaces it
+        const showGradient = on => {
+            hex.placeholder = on ? "gradient" : "";
+            if (on) hex.value = "";
+            hint.textContent = on ? "A gradient. Picking a color replaces it" : control.hint || "";
+            if (row.extra) row.extra.hidden = on;
+        };
+        listen(swatch, () => setColor(swatch.value));
+        typing(hex);
+        hex.addEventListener("change", () => {
+            const typed = typedColor(hex.value);
+            if (typed) {
+                // keeps the opacity, unless the code says how see-through it is
+                setColor(typed.color, typed.alpha < 1 ? typed.alpha : undefined);
+                hex.value = typed.color;
+                done();
+            } else {
+                const value = current();
+                hex.value = opacity ? value.color : value;
+                $("status").textContent = "That isn't a color. Try a code like #ffb86b";
+            }
+        });
+        hex.addEventListener("input", () => { $("status").textContent = ""; });
+        hex.addEventListener("keydown", e => { if (e.key === "Enter") hex.select(); });
+        field = el("span", { className: "color" }, swatch, hex);
+        side = el("span");
+        show = (value, changed) => {
+            if (opacity) {
+                hex.value = value.color;
+                put(value.color, value.alpha);
+            } else {
+                hex.value = value;
+                put(value);
+            }
+            showGradient(!changed && !!row.gradient);
+        };
+    }
+    side.classList.add("side");
+
+    row.append(el("span", { className: "label", title: note(control.about, control.vars) }, control.label, hint), field, side, resetButton());
+    row.show = show;
+    row.original = null;
+    return row;
+}
+
+// Each control shows the changed value, or the theme's own
+function showValues() {
+    rows.forEach((row, id) => row.show(id in changes ? changes[id] : row.original, id in changes));
+}
+
+function buildControls(text) {
+    const doc = frame.contentDocument;
+    rows.clear();
+    $("controls").replaceChildren();
+    const all = [...CONTROLS, ...themeColors(doc, text)];
+    controls = workingControls(doc, all)
+        .sort((a, b) => GROUPS.indexOf(a.group) - GROUPS.indexOf(b.group))
+        // a see-through color, like the bar track's, stays as see-through when changed
+        .map(c => c.type !== "color" || c.alpha ? c : { ...c, keepAlpha: c.keepAlpha ?? (readColor(c.read(doc)).alpha || 1) });
+    let group = "";
+    for (const control of controls) {
+        if (control.group !== group) {
+            group = control.group;
+            $("controls").append(el("h3", { className: "group" }, group));
+        }
+        const row = makeRow(control);
+        row.original = themeValue(control);
+        if (control.id === "background") {
+            // a gradient: start from its main color. The last layer is the base (earlier ones are 
+            // highlights and textures on top), and its first fairly solid color is the main one
+            const image = doc.defaultView.getComputedStyle(doc.getElementById("overlay")).backgroundImage;
+            if (image.includes("gradient")) {
+                const base = image.slice(image.lastIndexOf("gradient("));
+                const colors = (base.match(/rgba?\([^)]*\)|#[0-9a-f]{3,8}/gi) || []).map(readColor);
+                const main = colors.find(c => c.alpha > 0.5) || colors[0] || { color: "#000000" };
+                row.gradient = image;
+                row.original = { color: main.color, alpha: 1 };
+            }
+        }
+        rows.set(control.id, row);
+        $("controls").append(row);
+        if (row.extra) $("controls").append(row.extra);
+    }
+    showValues();
+    updateButtons();
+}
+
+// ===============================================================
+// Preview
+// ===============================================================
+
+// Scales the frame so the whole overlay fits the stage, never larger than real size
+function fit() {
+    const overlay = frame?.contentDocument?.getElementById("overlay");
+    if (!overlay) return;
+    const r = overlay.getBoundingClientRect();
+    if (!r.width || !r.height) return;
+    const stage = $("stage");
+    const scale = Math.min((stage.clientWidth - 24) / r.width, (stage.clientHeight - 24) / r.height, 1);
+    const x = (stage.clientWidth - r.width * scale) / 2 - r.left * scale;
+    const y = (stage.clientHeight - r.height * scale) / 2 - r.top * scale;
+    frame.style.transform = `translate(${x}px, ${y}px) scale(${scale})`;
+    $("size").textContent = `OBS size: ${Math.ceil(r.width + r.left * 2)}×${Math.ceil(r.height + r.top * 2)}`;
+}
+
+function openTheme(name) {
+    theme = name;
+    changes = {};
+    past = [];
+    future = [];
+    copied = true;
+    rows.clear();
+    $("controls").replaceChildren();
+    $("output").hidden = true;
+    $("theme").value = name;
+    history.replaceState(null, "", "#" + name);
+    updateButtons();
+
+    // the theme's file, for the comments beside its settings (empty if it can't be read)
+    const cssText = fetch(themeHref(name), { cache: "no-store" })
+        .then(r => (r.ok ? r.text() : ""))
+        .catch(() => "");
+
+    frame?.remove();
+    const mine = frame = el("iframe", { src: `overlay.html?theme=${encodeURIComponent(name)}&bg=transparent&preview=1` });
+    mine.addEventListener("load", () => {
+        const win = mine.contentWindow;
+        const ready = () => {
+            // nothing playing: show the sample instead of an empty overlay. Watching the title
+            // also catches a "nothing playing" answer that was already on its way
+            const title = win.document.getElementById("title");
+            const fill = () => { if (!title.textContent) win.applyNowPlaying(SAMPLE); };
+            new MutationObserver(fill).observe(title, { childList: true, subtree: true, characterData: true });
+            fill();
+            // give the cover and fonts a moment, then see what the theme responds to
+            setTimeout(async () => {
+                const text = await cssText;
+                if (frame !== mine) return; // another theme was picked meanwhile
+                // check against the full sample, as a live stream has no progress bar to find
+                // Your own song comes back with the next update
+                win.applyNowPlaying(SAMPLE);
+                buildControls(text);
+                new win.ResizeObserver(fit).observe(win.document.getElementById("overlay"));
+                fit();
+            }, 500);
+        };
+        if (win.overlayReady) ready();
+        else win.addEventListener("overlay-ready", ready, { once: true });
+    }, { once: true });
+    $("stage").append(mine);
+}
+
+// ============================================================
+// Copy CSS: the theme, with the changes in one marked block at the end
+// ============================================================
+function changeBlock() {
+    const lines = [];
+    for (const control of controls) {
+        if (!(control.id in changes)) continue;
+        for (const name of control.vars) lines.push(`    ${name}: ${cssValue(control, changes[control.id])};`);
+    }
+    return `/* ===== Theme editor changes ===== */\n:root {\n${lines.join("\n")}\n}\n/* ===== End of editor changes ===== */\n`;
+}
+
+function themeHref(name) {
+    const folder = themes.find(f => f.themes.includes(name)).name;
+    return `themes/${folder}/${name}.css`;
+}
+
+async function themeCss() {
+    const res = await fetch(themeHref(theme), { cache: "no-store" });
+    if (!res.ok) throw new Error("couldn't read the theme");
+    const base = (await res.text()).trimEnd();
+    return Object.keys(changes).length ? `${base}\n\n${changeBlock()}` : base + "\n";
+}
+
+async function copyCss() {
+    let text;
+    try {
+        text = await themeCss();
+    } catch (e) {
+        $("status").textContent = "Couldn't read the theme. Is the server running?";
+        return;
+    }
+    const box = $("output");
+    box.value = text;
+    box.hidden = false;
+    let worked = false;
+    try {
+        await navigator.clipboard.writeText(text);
+        worked = true;
+    } catch (e) {
+        box.select();   // another device over plain http has no clipboard API
+        worked = document.execCommand("copy");
+    }
+    if (worked) copied = true;
+    $("status").textContent = worked
+        ? "Copied. Save it as a new .css file in static\\themes\\custom"
+        : "Couldn't copy. Select the text below and press Ctrl+C";
+}
+
+// ==============================
+// Start
+// ==============================
+$("undo").addEventListener("click", undo);
+$("redo").addEventListener("click", redo);
+$("reset").addEventListener("click", () => {
+    const was = changes;
+    changes = {};
+    record(was);
+    applyAll();
+    showValues();
+    updateButtons();
+});
+$("copyCss").addEventListener("click", copyCss);
+
+document.addEventListener("keydown", e => {
+    if (!e.ctrlKey && !e.metaKey) return;
+    if (e.target.dataset?.typing) return;   // a box being typed in undoes its own typing
+    const key = e.key.toLowerCase();
+    if (key === "z" && !e.shiftKey) undo();
+    else if (key === "y" || (key === "z" && e.shiftKey)) redo();
+    else return;
+    e.preventDefault();
+});
+
+// closing or leaving with changes that weren't copied
+window.addEventListener("beforeunload", e => {
+    if (unsaved()) e.preventDefault();
+});
+
+$("theme").addEventListener("change", () => {
+    if (unsaved() && !confirm("Leave this theme? Your changes haven't been copied.")) {
+        $("theme").value = theme;
+        return;
+    }
+    openTheme($("theme").value);
+});
+
+// preview background, the same choice as the gallery's
+const BG_KEY = "nowplaying-gallery-bg";
+function setPreviewBg(name) {
+    document.body.dataset.bg = name;
+    document.querySelectorAll(".sw").forEach(c => c.classList.toggle("on", c.dataset.bg === name));
+    try { localStorage.setItem(BG_KEY, name); } catch (e) { }
+}
+document.querySelectorAll(".sw").forEach(sw => sw.addEventListener("click", () => setPreviewBg(sw.dataset.bg)));
+let savedBg = "dark";
+try { savedBg = localStorage.getItem(BG_KEY) || "dark"; } catch (e) { }
+setPreviewBg(savedBg);
+
+window.addEventListener("resize", fit);
+
+fetch("/themes.json", { cache: "no-store" })
+    .then(r => r.json())
+    .then(data => {
+        themes = data;
+        for (const folder of themes) {
+            $("theme").append(el("optgroup", { label: folder.name },
+                ...folder.themes.map(t => el("option", { value: t }, t))));
+        }
+        const all = themes.flatMap(f => f.themes);
+        const asked = decodeURIComponent(location.hash.slice(1)).toLowerCase(); // editor.html#name
+        openTheme(all.find(t => t.toLowerCase() === asked) || all.find(t => t === "default") || all[0]);
+    })
+    .catch(() => { $("status").textContent = "Couldn't load the theme list. Is the server running?"; });

@@ -23,6 +23,8 @@
         cardOrder: cards("#sections .card"),
     };
     
+    const card = document.querySelector("#sections .card");
+    r.customize = card.querySelector(".customize")?.getAttribute("href") === "editor.html#" + card.dataset.name;
     const link = document.getElementById("settingsLink");
     r.settingsLink = link && link.offsetWidth ? link.getAttribute("href") : "(none)";
 

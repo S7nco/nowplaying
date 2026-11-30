@@ -460,6 +460,37 @@ a.chip {
 }
 
 /* ============================================================
+    "Customize" in the corner of a card's preview: 
+    shown on hover or keyboard focus
+    =========================================================== */
+.card {
+    position: relative;
+}
+
+.card .customize {
+    position: absolute;
+    top: 8px;
+    right: 8px;
+    padding: 3px 8px;
+    font-size: 11px;
+    color: #e6e9f0;
+    background: rgba(0, 0, 0, 0.6);
+    opacity: 0;
+}
+
+.card:hover .customize, 
+.card .customize:focus-visible {
+    opacity: 1;
+}
+
+/* no mouse to hover with: always show it */
+@media (hover: none) {
+    .card .customize {
+        opacity: 1;
+    }
+}
+
+/* ============================================================
    Enlarged view: the dialog opened by clicking a preview
    ============================================================ */
 

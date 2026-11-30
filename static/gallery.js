@@ -181,6 +181,11 @@ function themeLabel(name) {
     return name.replace(/[-_]/g, " ").replace(/\b\w/g, c => c.toUpperCase());
 }
 
+// Opens the theme in the editor (editor.html#name)
+function customizeLink(name) {
+    return el("a", { className: "open customize", href: `editor.html#${encodeURIComponent(name)}` }, "Customize");
+}
+
 function makeCard(name) {
     const view = el("div", { className: "view" }, el("div", { className: "ph" }, "Loading Preview"));
     view.dataset.theme = name;
@@ -220,6 +225,7 @@ function makeCard(name) {
             ),
         ),
         el("div", { className: "tags" }, size),
+        customizeLink(name),
     );
     card.dataset.name = name;
 

@@ -1,0 +1,192 @@
+/* Theme editor page styles (editor.html), on top of gallery.css */
+
+[hidden] {
+    display: none !important;
+}
+
+.sub a {
+    color: var(--accent);
+}
+
+.editor-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 16px;
+}
+
+.editor-bar .chip:disabled {
+    opacity: 0.4;
+    cursor: default;
+}
+
+.editor select {
+    min-width: 0;
+}
+
+.editor-bar select,
+.control select {
+    padding: 5px 8px;
+    border-radius: 8px;
+    border: 1px solid var(--line);
+    background: var(--panel);
+    color: inherit;
+    font: inherit;
+    font-size: 13px;
+}
+
+.status {
+    color: var(--muted);
+    font-size: 13px;
+}
+
+/* controls on the left, preview on the right; one column on narrow screens */
+.editor {
+    display: grid;
+    grid-template-columns: 380px minmax(0, 1fr);
+    gap: 16px;
+    align-items: start;
+}
+
+@media (max-width: 800px) {
+    .editor {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+.controls {
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 6px 14px;
+}
+
+.control {
+    display: grid;
+    grid-template-columns: 108px minmax(0, 1fr) 74px 24px;
+    align-items: center;
+    gap: 8px;
+    min-height: 40px;
+    padding: 2px 0;
+    font-size: 13px;
+}
+
+.control input[type=range] {
+    width: 100%;
+}
+
+/* a heading over each group of control */
+.controls h3.group {
+    margin: 14px 0 2px;
+    color: var(--muted);
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+}
+
+.controls h3.group:first-child {
+    margin-top: 8px;
+}
+
+/* hovering a label explains it */
+.control .label[title] {
+    cursor: help;
+}
+
+/* a short note under a label, like what the accent color changes */
+.control .label small {
+    display: block;
+    color: var(--muted);
+    font-size: 11px;
+    line-height: 1.3;
+}
+
+.control .label small:empty {
+    display: none;
+}
+
+.control input[type=color] {
+    flex-shrink: 0;
+    width: 40px;
+    height: 26px;
+    padding: 0;
+    border: 1px solid var(--line-strong);
+    border-radius: 6px;
+    background: none;
+}
+
+.control .color {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 8px;
+    padding: 4px 0;
+}
+
+.control .side {
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+}
+
+.control input[type=text],
+.control input[type=number] {
+    padding: 4px 6px;
+    border-radius: 6px;
+    border: 1px solid var(--line-strong);
+    background: var(--bg);
+    color: var(--text);
+    font: inherit;
+    font-size: 13px;
+}
+
+.control input.hex {
+    flex: 1;
+    min-width: 0;
+    font-family: ui-monospace, Consolas, monospace;
+}
+
+.control input[type=number] {
+    width: 56px;
+    margin-right: 3px;
+}
+
+.reset-one {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--accent);
+    font-size: 16px;
+    cursor: pointer;
+    visibility: hidden;
+}
+
+.control.changed .reset-one {
+    visibility: visible;
+}
+
+/* stays in view while the controls scroll */
+.stage-column {
+    position: sticky;
+    top: 16px;
+}
+
+.view.stage {
+    height: 360px;
+    cursor: default;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+}
+
+.output {
+    width: 100%;
+    height: 200px;
+    background: var(--panel);
+    color: inherit;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    font: 12px/1.4 ui-monospace, Consolas, monospace;
+    resize: vertical;   /* taller or shorter only, so it stays lined up with the preview */
+}

@@ -248,6 +248,7 @@ function openBig(name, fromHistory = false) {
                 urlBox,
                 openLink,
                 copyBtn,
+                customizeLink(name),
                 el("span", { className: "scale" }, ...scaleBtns),
                 swatches,
             ),

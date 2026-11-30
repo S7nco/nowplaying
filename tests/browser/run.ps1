@@ -1,4 +1,4 @@
-# Browser checks for the overlay, gallery and settings page.
+# Browser checks for the overlay, gallery, settings page and theme editor.
 #
 #   powershell -ExecutionPolicy Bypass -File tests\browser\run.ps1
 #
@@ -74,7 +74,7 @@ function Get-ThemeList($root) {
 }
 
 # Opens one page in Edge and serves it until the page posts its result to /__result
-function Invoke-Page($version, $path, [int]$failThemeList = 0, [switch]$refuseSettings) {
+function Invoke-Page($version, $path, [int]$failThemeList = 0, [switch]$refuseSettings, [switch]$liveStream) {
     $root = $roots[$version]
     $themeList = Get-ThemeList $root
     $result = $null
@@ -91,12 +91,26 @@ function Invoke-Page($version, $path, [int]$failThemeList = 0, [switch]$refuseSe
         $p = [Uri]::UnescapeDataString($c.Request.Url.AbsolutePath)
         $page = { param($file, $inject, $where) ([IO.File]::ReadAllText((Join-Path $root $file))).Replace($where, $inject) }
         switch -Regex ($p) {
+            # with the app's security rules (see guard.rs), so the editor can't rely on anything they block
+            '^/editor\.html$' {
+                $c.Response.Headers.Add("Content-Security-Policy", "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self' data:; connect-src 'self'; frame-src 'self'")
+                Send-Text $c 200 "text/html" (& $page "editor.html" '<script src="/__probe/editor-probe.js"></script></body>' '</body>'); break
+            }
             '^/__probe/(.+)$' { Send-Bytes $c 200 $types[[IO.Path]::GetExtension($Matches[1])] ([IO.File]::ReadAllBytes((Join-Path $probes $Matches[1]))); break }
-            '^/overlay\.html$' { Send-Text $c 200 "text/html" (& $page "overlay.html" '<head><script src="/__probe/overlay-stub.js"></script>' '<head>'); break }
+            '^/overlay\.html$' { 
+                # the editor's preview gets real song updates; the overlay checks get the stand-in, which blocks them
+                $inEditor = "$($c.Request.UrlReferrer)" -like "*/editor.html*"
+                $stub = if ($inEditor) { '<head>' } else { '<head><script src="/__probe/overlay-stub.js"></script>' }
+                Send-Text $c 200 "text/html" (& $page "overlay.html" $stub '<head>'); break
+            }
             '^/gallery\.html$' { Send-Text $c 200 "text/html" (& $page "gallery.html" '<script src="/__probe/gallery-probe.js"></script></body>' '</body>'); break }
             '^/settings\.html$' { Send-Text $c 200 "text/html" (& $page "settings.html" '<script src="/__probe/settings-probe.js"></script><script src="settings.js">' '<script src="settings.js">'); break }
             '^/themes\.json$' { $listCalls++; if ($listCalls -le $failThemeList) { Send-Text $c 500 "text/plain" "test failure" } else { Send-Text $c 200 "application/json" $themeList }; break }
-            '^/nowplaying$' { Send-Text $c 200 "application/json" '{"title":null}'; break }
+            '^/nowplaying$' { 
+                # a live stream: no length (so no progress bar) and no cover
+                $song = if ($liveStream) { '{"title":"Live Stream","artist":"Streamer","album":null,"artwork":null,"position":2950,"duration":0,"playing":true}' } else { '{"title":null}' }
+                Send-Text $c 200 "application/json" $song; break 
+            }
             '^/spectrum$' { Send-Text $c 200 "application/json" '{"levels":[0,0,0,0,0,0,0,0]}'; break }
             '^/favorites' { Send-Text $c 200 "application/json" $(if ($p -eq "/favorites" -and $c.Request.HttpMethod -eq "GET") { '{"saved":true,"list":["neon","Halloween","blurred"]}' } else { '["neon","Halloween","blurred"]' }); break }
             '^/settings$' { if ($refuseSettings) { Send-Text $c 403 "text/plain" "Settings are only available on the PC running Now Playing" } else { Send-Text $c 200 "application/json" $settingsState }; break }
@@ -120,6 +134,7 @@ function Invoke-Page($version, $path, [int]$failThemeList = 0, [switch]$refuseSe
 
 Write-Host "Comparing $Baseline with your current files..."
 $hasSettings = Test-Path (Join-Path $roots.baseline "settings.html")
+$hasEditor = Test-Path (Join-Path $roots.baseline "editor.html")
 $runs = @{}
 foreach ($v in "baseline", "current") {
     Write-Host "  $v`: overlays" -NoNewline
@@ -128,6 +143,8 @@ foreach ($v in "baseline", "current") {
     $r.gallery = Invoke-Page $v "/gallery.html"
     $r.galleryHash = Invoke-Page $v "/gallery.html#HALLOWEEN"
     if ($v -eq "current" -or $hasSettings) { Write-Host ", settings" -NoNewline; $r.settings = Invoke-Page $v "/settings.html" }
+    if ($v -eq "current" -or $hasEditor) { Write-Host ", editor" -NoNewline; $r.editor = Invoke-Page $v "/editor.html" }
+    if ($v -eq "current") { $r.editorLive = Invoke-Page $v "/editor.html" -liveStream }
     if ($v -eq "current") { $r.refused = Invoke-Page $v "/settings.html?refused" -refuseSettings }
     if ($v -eq "current") { Write-Host ", theme retry" -NoNewline; $r.retry = Invoke-Page $v "/__probe/retry-probe.html" 2 }
     Write-Host ""
@@ -184,6 +201,18 @@ Test-Check "no script errors on the settings page" (-not $now.settings.errors) $
 Test-Check "values typed into config.toml that won't work are shown (0.3.4 never checked them)" ($now.settings.notice -match "app_id_match: test problem") $now.settings.notice
 Test-Check "opened from another device, the settings page says why and shows nothing else" ($now.refused.notice -match "only available on the PC" -and $now.refused.panelsShown -eq 0 -and -not $now.refused.errors) ($now.refused | ConvertTo-Json -Compress)
 
+$edit = $now.editor
+Test-Check "the gallery's Customize link opens that theme in the editor" ($now.gallery.customize -eq $true) $now.gallery.customize
+Test-Check "the editor shows its controls and a sample song" ($edit.controls -match "titleSize" -and $edit.controls -match "background" -and $edit.sample -eq "Sample Song Title") "$($edit.controls) / $($edit.sample)"
+Test-Check "a live stream playing doesn't hide controls (0.4.0 hid the bar and cover ones)" ($now.editorLive.controls -match "barFill" -and $now.editorLive.controls -match "cover") $now.editorLive.controls
+Test-Check "a whole slider drag is one Undo step" ($edit.oneUndoTakesTheDragBack -eq $true -and $edit.redone -eq "40px") "$($edit.oneUndoTakesTheDragBack) $($edit.redone)"
+Test-Check "a typed size can pass the slider, up to a limit" ($edit.typedBeyondSlider -eq "90px" -and $edit.typedTooBig -eq "200px") "$($edit.typedBeyondSlider) $($edit.typedTooBig)"
+Test-Check "color codes work, and other text is refused" ($edit.hexWithoutHash -eq "rgb(255, 184, 107)" -and $edit.notAColorKeeps -eq $edit.hexWithoutHash) "$($edit.hexWithoutHash) / $($edit.notAColorKeeps)"
+Test-Check "a color picked for a see-through background shows" ($edit.pickedOnTransparent -eq "rgb(18, 52, 86)") $edit.pickedOnTransparent
+Test-Check "Copy CSS gives the theme with the changes, then stops warning" ($edit.copiedTheme -eq $true -and $edit.copiedChanges -match "--title-size: 200px" -and $edit.warnsBeforeCopy -eq $true -and $edit.warnsAfterCopy -eq $false) "$($edit.copiedChanges)"
+Test-Check "Reset All can be undone" ($edit.resetAll -eq $true -and $edit.resetAllCanBeUndone -eq "200px") "$($edit.resetAll) $($edit.resetAllCanBeUndone)"
+Test-Check "no script errors or blocked content in the editor" (-not $edit.errors -and -not $edit.blocked) "$($edit.errors) $($edit.blocked)"
+
 # ---------- 2. comparison with the baseline ----------
 function Compare-Results($label, $a, $b) {
     $out = @()
@@ -204,7 +233,7 @@ foreach ($name in @(@($before.PSObject.Properties.Name) + @($after.PSObject.Prop
     $diffs += Compare-Results "overlay > themes > $name" $before.$name $after.$name
 }
 $diffs += Compare-Results "overlay > themeNames" $runs.baseline.overlay.themeNames $now.overlay.themeNames
-foreach ($part in "gallery", "galleryHash", "settings") {
+foreach ($part in "gallery", "galleryHash", "settings", "editor") {
     if ($runs.baseline.$part) { $diffs += Compare-Results $part $runs.baseline.$part $now.$part }
 }
 Write-Host ""
