@@ -12,6 +12,8 @@ mod audio;
 mod config;
 // writes changes into config.toml, keeping its comments
 mod config_file;
+// writes changes into a copy of a theme's CSS, keeping its comments and formatting
+mod theme_file;
 // the list of favorite themes
 mod favorites;
 // handles logging to nowplaying.log
