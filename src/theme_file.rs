@@ -21,23 +21,78 @@ fn existing_css(path: &str) -> std::io::Result<String> {
 // if an existing variable is there then replace it
 fn edit_line(text: &str, name: &str, value: &str) -> Result <String, &'static str> {
     let line_end = if text.contains("\r\n") { "\r\n" } else { "\n" };
-    scanner(text);
+    let (open, close) = scanner(text)?;
     // Success: new CSS text, STRING
-    // Error: &'static str or STRING
-    todo!()
+    // Process the text between open and close braces
+    let slice = &text[open..close];
+    for (i, _) in code_chars(slice) {
+        if slice[i..].starts_with(name) {
+            // Replace the existing variable if found
+            let after = slice[i + name.len()..].trim_start();
+            if !after.starts_with(':') {
+                continue;
+            }
+            let colon = i + slice[i..].find(':').unwrap();
+            let colon_text = &slice[colon + 1..];
+            let spaces = colon_text.len() - colon_text.trim_start().len();
+            let start = colon + 1 + spaces;
+            let rest = &slice[start..];
+            let end = start + match rest.find(';') {
+                Some(n) => n,
+                None => rest.trim_end().len(),
+            };
+            let mut new_text = text.to_string();
+            new_text.replace_range(open + start..open + end, value);
+            return Ok(new_text);
+        }
+    }
+    let mut new_text = text.to_string();
+    let block = &text[open..close];
+    // ensure the last line of the block ends with a semicolon
+    let last = code_chars(block).into_iter().rev().find(|(_, c)| !c.is_whitespace());
+    
+    if block.contains("\n") {
+        // multi-line: indentation + "name: value;" + line break
+        let first = block.lines().skip(1).find(|line| !line.trim().is_empty());
+        let indent = first.map(|line| &line[..line.len() - line.trim_start().len()]).unwrap_or("");
+        new_text.insert_str(close, &format!("{}{}: {};{}", indent, name, value, line_end));
+    } else {
+        // one line: "name: value; " just before the }
+        new_text.insert_str(close, &format!("{}: {}; ", name, value));
+    }
+    if let Some((pos, c)) = last && c != ';' && c != '{' {
+        new_text.insert(open + pos + 1, ';');
+    }
+    Ok(new_text)
 }
 
 // Scanner
 fn scanner(text: &str) -> Result <(usize, usize), &'static str> {
     // the situation, remembered between characters
-    let mut in_comment = false;
-    let mut in_quotes: Option<char> = None;
     let mut found_root = false;
     let mut open_brace  = None;
     
-    let selected = text.char_indices();
-    for (i, c) in selected {
+    for (i, c) in code_chars(text) {
         // i = where the character is, c = the character
+        if !found_root && text[i..].starts_with(":root") {
+            found_root = true;
+        } else if found_root && open_brace.is_none() && c == '{' {
+            open_brace = Some(i);
+        } else if let Some(start) = open_brace && c == '}' {
+            return Ok((start, i));
+        }
+    }
+    Err("No line found")
+}
+
+// Scanner helper function: returns the code if it is not inside comments or quotes
+fn code_chars(text: &str) -> Vec<(usize, char)> {
+    let mut code = Vec::new();
+    let mut in_comment = false;
+    let mut in_quotes: Option<char> = None;
+
+    let selected_code = text.char_indices();
+    for (i, c) in selected_code {
         if in_comment {
             if text[i..].starts_with("*/") {
                 in_comment = false;
@@ -50,16 +105,11 @@ fn scanner(text: &str) -> Result <(usize, usize), &'static str> {
             in_quotes = Some(c);
         } else if text[i..].starts_with("/*") {
             in_comment = true;
-            
-        } else if !found_root && text[i..].starts_with(":root") {
-            found_root = true;
-        } else if found_root && open_brace.is_none() && c == '{' {
-            open_brace = Some(i);
-        } else if open_brace.is_some() && c == '}' {
-            return Ok((open_brace.unwrap(), i));
+        } else {
+            code.push((i, c));
         }
     }
-    Err("No line found")
+    code
 }
 
 // Checks that "--title" is a valid variable name
@@ -182,5 +232,91 @@ mod tests {
         ] {
             assert!(scanner(bad).is_err(), "{bad:?}");
         }
+    }
+
+    // edit_line tests
+    fn check_line(cases: &[(&str, &str, &str, &str)]) {
+        for &(css, name, value, expected) in cases {
+            assert_eq!(edit_line(css, name, value), Ok(expected.to_string()), "{css:?}, {name:?}, {value:?}");
+        }
+    }
+
+    #[test]
+    fn replace_value() {
+        check_line(&[
+            (":root { --a: 1px; }", "--a", "9px", ":root { --a: 9px; }"),
+        ])
+    }
+
+    #[test]
+    fn whole_name_only() {
+        check_line(&[
+            (":root { --a-size: 1px; --a: 2px; }", "--a", "9px", ":root { --a-size: 1px; --a: 9px; }"),
+        ])
+    }
+
+    #[test]
+    fn comment_after_value() {
+        check_line(&[
+            (":root { --a: 1px; /* comment */ }", "--a", "9px", ":root { --a: 9px; /* comment */ }"),
+        ]);
+    }
+
+    #[test]
+    fn commented_out() {
+        check_line(&[
+            (":root { /* --a: red; */ --a: 1px; }", "--a", "9px", ":root { /* --a: red; */ --a: 9px; }"),
+        ]);
+    }
+
+    #[test]
+    fn multi_line() {
+        check_line(&[
+            (":root {\n   --a: linear-gradient(\n   red,\n   blue);\n   --b: 1px;\n}", 
+            "--a", "9px", 
+            ":root {\n   --a: 9px;\n   --b: 1px;\n}")
+        ])
+    }
+
+    #[test]
+    fn no_semicolon_before_brace() {
+        check_line(&[
+            (":root { --a: 1px }", "--a", "9px", ":root { --a: 9px }"),
+        ]);
+    }
+
+    #[test]
+    fn add_variable() {
+        check_line(&[
+            (":root { --a: 1px; }", "--b", "9px", ":root { --a: 1px; --b: 9px; }"),
+        ]);
+    }
+
+    #[test]
+    fn add_multi_line() {
+        check_line(&[
+            (":root {\n   --a: 1px;\n}", "--b", "9px", ":root {\n   --a: 1px;\n   --b: 9px;\n}"),
+        ]);
+    }
+
+    #[test]
+    fn space_after_colon() {
+        check_line(&[
+            // no space
+            (":root { --a:1px; }", "--a", "9px", ":root { --a:9px; }"),
+            // one space
+            (":root { --a: 1px; }", "--a", "9px", ":root { --a: 9px; }"),
+            // multiple spaces
+            (":root { --a:   1px; }", "--a", "9px", ":root { --a:   9px; }"),
+        ]);
+    }
+
+    #[test]
+    fn no_semicolon_after_value() {
+        check_line(&[
+            (":root { --a: 1px }", "--b", "9px", ":root { --a: 1px; --b: 9px; }"),
+            // multi line
+            (":root {\n   --a: 1px\n}", "--b", "9px", ":root {\n   --a: 1px;\n   --b: 9px;\n}"),
+        ]);
     }
 }
