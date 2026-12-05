@@ -4,17 +4,38 @@ use crate::themes;
 use serde_json::{Map, Value};
 
 /// Writes only the changed settings into the custom theme
-pub(crate) fn theme_write(changes: &Map<String, Value>) -> std::io::Result<()> {
-    //let text = existing_css( themes::ThemeFolder)?;
-    //crate::files::write_atomic(themes::, out.as_bytes())
-    todo!()
+pub(crate) fn theme_write(base: &str, new_name: &str, changes: &Map<String, Value>) -> Result<(), String> {
+    let mut text = theme_text(base)?;
+    for (name, value) in changes {
+        let value = value.as_str().ok_or("values must be text")?;
+        if !valid_variable(name) {
+            return Err(format!("\"{name}\" isn't a valid variable name"));
+        } else if !valid_value(value) {
+            return Err(format!("\"{value}\" is not a valid value"));
+        }
+        text = edit_line(&text, name, value).map_err(|e| e.to_string())?;
+    }
+    if !themes::valid_name(new_name) {
+        return Err(format!("\"{new_name}\" is not a valid theme name"));
+    }
+    // Build path
+    let new_file = format!("static/themes/custom/{new_name}.css");
+    crate::files::write_atomic(&new_file, text.as_bytes()).map_err(|e| e.to_string())?;
+    Ok(())
 }
 
-fn existing_css(path: &str) -> std::io::Result<String> {
-    match std::fs::read_to_string(path) {
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(String::new()),
-        result => result,
+fn theme_text(name: &str) -> Result<String, String> {
+    if !themes::valid_name(name) {
+        return Err(format!("\"{name}\" isn't a valid theme name"));
     }
+
+    for folder in themes::folders() {
+        if themes::list(&folder).contains(&name.to_string()) {
+            let path = format!("static/themes/{folder}/{name}.css");    // static/themes/<folder>/<name>.css
+            return std::fs::read_to_string(path).map_err(|e| e.to_string());
+        }
+    }
+    Err(format!("No theme found with name \"{name}\""))
 }
 
 // Put a new setting's line at the end of the respective block
@@ -332,4 +353,52 @@ mod tests {
             (":root {\n   --a: 1px;\n   }", "--b", "9px", ":root {\n   --a: 1px;\n   --b: 9px;\n   }"),
         ])
     }
+
+    // theme_write ------- Reading and Writing whole Themes
+    #[test]
+    fn reads_a_theme_by_name() {
+        assert!(theme_text("default").is_ok());
+        // not a theme
+        assert!(theme_text("no-such-theme").is_err());
+        // not a safe name: must never be turned into a path
+        assert!(theme_text("../config").is_err());
+    }
+
+    // the changes, the way the page sends them
+    fn changes(json: serde_json::Value) -> Map<String, Value> {
+        json.as_object().unwrap().clone()
+    }
+
+    #[test]
+    fn saves_a_custom_theme() {
+        let path = "static/themes/custom/zz-test-save.css";
+        let result = theme_write("default", "zz-test-save", &changes(serde_json::json!({ "--title-size": "40px" })));
+        let saved = std::fs::read_to_string(path);
+        // clean up before checking
+        let _ = std::fs::remove_file(path);
+
+        assert_eq!(result, Ok(()));
+        let saved = saved.unwrap();
+        assert!(saved.contains("--title-size: 40px"), "{saved}");
+        // everything else is the original theme
+        let original = theme_text("default").unwrap();
+        assert_eq!(saved.lines().count(), original.lines().count());
+    }
+
+    #[test]
+    fn refuses_bad_saves_without_writing_anything() {
+        let ok = changes(serde_json::json!({ "--title-size": "40px" }));
+        for (base, new_name, changes, why) in [
+            ("default", "../zz-test-escape", ok.clone(), "unsafe new name"),
+            ("no-such-theme", "zz-test-refused", ok.clone(), "base theme doesn't exist"),
+            ("default", "zz-test-refused", changes(serde_json::json!({ "title-size": "40px" })), "not a variable name"),
+            ("default", "zz-test-refused", changes(serde_json::json!({ "--title-size": "red } body {" })), "value breaks the file"),
+            ("default", "zz-test-refused", changes(serde_json::json!({ "--title-size": 40 })), "value isn't text"),
+        ] {
+            assert!(theme_write(base, new_name, &changes).is_err(), "{why}");
+        }
+        assert!(!std::path::Path::new("static/themes/custom/zz-test-refused.css").exists());
+        assert!(!std::path::Path::new("static/themes/custom/zz-test-escape.css").exists());
+    }
+
 }
