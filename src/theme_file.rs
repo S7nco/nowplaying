@@ -55,9 +55,11 @@ fn edit_line(text: &str, name: &str, value: &str) -> Result <String, &'static st
         // multi-line: indentation + "name: value;" + line break
         let first = block.lines().skip(1).find(|line| !line.trim().is_empty());
         let indent = first.map(|line| &line[..line.len() - line.trim_start().len()]).unwrap_or("");
-        new_text.insert_str(close, &format!("{}{}: {};{}", indent, name, value, line_end));
+        let close_brace = text[..close].rfind('\n').map(|n| n + 1).unwrap_or(close);
+        new_text.insert_str(close_brace, &format!("{}{}: {};{}", indent, name, value, line_end));
     } else {
         // one line: "name: value; " just before the }
+        
         new_text.insert_str(close, &format!("{}: {}; ", name, value));
     }
     if let Some((pos, c)) = last && c != ';' && c != '{' {
@@ -274,7 +276,9 @@ mod tests {
         check_line(&[
             (":root {\n   --a: linear-gradient(\n   red,\n   blue);\n   --b: 1px;\n}", 
             "--a", "9px", 
-            ":root {\n   --a: 9px;\n   --b: 1px;\n}")
+            ":root {\n   --a: 9px;\n   --b: 1px;\n}"),
+            (":root {\r\n   --a: 2px;\r\n   --b: 1px;\r\n}", "--a", "9px", 
+            ":root {\r\n   --a: 9px;\r\n   --b: 1px;\r\n}")
         ])
     }
 
@@ -296,6 +300,8 @@ mod tests {
     fn add_multi_line() {
         check_line(&[
             (":root {\n   --a: 1px;\n}", "--b", "9px", ":root {\n   --a: 1px;\n   --b: 9px;\n}"),
+            (":root {\r\n   --a: 1px;\r\n}", "--b", "9px", 
+            ":root {\r\n   --a: 1px;\r\n   --b: 9px;\r\n}"),
         ]);
     }
 
@@ -318,5 +324,12 @@ mod tests {
             // multi line
             (":root {\n   --a: 1px\n}", "--b", "9px", ":root {\n   --a: 1px;\n   --b: 9px;\n}"),
         ]);
+    }
+
+    #[test]
+    fn indented_closing_brace() {
+        check_line(&[
+            (":root {\n   --a: 1px;\n   }", "--b", "9px", ":root {\n   --a: 1px;\n   --b: 9px;\n   }"),
+        ])
     }
 }
