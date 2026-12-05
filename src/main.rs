@@ -36,6 +36,8 @@ mod guard;
 mod files;
 // the settings API: read and change config.toml from the settings page
 mod settings;
+// the editor API: read and change theme files to create custom themes
+mod editor;
 // Start with Windows: the registry entry, for the settings page and the tray
 mod startup;
 // this PC's address on your network

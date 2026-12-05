@@ -4,7 +4,11 @@ use crate::themes;
 use serde_json::{Map, Value};
 
 /// Writes only the changed settings into the custom theme
-pub(crate) fn theme_write(base: &str, new_name: &str, changes: &Map<String, Value>) -> Result<(), String> {
+pub(crate) fn theme_write(
+    base: &str,
+    new_name: &str,
+    changes: &Map<String, Value>,
+) -> Result<(), String> {
     let mut text = theme_text(base)?;
     for (name, value) in changes {
         let value = value.as_str().ok_or("values must be text")?;
@@ -31,16 +35,23 @@ fn theme_text(name: &str) -> Result<String, String> {
 
     for folder in themes::folders() {
         if themes::list(&folder).contains(&name.to_string()) {
-            let path = format!("static/themes/{folder}/{name}.css");    // static/themes/<folder>/<name>.css
+            let path = format!("static/themes/{folder}/{name}.css"); // static/themes/<folder>/<name>.css
             return std::fs::read_to_string(path).map_err(|e| e.to_string());
         }
     }
     Err(format!("No theme found with name \"{name}\""))
 }
 
+pub fn theme_exists(name: &str) -> bool {
+    if !themes::valid_name(name) {
+        return false;
+    }
+    std::path::Path::new(&format!("static/themes/custom/{name}.css")).exists()
+}
+
 // Put a new setting's line at the end of the respective block
 // if an existing variable is there then replace it
-fn edit_line(text: &str, name: &str, value: &str) -> Result <String, &'static str> {
+fn edit_line(text: &str, name: &str, value: &str) -> Result<String, &'static str> {
     let line_end = if text.contains("\r\n") { "\r\n" } else { "\n" };
     let (open, close) = scanner(text)?;
     // Success: new CSS text, STRING
@@ -58,10 +69,11 @@ fn edit_line(text: &str, name: &str, value: &str) -> Result <String, &'static st
             let spaces = colon_text.len() - colon_text.trim_start().len();
             let start = colon + 1 + spaces;
             let rest = &slice[start..];
-            let end = start + match rest.find(';') {
-                Some(n) => n,
-                None => rest.trim_end().len(),
-            };
+            let end = start
+                + match rest.find(';') {
+                    Some(n) => n,
+                    None => rest.trim_end().len(),
+                };
             let mut new_text = text.to_string();
             new_text.replace_range(open + start..open + end, value);
             return Ok(new_text);
@@ -70,38 +82,51 @@ fn edit_line(text: &str, name: &str, value: &str) -> Result <String, &'static st
     let mut new_text = text.to_string();
     let block = &text[open..close];
     // ensure the last line of the block ends with a semicolon
-    let last = code_chars(block).into_iter().rev().find(|(_, c)| !c.is_whitespace());
-    
+    let last = code_chars(block)
+        .into_iter()
+        .rev()
+        .find(|(_, c)| !c.is_whitespace());
+
     if block.contains("\n") {
         // multi-line: indentation + "name: value;" + line break
         let first = block.lines().skip(1).find(|line| !line.trim().is_empty());
-        let indent = first.map(|line| &line[..line.len() - line.trim_start().len()]).unwrap_or("");
+        let indent = first
+            .map(|line| &line[..line.len() - line.trim_start().len()])
+            .unwrap_or("");
         let close_brace = text[..close].rfind('\n').map(|n| n + 1).unwrap_or(close);
-        new_text.insert_str(close_brace, &format!("{}{}: {};{}", indent, name, value, line_end));
+        new_text.insert_str(
+            close_brace,
+            &format!("{}{}: {};{}", indent, name, value, line_end),
+        );
     } else {
         // one line: "name: value; " just before the }
-        
+
         new_text.insert_str(close, &format!("{}: {}; ", name, value));
     }
-    if let Some((pos, c)) = last && c != ';' && c != '{' {
+    if let Some((pos, c)) = last
+        && c != ';'
+        && c != '{'
+    {
         new_text.insert(open + pos + 1, ';');
     }
     Ok(new_text)
 }
 
 // Scanner
-fn scanner(text: &str) -> Result <(usize, usize), &'static str> {
+fn scanner(text: &str) -> Result<(usize, usize), &'static str> {
     // the situation, remembered between characters
     let mut found_root = false;
-    let mut open_brace  = None;
-    
+    let mut open_brace = None;
+
     for (i, c) in code_chars(text) {
         // i = where the character is, c = the character
         if !found_root && text[i..].starts_with(":root") {
             found_root = true;
         } else if found_root && open_brace.is_none() && c == '{' {
             open_brace = Some(i);
-        } else if let Some(start) = open_brace && c == '}' {
+        } else if let Some(start) = open_brace
+            && c == '}'
+        {
             return Ok((start, i));
         }
     }
@@ -139,10 +164,12 @@ fn code_chars(text: &str) -> Vec<(usize, char)> {
 fn valid_variable(var: &str) -> bool {
     !var.is_empty()
         && var.len() <= 64
-        && var
-            .strip_prefix("--")
-                .is_some_and(|remain| !remain.is_empty() && 
-                    remain.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_'))
+        && var.strip_prefix("--").is_some_and(|remain| {
+            !remain.is_empty()
+                && remain
+                    .chars()
+                    .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
+        })
 }
 
 // Checks that "rgba(1, 2, 3, 0.5)" is a valid variable value
@@ -150,8 +177,8 @@ fn valid_value(val: &str) -> bool {
     !val.is_empty()
         && val.len() <= 300
         && !val.contains([';', '{', '}', '\n', '\r'])
-        && !val.contains ("/*")
-        && !val.contains ("*/")
+        && !val.contains("/*")
+        && !val.contains("*/")
 }
 
 // Code tests
@@ -161,13 +188,7 @@ mod tests {
 
     #[test]
     fn test_valid_variable() {
-        for ok in [
-            "--progress",
-            "--name",
-            "--grad-b2",
-            "--grad_b2",
-            "--title",
-        ] {
+        for ok in ["--progress", "--name", "--grad-b2", "--grad_b2", "--title"] {
             assert!(valid_variable(ok), "{ok:?}");
         }
         for bad in [
@@ -196,14 +217,7 @@ mod tests {
         ] {
             assert!(valid_value(ok), "{ok}");
         }
-        for bad in [
-            "",
-            "red; } body {",
-            "a /* b",
-            "a */ b",
-            "a\nb",
-            "a\rb",
-        ] {
+        for bad in ["", "red; } body {", "a /* b", "a */ b", "a\nb", "a\rb"] {
             assert!(!valid_value(bad), "{bad:?}");
         }
         // right at the limit: 300 chars fit, 301 don't
@@ -229,9 +243,7 @@ mod tests {
 
     #[test]
     fn skips_comments() {
-        check_positions(&[
-            (":root { /* } */ --a: 1px; }", (6, 26)),
-        ]);
+        check_positions(&[(":root { /* } */ --a: 1px; }", (6, 26))]);
     }
 
     #[test]
@@ -260,69 +272,97 @@ mod tests {
     // edit_line tests
     fn check_line(cases: &[(&str, &str, &str, &str)]) {
         for &(css, name, value, expected) in cases {
-            assert_eq!(edit_line(css, name, value), Ok(expected.to_string()), "{css:?}, {name:?}, {value:?}");
+            assert_eq!(
+                edit_line(css, name, value),
+                Ok(expected.to_string()),
+                "{css:?}, {name:?}, {value:?}"
+            );
         }
     }
 
     #[test]
     fn replace_value() {
-        check_line(&[
-            (":root { --a: 1px; }", "--a", "9px", ":root { --a: 9px; }"),
-        ])
+        check_line(&[(":root { --a: 1px; }", "--a", "9px", ":root { --a: 9px; }")])
     }
 
     #[test]
     fn whole_name_only() {
-        check_line(&[
-            (":root { --a-size: 1px; --a: 2px; }", "--a", "9px", ":root { --a-size: 1px; --a: 9px; }"),
-        ])
+        check_line(&[(
+            ":root { --a-size: 1px; --a: 2px; }",
+            "--a",
+            "9px",
+            ":root { --a-size: 1px; --a: 9px; }",
+        )])
     }
 
     #[test]
     fn comment_after_value() {
-        check_line(&[
-            (":root { --a: 1px; /* comment */ }", "--a", "9px", ":root { --a: 9px; /* comment */ }"),
-        ]);
+        check_line(&[(
+            ":root { --a: 1px; /* comment */ }",
+            "--a",
+            "9px",
+            ":root { --a: 9px; /* comment */ }",
+        )]);
     }
 
     #[test]
     fn commented_out() {
-        check_line(&[
-            (":root { /* --a: red; */ --a: 1px; }", "--a", "9px", ":root { /* --a: red; */ --a: 9px; }"),
-        ]);
+        check_line(&[(
+            ":root { /* --a: red; */ --a: 1px; }",
+            "--a",
+            "9px",
+            ":root { /* --a: red; */ --a: 9px; }",
+        )]);
     }
 
     #[test]
     fn multi_line() {
         check_line(&[
-            (":root {\n   --a: linear-gradient(\n   red,\n   blue);\n   --b: 1px;\n}", 
-            "--a", "9px", 
-            ":root {\n   --a: 9px;\n   --b: 1px;\n}"),
-            (":root {\r\n   --a: 2px;\r\n   --b: 1px;\r\n}", "--a", "9px", 
-            ":root {\r\n   --a: 9px;\r\n   --b: 1px;\r\n}")
+            (
+                ":root {\n   --a: linear-gradient(\n   red,\n   blue);\n   --b: 1px;\n}",
+                "--a",
+                "9px",
+                ":root {\n   --a: 9px;\n   --b: 1px;\n}",
+            ),
+            (
+                ":root {\r\n   --a: 2px;\r\n   --b: 1px;\r\n}",
+                "--a",
+                "9px",
+                ":root {\r\n   --a: 9px;\r\n   --b: 1px;\r\n}",
+            ),
         ])
     }
 
     #[test]
     fn no_semicolon_before_brace() {
-        check_line(&[
-            (":root { --a: 1px }", "--a", "9px", ":root { --a: 9px }"),
-        ]);
+        check_line(&[(":root { --a: 1px }", "--a", "9px", ":root { --a: 9px }")]);
     }
 
     #[test]
     fn add_variable() {
-        check_line(&[
-            (":root { --a: 1px; }", "--b", "9px", ":root { --a: 1px; --b: 9px; }"),
-        ]);
+        check_line(&[(
+            ":root { --a: 1px; }",
+            "--b",
+            "9px",
+            ":root { --a: 1px; --b: 9px; }",
+        )]);
     }
 
     #[test]
     fn add_multi_line() {
         check_line(&[
-            (":root {\n   --a: 1px;\n}", "--b", "9px", ":root {\n   --a: 1px;\n   --b: 9px;\n}"),
-            (":root {\r\n   --a: 1px;\r\n}", "--b", "9px", 
-            ":root {\r\n   --a: 1px;\r\n   --b: 9px;\r\n}"),
+            (
+                ":root {\n   --a: 1px;\n}",
+                "--b",
+                "9px",
+                ":root {\n   --a: 1px;\n   --b: 9px;\n}",
+            ),
+            (
+                ":root {\r\n   --a: 1px;\r\n}",
+                "--b",
+                "9px",
+                ":root {\r\n   --a: 1px;\r\n   --b: 9px;\r\n}",
+            ),
         ]);
     }
 
@@ -334,24 +374,42 @@ mod tests {
             // one space
             (":root { --a: 1px; }", "--a", "9px", ":root { --a: 9px; }"),
             // multiple spaces
-            (":root { --a:   1px; }", "--a", "9px", ":root { --a:   9px; }"),
+            (
+                ":root { --a:   1px; }",
+                "--a",
+                "9px",
+                ":root { --a:   9px; }",
+            ),
         ]);
     }
 
     #[test]
     fn no_semicolon_after_value() {
         check_line(&[
-            (":root { --a: 1px }", "--b", "9px", ":root { --a: 1px; --b: 9px; }"),
+            (
+                ":root { --a: 1px }",
+                "--b",
+                "9px",
+                ":root { --a: 1px; --b: 9px; }",
+            ),
             // multi line
-            (":root {\n   --a: 1px\n}", "--b", "9px", ":root {\n   --a: 1px;\n   --b: 9px;\n}"),
+            (
+                ":root {\n   --a: 1px\n}",
+                "--b",
+                "9px",
+                ":root {\n   --a: 1px;\n   --b: 9px;\n}",
+            ),
         ]);
     }
 
     #[test]
     fn indented_closing_brace() {
-        check_line(&[
-            (":root {\n   --a: 1px;\n   }", "--b", "9px", ":root {\n   --a: 1px;\n   --b: 9px;\n   }"),
-        ])
+        check_line(&[(
+            ":root {\n   --a: 1px;\n   }",
+            "--b",
+            "9px",
+            ":root {\n   --a: 1px;\n   --b: 9px;\n   }",
+        )])
     }
 
     // theme_write ------- Reading and Writing whole Themes
@@ -372,7 +430,11 @@ mod tests {
     #[test]
     fn saves_a_custom_theme() {
         let path = "static/themes/custom/zz-test-save.css";
-        let result = theme_write("default", "zz-test-save", &changes(serde_json::json!({ "--title-size": "40px" })));
+        let result = theme_write(
+            "default",
+            "zz-test-save",
+            &changes(serde_json::json!({ "--title-size": "40px" })),
+        );
         let saved = std::fs::read_to_string(path);
         // clean up before checking
         let _ = std::fs::remove_file(path);
@@ -389,16 +451,40 @@ mod tests {
     fn refuses_bad_saves_without_writing_anything() {
         let ok = changes(serde_json::json!({ "--title-size": "40px" }));
         for (base, new_name, changes, why) in [
-            ("default", "../zz-test-escape", ok.clone(), "unsafe new name"),
-            ("no-such-theme", "zz-test-refused", ok.clone(), "base theme doesn't exist"),
-            ("default", "zz-test-refused", changes(serde_json::json!({ "title-size": "40px" })), "not a variable name"),
-            ("default", "zz-test-refused", changes(serde_json::json!({ "--title-size": "red } body {" })), "value breaks the file"),
-            ("default", "zz-test-refused", changes(serde_json::json!({ "--title-size": 40 })), "value isn't text"),
+            (
+                "default",
+                "../zz-test-escape",
+                ok.clone(),
+                "unsafe new name",
+            ),
+            (
+                "no-such-theme",
+                "zz-test-refused",
+                ok.clone(),
+                "base theme doesn't exist",
+            ),
+            (
+                "default",
+                "zz-test-refused",
+                changes(serde_json::json!({ "title-size": "40px" })),
+                "not a variable name",
+            ),
+            (
+                "default",
+                "zz-test-refused",
+                changes(serde_json::json!({ "--title-size": "red } body {" })),
+                "value breaks the file",
+            ),
+            (
+                "default",
+                "zz-test-refused",
+                changes(serde_json::json!({ "--title-size": 40 })),
+                "value isn't text",
+            ),
         ] {
             assert!(theme_write(base, new_name, &changes).is_err(), "{why}");
         }
         assert!(!std::path::Path::new("static/themes/custom/zz-test-refused.css").exists());
-        assert!(!std::path::Path::new("static/themes/custom/zz-test-escape.css").exists());
+        assert!(!std::path::Path::new("static/themes/zz-test-escape.css").exists());
     }
-
 }

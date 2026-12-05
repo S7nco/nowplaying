@@ -49,6 +49,10 @@ pub async fn run() {
             "/settings",
             get(crate::settings::get_settings).put(crate::settings::put_settings),
         )
+        .route(
+            "/themes/custom",
+            axum::routing::put(crate::editor::save_theme),
+        )
         .route("/players/detected", get(detected_players))
         .route("/restart", axum::routing::post(restart))
         .route(
