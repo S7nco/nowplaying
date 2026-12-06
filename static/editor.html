@@ -20,6 +20,9 @@
         <button id="redo" class="chip" title="Ctrl+Y">Redo</button>
         <button id="reset" class="chip">Reset All</button>
         <button id="copyCss" class="chip on">Copy CSS</button>
+        <input type="text" id="newThemeName" placeholder="New Theme Name">
+        <button id="save" class="chip" hidden>Save</button>
+        <button id="saveAs" class="chip">Save As</button>
         <span id="status" class="status"></span>
         <span class="swatches" title="Preview Background">
             <button class="sw" data-bg="dark" title="Dark"></button>
@@ -29,6 +32,7 @@
             <button class="sw" data-bg="checker" title="Checker"></button>
         </span>
     </div>
+    <p id="statusUpdate" class="status" hidden></p>
 
     <div class="editor">
         <div id="controls" class="controls"></div>

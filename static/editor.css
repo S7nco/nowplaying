@@ -26,6 +26,7 @@
 }
 
 .editor-bar select,
+.editor-bar input[type=text],
 .control select {
     padding: 5px 8px;
     border-radius: 8px;

@@ -523,6 +523,7 @@ function openTheme(name) {
     $("controls").replaceChildren();
     $("output").hidden = true;
     $("theme").value = name;
+    $("newThemeName").value = "custom-" + name;
     history.replaceState(null, "", "#" + name);
     updateButtons();
 
@@ -561,7 +562,7 @@ function openTheme(name) {
 }
 
 // ============================================================
-// Copy CSS: the theme, with the changes in one marked block at the end
+// Copy CSS and Save: the theme, with the changes in one marked block at the end
 // ============================================================
 function changeBlock() {
     const lines = [];
@@ -609,6 +610,45 @@ async function copyCss() {
         : "Couldn't copy. Select the text below and press Ctrl+C";
 }
 
+async function saveAs() {
+    const name = $("newThemeName").value.trim();
+    if (!name) {
+        $("statusUpdate").textContent = "Please enter a name for the new theme.";
+        $("statusUpdate").hidden = false;
+        return;
+    }
+
+    const values = {};
+    for (const control of controls) {
+        if (!(control.id in changes)) continue;
+        for (const variable of control.vars) {
+            values[variable] = cssValue(control, changes[control.id]);
+        }
+    }
+    try {
+        const res = await fetch("/themes/custom", {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ base: theme, new_name: name, overwrite: false, changes: values }),
+        });
+        if (res.ok) {
+            $("statusUpdate").textContent = "Theme saved successfully.";
+            $("statusUpdate").hidden = false;
+            copied = true;
+        } else if (res.status === 409) {
+            $("statusUpdate").textContent = "A theme with that name already exists.";
+            $("statusUpdate").hidden = false;
+        } else {
+            const message = await res.text();
+            $("statusUpdate").textContent = `Failed to save the theme. ${message}`;
+            $("statusUpdate").hidden = false;
+        }
+    } catch {
+        $("statusUpdate").textContent = "Couldn't reach Now Playing. Is it running?";
+        $("statusUpdate").hidden = false;
+    }
+}
+
 // ==============================
 // Start
 // ==============================
@@ -623,6 +663,7 @@ $("reset").addEventListener("click", () => {
     updateButtons();
 });
 $("copyCss").addEventListener("click", copyCss);
+$("saveAs").addEventListener("click", saveAs);
 
 document.addEventListener("keydown", e => {
     if (!e.ctrlKey && !e.metaKey) return;
