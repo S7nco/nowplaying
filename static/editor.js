@@ -528,7 +528,7 @@ function openTheme(name) {
     $("controls").replaceChildren();
     $("output").hidden = true;
     $("theme").value = name;
-    $("newThemeName").value = "custom-" + name;
+    $("newThemeName").value = suggestName(name);
     history.replaceState(null, "", "#" + name);
     updateButtons();
 
@@ -613,6 +613,17 @@ async function copyCss() {
     showMessage(worked
         ? "Copied to the clipboard"
         : "Couldn't copy. Select the text below and press Ctrl+C");
+}
+
+function suggestName(name) {
+    const customNames = themes.find(t => t.name === "custom")?.themes || [];
+    const base = customNames.includes(name) ? name : "custom-" + name;
+    let newName = base;
+    let i = 1;
+    while (customNames.includes(newName)) {
+        newName = `${base}-${i++}`;
+    }
+    return newName;
 }
 
 async function saveAs() {
