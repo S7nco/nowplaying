@@ -191,3 +191,7 @@
     font: 12px/1.4 ui-monospace, Consolas, monospace;
     resize: vertical;   /* taller or shorter only, so it stays lined up with the preview */
 }
+
+#newThemeName {
+    width: 220px;
+}
