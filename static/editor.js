@@ -128,7 +128,7 @@ let theme = "";     // the theme being edited
 let changes = {};   // control id -> value, only for what was changed
 let past = [];
 let future = [];
-let copied = true;  // false once there are changes that weren't copied
+let copied = true;  // false once there are changes that weren't copied or saved
 let frame = null;
 const rows = new Map(); // control id -> its row on the page
 
@@ -183,6 +183,11 @@ function updateButtons() {
 }
 
 const unsaved = () => !copied && Object.keys(changes).length > 0;
+
+function showMessage(text) {
+    $("statusUpdate").textContent = text;
+    $("statusUpdate").hidden = !text;
+}
 
 // ============================================================
 // Values: what a control's value means in CSS
@@ -427,10 +432,10 @@ function makeRow(control) {
             } else {
                 const value = current();
                 hex.value = opacity ? value.color : value;
-                $("status").textContent = "That isn't a color. Try a code like #ffb86b";
+                showMessage("That isn't a color. Try a code like #ffb86b");
             }
         });
-        hex.addEventListener("input", () => { $("status").textContent = ""; });
+        hex.addEventListener("input", () => { showMessage(""); });
         hex.addEventListener("keydown", e => { if (e.key === "Enter") hex.select(); });
         field = el("span", { className: "color" }, swatch, hex);
         side = el("span");
@@ -590,7 +595,7 @@ async function copyCss() {
     try {
         text = await themeCss();
     } catch (e) {
-        $("status").textContent = "Couldn't read the theme. Is the server running?";
+        showMessage("Couldn't read the theme. Is the server running?");
         return;
     }
     const box = $("output");
@@ -605,16 +610,15 @@ async function copyCss() {
         worked = document.execCommand("copy");
     }
     if (worked) copied = true;
-    $("status").textContent = worked
-        ? "Copied. Save it as a new .css file in static\\themes\\custom"
-        : "Couldn't copy. Select the text below and press Ctrl+C";
+    showMessage(worked
+        ? "Copied to the clipboard"
+        : "Couldn't copy. Select the text below and press Ctrl+C");
 }
 
 async function saveAs() {
     const name = $("newThemeName").value.trim();
     if (!name) {
-        $("statusUpdate").textContent = "Please enter a name for the new theme.";
-        $("statusUpdate").hidden = false;
+        showMessage("Please enter a name for the new theme.");
         return;
     }
 
@@ -632,22 +636,18 @@ async function saveAs() {
             body: JSON.stringify({ base: theme, new_name: name, overwrite: false, changes: values }),
         });
         if (res.ok) {
-            $("statusUpdate").textContent = `Saved. You're now editing ${name}`;
-            $("statusUpdate").hidden = false;
+            showMessage(`Saved. You're now editing ${name}`);
             copied = true;
             await loadThemes();
             openTheme(name);
         } else if (res.status === 409) {
-            $("statusUpdate").textContent = "A theme with that name already exists.";
-            $("statusUpdate").hidden = false;
+            showMessage("A theme with that name already exists.");
         } else {
             const message = await res.text();
-            $("statusUpdate").textContent = `Failed to save the theme. ${message}`;
-            $("statusUpdate").hidden = false;
+            showMessage(`Failed to save the theme. ${message}`);
         }
     } catch {
-        $("statusUpdate").textContent = "Couldn't reach Now Playing. Is it running?";
-        $("statusUpdate").hidden = false;
+        showMessage("Couldn't reach Now Playing. Is it running?");
     }
 }
 
@@ -690,13 +690,13 @@ document.addEventListener("keydown", e => {
     e.preventDefault();
 });
 
-// closing or leaving with changes that weren't copied
+// closing or leaving with changes that weren't copied or saved
 window.addEventListener("beforeunload", e => {
     if (unsaved()) e.preventDefault();
 });
 
 $("theme").addEventListener("change", () => {
-    if (unsaved() && !confirm("Leave this theme? Your changes haven't been copied.")) {
+    if (unsaved() && !confirm("Leave this theme? Your changes haven't been saved.")) {
         $("theme").value = theme;
         return;
     }
@@ -723,4 +723,4 @@ loadThemes()
         const asked = decodeURIComponent(location.hash.slice(1)).toLowerCase(); // editor.html#name
         openTheme(all.find(t => t.toLowerCase() === asked) || all.find(t => t === "default") || all[0]);
     })
-    .catch(() => { $("status").textContent = "Couldn't load the theme list. Is the server running?"; });
+    .catch(() => { showMessage("Couldn't load the theme list. Is the server running?"); });
