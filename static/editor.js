@@ -189,6 +189,13 @@ function showMessage(text) {
     $("statusUpdate").hidden = !text;
 }
 
+function saveTarget(name) {
+    const customNames = themes.find(t => t.name === "custom")?.themes || [];
+    if (customNames.includes(name)) return name;
+    if (customNames.includes("custom-" + name)) return "custom-" + name;
+    return null;
+}
+
 // ============================================================
 // Values: what a control's value means in CSS
 // ============================================================
@@ -520,6 +527,7 @@ function fit() {
 
 function openTheme(name) {
     theme = name;
+    const target = saveTarget(name);
     changes = {};
     past = [];
     future = [];
@@ -529,6 +537,8 @@ function openTheme(name) {
     $("output").hidden = true;
     $("theme").value = name;
     $("newThemeName").value = suggestName(name);
+    $("save").hidden = !target;
+    $("save").textContent = target === name ? "Save" : `Replace ${target}`;
     history.replaceState(null, "", "#" + name);
     updateButtons();
 
@@ -662,6 +672,36 @@ async function saveAs() {
     }
 }
 
+async function save() {
+    const name = saveTarget(theme);
+    const values = {};
+    for (const control of controls) {
+        if (!(control.id in changes)) continue;
+        for (const variable of control.vars) {
+            values[variable] = cssValue(control, changes[control.id]);
+        }
+    }
+    try {
+        const res = await fetch("/themes/custom", {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ base: theme, new_name: name, overwrite: true, changes: values }),
+        });
+        if (res.ok) {
+            showMessage(`Saved. You're now editing ${name}`);
+            copied = true;
+            await loadThemes();
+            openTheme(name);
+        } else {
+            const message = await res.text();
+            showMessage(`Failed to save the theme. ${message}`);
+        }
+    } catch {
+        showMessage("Couldn't reach Now Playing. Is it running?");
+    }
+
+}
+
 // ==============================
 // Refresh theme list
 // ==============================
@@ -690,6 +730,7 @@ $("reset").addEventListener("click", () => {
 });
 $("copyCss").addEventListener("click", copyCss);
 $("saveAs").addEventListener("click", saveAs);
+$("save").addEventListener("click", save);
 
 document.addEventListener("keydown", e => {
     if (!e.ctrlKey && !e.metaKey) return;
