@@ -632,9 +632,11 @@ async function saveAs() {
             body: JSON.stringify({ base: theme, new_name: name, overwrite: false, changes: values }),
         });
         if (res.ok) {
-            $("statusUpdate").textContent = "Theme saved successfully.";
+            $("statusUpdate").textContent = `Saved. You're now editing ${name}`;
             $("statusUpdate").hidden = false;
             copied = true;
+            await loadThemes();
+            openTheme(name);
         } else if (res.status === 409) {
             $("statusUpdate").textContent = "A theme with that name already exists.";
             $("statusUpdate").hidden = false;
@@ -646,6 +648,19 @@ async function saveAs() {
     } catch {
         $("statusUpdate").textContent = "Couldn't reach Now Playing. Is it running?";
         $("statusUpdate").hidden = false;
+    }
+}
+
+// ==============================
+// Refresh theme list
+// ==============================
+async function loadThemes() {
+    const res = await fetch("/themes.json", { cache: "no-store" });
+    themes = await res.json();
+    $("theme").replaceChildren();
+    for (const folder of themes) {
+        $("theme").append(el("optgroup", { label: folder.name },
+            ...folder.themes.map(t => el("option", { value: t }, t))));
     }
 }
 
@@ -702,14 +717,8 @@ setPreviewBg(savedBg);
 
 window.addEventListener("resize", fit);
 
-fetch("/themes.json", { cache: "no-store" })
-    .then(r => r.json())
-    .then(data => {
-        themes = data;
-        for (const folder of themes) {
-            $("theme").append(el("optgroup", { label: folder.name },
-                ...folder.themes.map(t => el("option", { value: t }, t))));
-        }
+loadThemes()
+    .then(() => {
         const all = themes.flatMap(f => f.themes);
         const asked = decodeURIComponent(location.hash.slice(1)).toLowerCase(); // editor.html#name
         openTheme(all.find(t => t.toLowerCase() === asked) || all.find(t => t === "default") || all[0]);
