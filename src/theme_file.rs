@@ -10,6 +10,13 @@ pub(crate) fn theme_write(
     changes: &Map<String, Value>,
 ) -> Result<(), String> {
     let mut text = theme_text(base)?;
+    if !text.contains(":root") {
+        let line_end = if text.contains("\r\n") { "\r\n" } else { "\n" };
+        if !text.ends_with('\n') {
+            text.push_str(line_end);
+        }
+        text.push_str(&format!(":root {{{line_end}}}{line_end}"));
+    }
     for (name, value) in changes {
         let value = value.as_str().ok_or("values must be text")?;
         if !valid_variable(name) {
@@ -92,7 +99,7 @@ fn edit_line(text: &str, name: &str, value: &str) -> Result<String, &'static str
         let first = block.lines().skip(1).find(|line| !line.trim().is_empty());
         let indent = first
             .map(|line| &line[..line.len() - line.trim_start().len()])
-            .unwrap_or("");
+            .unwrap_or("    ");
         let close_brace = text[..close].rfind('\n').map(|n| n + 1).unwrap_or(close);
         new_text.insert_str(
             close_brace,
@@ -486,5 +493,34 @@ mod tests {
         }
         assert!(!std::path::Path::new("static/themes/custom/zz-test-refused.css").exists());
         assert!(!std::path::Path::new("static/themes/zz-test-escape.css").exists());
+    }
+
+    // 0.4.0: eq and time have no :root block, so saving them failed
+    #[test]
+    fn adds_root_if_missing() {
+        let path = "static/themes/custom/zz-test-no-root.css";
+        let result = theme_write(
+            "time",
+            "zz-test-no-root",
+            &changes(serde_json::json!({ "--title-size": "40px", "--text": "#ffffff" })),
+        );
+        let saved = std::fs::read_to_string(path);
+        // clean up before checking
+        let _ = std::fs::remove_file(path);
+
+        assert_eq!(result, Ok(()));
+        let saved = saved.unwrap();
+        // the original theme comes first, unchanged
+        let original = theme_text("time").unwrap();
+        assert!(saved.starts_with(&original), "{saved:?}");
+        // then the new block, on its own lines and indented
+        let added: Vec<&str> = saved[original.len()..].lines().map(str::trim_end).collect();
+        assert!(added.contains(&":root {"), "{added:?}");
+        assert!(added.contains(&"    --title-size: 40px;"), "{added:?}");
+        assert!(added.contains(&"    --text: #ffffff;"), "{added:?}");
+        // one kind of line break throughout
+        if original.contains("\r\n") {
+            assert_eq!(saved.matches('\n').count(), saved.matches("\r\n").count());
+        }
     }
 }
