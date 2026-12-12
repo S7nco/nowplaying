@@ -74,11 +74,12 @@ function Get-ThemeList($root) {
 }
 
 # Opens one page in Edge and serves it until the page posts its result to /__result
-function Invoke-Page($version, $path, [int]$failThemeList = 0, [switch]$refuseSettings, [switch]$liveStream) {
+function Invoke-Page($version, $path, [int]$failThemeList = 0, [switch]$refuseSettings, [switch]$liveStream, [switch]$saving) {
     $root = $roots[$version]
     $themeList = Get-ThemeList $root
     $result = $null
     $listCalls = 0
+    $savedFiles = @()
     $edgeProfile = Join-Path $work ("edge-" + [guid]::NewGuid().ToString("N"))
     # Edge's own log messages go to files, so they don't clutter the results
     $edgeProcess = Start-Process $edge -PassThru -WindowStyle Hidden -RedirectStandardOutput "$edgeProfile.out.log" -RedirectStandardError "$edgeProfile.err.log" `
@@ -94,7 +95,8 @@ function Invoke-Page($version, $path, [int]$failThemeList = 0, [switch]$refuseSe
             # with the app's security rules (see guard.rs), so the editor can't rely on anything they block
             '^/editor\.html$' {
                 $c.Response.Headers.Add("Content-Security-Policy", "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self' data:; connect-src 'self'; frame-src 'self'")
-                Send-Text $c 200 "text/html" (& $page "editor.html" '<script src="/__probe/editor-probe.js"></script></body>' '</body>'); break
+                $editorProbe = if ($saving) { "save-probe.js" } else { "editor-probe.js" }
+                Send-Text $c 200 "text/html" (& $page "editor.html" "<script src=`"/__probe/$editorProbe`"></script></body>" '</body>'); break
             }
             '^/__probe/(.+)$' { Send-Bytes $c 200 $types[[IO.Path]::GetExtension($Matches[1])] ([IO.File]::ReadAllBytes((Join-Path $probes $Matches[1]))); break }
             '^/overlay\.html$' { 
@@ -112,6 +114,25 @@ function Invoke-Page($version, $path, [int]$failThemeList = 0, [switch]$refuseSe
                 Send-Text $c 200 "application/json" $song; break 
             }
             '^/spectrum$' { Send-Text $c 200 "application/json" '{"levels":[0,0,0,0,0,0,0,0]}'; break }
+            # saving a theme: the same answers as the app (see editor.rs), but into this run's temporary copy
+            '^/themes/custom$' {
+                $save = (New-Object IO.StreamReader($c.Request.InputStream)).ReadToEnd() | ConvertFrom-Json
+                $file = "$root\themes\custom\$($save.new_name).css"
+                $all = @(Get-ChildItem "$root\themes" -Recurse -Filter *.css)
+                if ($all | Where-Object { $_.BaseName -eq $save.new_name -and $_.Directory.Name -ne "custom" }) {
+                    Send-Text $c 400 "text/plain" "`"$($save.new_name)`" is an included theme. Pick another name"
+                } elseif ((Test-Path -LiteralPath $file) -and -not $save.overwrite) {
+                    Send-Text $c 409 "text/plain" "Theme already exists"
+                } else {
+                    $base = [IO.File]::ReadAllText(($all | Where-Object BaseName -eq $save.base | Select-Object -First 1).FullName)
+                    New-Item -ItemType Directory (Split-Path $file) -Force | Out-Null
+                    [IO.File]::WriteAllText($file, $base)
+                    $savedFiles += $file
+                    $themeList = Get-ThemeList $root
+                    Send-Text $c 200 "application/json" "{`"saved`":`"$($save.new_name)`"}"
+                }
+                break
+            }
             '^/favorites' { Send-Text $c 200 "application/json" $(if ($p -eq "/favorites" -and $c.Request.HttpMethod -eq "GET") { '{"saved":true,"list":["neon","Halloween","blurred"]}' } else { '["neon","Halloween","blurred"]' }); break }
             '^/settings$' { if ($refuseSettings) { Send-Text $c 403 "text/plain" "Settings are only available on the PC running Now Playing" } else { Send-Text $c 200 "application/json" $settingsState }; break }
             '^/players/detected$' { Send-Text $c 200 "application/json" '[{"id":"AppleInc.AppleMusicWin_x!App","playing":true,"known":true}]'; break }
@@ -128,6 +149,7 @@ function Invoke-Page($version, $path, [int]$failThemeList = 0, [switch]$refuseSe
     Stop-Process -Id $edgeProcess.Id -Force -ErrorAction SilentlyContinue
     Start-Sleep -Milliseconds 400
     Remove-Item $edgeProfile -Recurse -Force -ErrorAction SilentlyContinue
+    $savedFiles | Select-Object -Unique | Remove-Item -ErrorAction SilentlyContinue
     if (-not $result) { throw "$version $path didn't finish within 3 minutes" }
     $result | ConvertFrom-Json
 }
@@ -145,6 +167,7 @@ foreach ($v in "baseline", "current") {
     if ($v -eq "current" -or $hasSettings) { Write-Host ", settings" -NoNewline; $r.settings = Invoke-Page $v "/settings.html" }
     if ($v -eq "current" -or $hasEditor) { Write-Host ", editor" -NoNewline; $r.editor = Invoke-Page $v "/editor.html" }
     if ($v -eq "current") { $r.editorLive = Invoke-Page $v "/editor.html" -liveStream }
+    if ($v -eq "current") { Write-Host ", saving" -NoNewline; $r.saving = Invoke-Page $v "/editor.html" -saving }
     if ($v -eq "current") { $r.refused = Invoke-Page $v "/settings.html?refused" -refuseSettings }
     if ($v -eq "current") { Write-Host ", theme retry" -NoNewline; $r.retry = Invoke-Page $v "/__probe/retry-probe.html" 2 }
     Write-Host ""
@@ -211,6 +234,15 @@ Test-Check "color codes work, and other text is refused" ($edit.hexWithoutHash -
 Test-Check "a color picked for a see-through background shows" ($edit.pickedOnTransparent -eq "rgb(18, 52, 86)") $edit.pickedOnTransparent
 Test-Check "Copy CSS gives the theme with the changes, then stops warning" ($edit.copiedTheme -eq $true -and $edit.copiedChanges -match "--title-size: 200px" -and $edit.warnsBeforeCopy -eq $true -and $edit.warnsAfterCopy -eq $false) "$($edit.copiedChanges)"
 Test-Check "Reset All can be undone" ($edit.resetAll -eq $true -and $edit.resetAllCanBeUndone -eq "200px") "$($edit.resetAll) $($edit.resetAllCanBeUndone)"
+$save = $now.saving
+Test-Check "Save As suggests a free name" ($save.suggested -eq "custom-default" -and $save.afterSaveAs -like "*/ custom-default-1" -and $save.includedWithSavedVersion -like "*/ custom-default-1") "$($save.suggested) | $($save.afterSaveAs) | $($save.includedWithSavedVersion)"
+Test-Check "Save As sends the changes, then opens the new theme" ($save.sentBySaveAs -eq '[{"base":"default","new_name":"custom-default","overwrite":false,"changes":{"--title-size":"40px"}}]' -and $save.savedAs -match "custom-default" -and $save.afterSaveAs -like "custom-default / *") "$($save.sentBySaveAs) | $($save.savedAs) | $($save.afterSaveAs)"
+Test-Check "Save As with a taken name is refused" ($save.nameTaken -match "already exists") $save.nameTaken
+Test-Check "Save updates the theme being edited, whatever the name box says" ($save.sentBySave -eq '[{"base":"custom-default","new_name":"custom-default","overwrite":true,"changes":{"--title-size":"50px"}}]') $save.sentBySave
+Test-Check "the Save button only shows when there's a theme to save over, and names it" ($save.saveHiddenAtFirst -eq $true -and $save.afterSaveAs -like "* / Save / *" -and $save.includedWithSavedVersion -like "Replace custom-default / *") "$($save.saveHiddenAtFirst) | $($save.afterSaveAs) | $($save.includedWithSavedVersion)"
+Test-Check "a save that can't go ahead says why and keeps the changes" ($save.emptyName -match "enter a name" -and $save.sentForEmptyName -eq 0 -and $save.includedName -match "included theme" -and $save.offline -match "Couldn't reach" -and $save.changeKept -eq "default 40 true") "$($save.emptyName) | $($save.includedName) | $($save.offline) | $($save.changeKept)"
+Test-Check "no warning about leaving after a save" ($save.warnsAfterSaving -eq $false) $save.warnsAfterSaving
+Test-Check "no script errors while saving" (-not $save.errors) $save.errors
 Test-Check "no script errors or blocked content in the editor" (-not $edit.errors -and -not $edit.blocked) "$($edit.errors) $($edit.blocked)"
 
 # ---------- 2. comparison with the baseline ----------
