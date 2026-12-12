@@ -636,13 +636,7 @@ function suggestName(name) {
     return newName;
 }
 
-async function saveAs() {
-    const name = $("newThemeName").value.trim();
-    if (!name) {
-        showMessage("Please enter a name for the new theme.");
-        return;
-    }
-
+async function saveTheme(name, overwrite) {
     const values = {};
     for (const control of controls) {
         if (!(control.id in changes)) continue;
@@ -654,7 +648,7 @@ async function saveAs() {
         const res = await fetch("/themes/custom", {
             method: "PUT",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ base: theme, new_name: name, overwrite: false, changes: values }),
+            body: JSON.stringify({ base: theme, new_name: name, overwrite: overwrite, changes: values }),
         });
         if (res.ok) {
             showMessage(`Saved. You're now editing ${name}`);
@@ -672,34 +666,18 @@ async function saveAs() {
     }
 }
 
+async function saveAs() {
+    const name = $("newThemeName").value.trim();
+    if (!name) {
+        showMessage("Please enter a name for the new theme.");
+        return;
+    }
+    await saveTheme(name, false);
+}
+
 async function save() {
     const name = saveTarget(theme);
-    const values = {};
-    for (const control of controls) {
-        if (!(control.id in changes)) continue;
-        for (const variable of control.vars) {
-            values[variable] = cssValue(control, changes[control.id]);
-        }
-    }
-    try {
-        const res = await fetch("/themes/custom", {
-            method: "PUT",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ base: theme, new_name: name, overwrite: true, changes: values }),
-        });
-        if (res.ok) {
-            showMessage(`Saved. You're now editing ${name}`);
-            copied = true;
-            await loadThemes();
-            openTheme(name);
-        } else {
-            const message = await res.text();
-            showMessage(`Failed to save the theme. ${message}`);
-        }
-    } catch {
-        showMessage("Couldn't reach Now Playing. Is it running?");
-    }
-
+    await saveTheme(name, true);
 }
 
 // ==============================
