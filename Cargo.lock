@@ -1009,7 +1009,7 @@ dependencies = [
 
 [[package]]
 name = "nowplaying"
-version = "0.3.6"
+version = "0.4.0"
 dependencies = [
  "arboard",
  "axum",
