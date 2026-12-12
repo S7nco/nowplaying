@@ -17,7 +17,7 @@ serves the overlay as a local web page, and ships with themes, an audio equalize
 - Popup mode: appears when the song changes, then fades out
 - A Theme Gallery to preview every theme, with search, folder and feature filters, favorites and test backgrounds. Click a theme to see it bigger, with the exact OBS size
 - A Settings page for the equalizer, players, network and starting with Windows, with no files to edit
-- A theme editor to change a theme's colors, font and sizes and see it as you go
+- A theme editor to change a theme's colors, font and sizes, see it as you go, and save it as your own theme.
 - Works with Apple Music and Spotify out of the box, and other apps that show up in Windows' media controls can be added in Settings (tested with Windows Media Player and YouTube in Firefox)
 - Themes are plain CSS files. Examples are included, and you can make your own ([how to make a theme](THEMES.md))
 - Runs quietly in the system tray, with a status line showing the current song
@@ -82,7 +82,11 @@ Your favorites also appear in the tray menu, under **Open in Browser** and **Cop
 
 Change a theme and watch the preview update. It shows only the controls that theme responds to. Drag a slider, type an exact number or color code, and use **Undo**, **Redo** (Ctrl+Z, Ctrl+Y), ↺ beside a setting, or **Reset All**.
 
-The editor doesn't save files yet. Click **Copy CSS**, which copies the whole theme with your changes at the end, and save it as a new file such as `static\themes\custom\mytheme.css`.
+- **Save As:** keeps your changes as a new theme in `static\themes\custom`, and it appears in the gallery.
+- **Save:** updates the custom theme you're editing.
+- **Replace custom-neon:** what **Save** says when you open an included theme, such as Neon, that you already have a version of. It starts again from the original, so earlier changes to `custom-neon` are lost. To keep them, open `custom-neon` instead.
+- The included themes can't be overwritten, and saving only works on the PC running the app.
+- **Copy CSS:** copies the whole theme as text, with your changes at the end.
 
 ## Settings
 
