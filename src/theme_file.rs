@@ -80,11 +80,7 @@ fn edit_line(text: &str, name: &str, value: &str) -> Result<String, &'static str
             let spaces = colon_text.len() - colon_text.trim_start().len();
             let start = colon + 1 + spaces;
             let rest = &slice[start..];
-            let end = start
-                + match rest.find(';') {
-                    Some(n) => n,
-                    None => rest.trim_end().len(),
-                };
+            let end = start + value_end(rest)?;
             let mut new_text = text.to_string();
             new_text.replace_range(open + start..open + end, value);
             return Ok(new_text);
@@ -123,6 +119,28 @@ fn edit_line(text: &str, name: &str, value: &str) -> Result<String, &'static str
     Ok(new_text)
 }
 
+// Where a value ends: the first ; outside quotes, comments and brackets
+fn value_end(rest: &str) -> Result<usize, &'static str> {
+    let mut depth = 0;
+    for (i, c) in code_chars(rest) {
+        if c == '(' {
+            depth += 1;
+        } else if c == ')' {
+            if depth == 0 {
+                return Err("This theme's CSS has a ) without a (");
+            }
+            depth -= 1;
+        } else if c == ';' && depth == 0 {
+            return Ok(i);
+        }
+    }
+    if depth == 0 {
+        Ok(rest.trim_end().len())
+    } else {
+        Err("This theme's CSS has a ( that's never closed")
+    }
+}
+
 // Scanner
 fn scanner(text: &str) -> Result<(usize, usize), &'static str> {
     // the situation, remembered between characters
@@ -141,7 +159,7 @@ fn scanner(text: &str) -> Result<(usize, usize), &'static str> {
             return Ok((start, i));
         }
     }
-    Err("No line found")
+    Err("This theme's :root block is never closed")
 }
 
 // Scanner helper function: returns the code if it is not inside comments or quotes
@@ -547,6 +565,51 @@ mod tests {
 
     #[test]
     fn wrong_variable_name() {
-        check_line(&[(":root { --a--b: 1px; --b: 2px; }", "--b", "5px", ":root { --a--b: 1px; --b: 5px; }")]);
+        check_line(&[(
+            ":root { --a--b: 1px; --b: 2px; }",
+            "--b",
+            "5px",
+            ":root { --a--b: 1px; --b: 5px; }",
+        )]);
+    }
+
+    #[test]
+    fn value_ends_at_the_right_semicolon() {
+        check_line(&[
+            (
+                r#":root { --a: url("data:image/png;base64,AAA"); --b: 1px; }"#,
+                "--a",
+                "9px",
+                ":root { --a: 9px; --b: 1px; }",
+            ),
+            (
+                ":root { --a: url(data:image/png;base64,AAA); --b: 1px; }",
+                "--a",
+                "9px",
+                ":root { --a: 9px; --b: 1px; }",
+            ),
+            (
+                ":root { --a: 1px /* old; 2px */; --b: 1px; }",
+                "--a",
+                "9px",
+                ":root { --a: 9px; --b: 1px; }",
+            ),
+            (
+                r#":root { --a: "Segoe UI" }"#,
+                "--a",
+                "9px",
+                ":root { --a: 9px }",
+            ),
+        ])
+    }
+
+    #[test]
+    fn refuses_a_value_with_unmatched_brackets() {
+        for css in [
+            ":root { --a: 1px); --b: 2px; --c: 3px; }",
+            ":root { --a: url(x; --b: 2px; --c: 3px; }",
+        ] {
+            assert!(edit_line(css, "--a", "9px").is_err(), "{css:?}");
+        }
     }
 }
