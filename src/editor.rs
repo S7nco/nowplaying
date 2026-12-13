@@ -41,7 +41,10 @@ fn included_theme(theme_name: &str) -> bool {
         if folder == "custom" {
             continue;
         }
-        if themes::list(&folder).contains(&theme_name.to_string()) {
+        if themes::list(&folder)
+            .iter()
+            .any(|t| t.eq_ignore_ascii_case(theme_name))
+        {
             return true;
         }
     }
@@ -56,6 +59,7 @@ mod tests {
     fn included_themes_cant_be_saved_over() {
         // themes that come with the app
         assert!(included_theme("neon"));
+        assert!(included_theme("NEON"));
         assert!(included_theme("default"));
         // not a theme at all
         assert!(!included_theme("no-such-theme"));
