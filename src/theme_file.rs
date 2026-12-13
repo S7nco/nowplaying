@@ -212,9 +212,10 @@ fn valid_variable(var: &str) -> bool {
 fn valid_value(val: &str) -> bool {
     !val.is_empty()
         && val.len() <= 300
-        && !val.contains([';', '{', '}', '\n', '\r'])
+        && !val.contains([';', '{', '}', '\n', '\r', '\\'])
         && !val.contains("/*")
         && !val.contains("*/")
+        && value_end(&format!("{val};")) == Ok(val.len())
 }
 
 // Code tests
@@ -250,10 +251,22 @@ mod tests {
             "\"Segoe UI\"",
             "rgba(1, 2, 3, 0.5)",
             "linear-gradient(180deg, #0a2a33 0%, #123f4b 50%, #6a4a30 88%, #b8601c 100%)",
+            "url(\"a.png\")",
         ] {
             assert!(valid_value(ok), "{ok}");
         }
-        for bad in ["", "red; } body {", "a /* b", "a */ b", "a\nb", "a\rb"] {
+        for bad in [
+            "",
+            "red; } body {",
+            "a /* b",
+            "a */ b",
+            "a\nb",
+            "a\rb",
+            "\"abc",
+            "url(",
+            "a)",
+            "red\\",
+        ] {
             assert!(!valid_value(bad), "{bad:?}");
         }
         // right at the limit: 300 chars fit, 301 don't
