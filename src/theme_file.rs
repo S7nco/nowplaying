@@ -149,12 +149,18 @@ fn code_chars(text: &str) -> Vec<(usize, char)> {
     let mut code = Vec::new();
     let mut in_comment = false;
     let mut in_quotes: Option<char> = None;
+    let mut skip_next = false;
 
     let selected_code = text.char_indices();
     for (i, c) in selected_code {
+        if skip_next {
+            skip_next = false;
+            continue;
+        }
         if in_comment {
             if text[i..].starts_with("*/") {
                 in_comment = false;
+                skip_next = true;
             }
         } else if in_quotes.is_some() {
             if Some(c) == in_quotes {
@@ -164,6 +170,7 @@ fn code_chars(text: &str) -> Vec<(usize, char)> {
             in_quotes = Some(c);
         } else if text[i..].starts_with("/*") {
             in_comment = true;
+            skip_next = true;
         } else {
             code.push((i, c));
         }
@@ -289,6 +296,16 @@ mod tests {
                 "{css:?}, {name:?}, {value:?}"
             );
         }
+    }
+
+    #[test]
+    fn no_extra_semicolon_after_a_comment() {
+        check_line(&[(
+            ":root { --a: 1px; /* note */ }",
+            "--b",
+            "9px",
+            ":root { --a: 1px; /* note */ --b: 9px; }",
+        )]);
     }
 
     #[test]
