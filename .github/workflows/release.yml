@@ -5,8 +5,8 @@ name: Release
 #   git push origin v0.1.2
 # It can also be started by hand from the Actions tab: that checks and builds everything, but never publishes.
 #
-# Two jobs: "check" runs the project's code with read-only access; "publish" can create releases
-# but runs no project code
+# "check", "browser", and "audit" run side by side with read-only access; "publish" can create releases
+# but runs no project code, and only starts when the other three pass
 on:
   push:
     tags:
@@ -26,7 +26,6 @@ jobs:
       # Actions are pinned to exact commits; the comment says which version each one is
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
-          fetch-depth: 0 # the browser checks compare with the last release tag
           persist-credentials: false
 
       - name: Check tag matches Cargo.toml version
@@ -49,20 +48,6 @@ jobs:
 
       - name: Run the tests
         run: cargo test --locked
-
-      - name: Run the browser checks
-        shell: pwsh
-        run: |
-          powershell -NoProfile -ExecutionPolicy Bypass -File tests\browser\run.ps1 | Tee-Object -Variable output
-          $code = $LASTEXITCODE
-          @('## Browser checks', '', '```text') + $output + '```' | Out-File $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
-          exit $code
-
-      - name: Check dependencies for known security problems
-        shell: pwsh
-        run: |
-          cargo install cargo-audit --locked
-          cargo audit
 
       - name: Build and package
         shell: pwsh
@@ -93,9 +78,41 @@ jobs:
             dist/NowPlaying-*.sha256
             dist/notes.md
           if-no-files-found: error
+  
+  browser:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          fetch-depth: 0 # the browser checks compare with the last release tag
+          persist-credentials: false
+      
+      - name: Run the browser checks
+        shell: pwsh
+        run: |
+          powershell -NoProfile -ExecutionPolicy Bypass -File tests\browser\run.ps1 | Tee-Object -Variable output
+          $code = $LASTEXITCODE
+          @('## Browser checks', '', '```text') + $output + '```' | Out-File $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
+          exit $code
+        
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable, 2026-11-14
+
+      - name: Check dependencies for known security problems
+        run: |
+          cargo install cargo-audit --locked
+          cargo audit
 
   publish:
-    needs: check
+    needs: [check, browser, audit]
     if: github.ref_type == 'tag'
     runs-on: ubuntu-latest
     permissions:

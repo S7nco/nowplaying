@@ -155,10 +155,27 @@ function Invoke-Page($version, $path, [int]$failThemeList = 0, [switch]$refuseSe
 }
 
 Write-Host "Comparing $Baseline with your current files..."
+# The baseline's results only change when the release or these test files do, so they are saved
+# and reused. Delete the folder (or set NOWPLAYING_TEST_CACHE somewhere else) to start fresh.
+$cacheDir = if ($env:NOWPLAYING_TEST_CACHE) { $env:NOWPLAYING_TEST_CACHE } else { Join-Path $env:LOCALAPPDATA "nowplaying-browser-tests" }
+$testFiles = @(Get-ChildItem $probes -File -Recurse | Sort-Object FullName | ForEach-Object { "$($_.FullName.Substring($probes.Length)):$((Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash)" })
+$testHash = (Get-FileHash -InputStream ([IO.MemoryStream]::new([Text.Encoding]::UTF8.GetBytes($testFiles -join "`n"))) -Algorithm SHA256).Hash.Substring(0, 16)
+# named by commit, not the name: HEAD, or a tag that was moved, can point somewhere else next time
+$commit = git -C $repo rev-parse "$Baseline^{commit}"
+$cacheFile = Join-Path $cacheDir (("baseline-$commit-$testHash.json") -replace '[^\w.\-]', '_')
 $hasSettings = Test-Path (Join-Path $roots.baseline "settings.html")
 $hasEditor = Test-Path (Join-Path $roots.baseline "editor.html")
 $runs = @{}
 foreach ($v in "baseline", "current") {
+    if ($v -eq "baseline" -and (Test-Path -LiteralPath $cacheFile)) {
+        try {
+            $runs[$v] = Get-Content -LiteralPath $cacheFile -Raw | ConvertFrom-Json
+            Write-Host "  baseline: using the results saved from an earlier run"
+            continue
+        } catch {
+            Write-Host "  baseline: the saved results couldn't be read, running it again"
+        }
+    }
     Write-Host "  $v`: overlays" -NoNewline
     $r = @{ overlay = Invoke-Page $v "/__probe/overlay-probe.html" }
     Write-Host ", gallery" -NoNewline
@@ -172,6 +189,14 @@ foreach ($v in "baseline", "current") {
     if ($v -eq "current") { Write-Host ", theme retry" -NoNewline; $r.retry = Invoke-Page $v "/__probe/retry-probe.html" 2 }
     Write-Host ""
     $runs[$v] = $r
+    if ($v -eq "baseline") {
+        try {
+            New-Item -ItemType Directory $cacheDir -Force | Out-Null
+            $r | ConvertTo-Json -Depth 10 -Compress | Set-Content -LiteralPath $cacheFile -Encoding UTF8
+        } catch {
+            Write-Host "  (couldn't save the baseline results: $($_.Exception.Message))"
+        }
+    }
 }
 $listener.Stop()
 Remove-Item $work -Recurse -Force -ErrorAction SilentlyContinue
