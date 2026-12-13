@@ -66,6 +66,10 @@ fn edit_line(text: &str, name: &str, value: &str) -> Result<String, &'static str
     let slice = &text[open..close];
     for (i, _) in code_chars(slice) {
         if slice[i..].starts_with(name) {
+            let before = slice[..i].chars().next_back();
+            if before.is_some_and(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_') {
+                continue;
+            }
             // Replace the existing variable if found
             let after = slice[i + name.len()..].trim_start();
             if !after.starts_with(':') {
@@ -522,5 +526,10 @@ mod tests {
         if original.contains("\r\n") {
             assert_eq!(saved.matches('\n').count(), saved.matches("\r\n").count());
         }
+    }
+
+    #[test]
+    fn wrong_variable_name() {
+        check_line(&[(":root { --a--b: 1px; --b: 2px; }", "--b", "5px", ":root { --a--b: 1px; --b: 5px; }")]);
     }
 }
