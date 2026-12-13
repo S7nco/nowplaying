@@ -181,6 +181,9 @@ fn code_chars(text: &str) -> Vec<(usize, char)> {
                 skip_next = true;
             }
         } else if in_quotes.is_some() {
+            if c == '\\' {
+                skip_next = true;
+            }
             if Some(c) == in_quotes {
                 in_quotes = None;
             }
@@ -614,6 +617,31 @@ mod tests {
                 ":root { --a: 9px }",
             ),
         ])
+    }
+
+    #[test]
+    fn escaped_quotes_dont_end_the_string() {
+        check_line(&[
+            (
+                r#":root { --a: "it\"s"; --b: 1px; }"#,
+                "--a",
+                "9px",
+                ":root { --a: 9px; --b: 1px; }",
+            ),
+            (
+                r#":root { --a: "x\"; y\"z"; --b: 1px; }"#,
+                "--a",
+                "9px",
+                ":root { --a: 9px; --b: 1px; }",
+            ),
+            // the other kind of quote, and changing the setting next to it
+            (
+                r#":root { --b: 1px; --a: 'a\'b'; }"#,
+                "--b",
+                "9px",
+                r#":root { --b: 9px; --a: 'a\'b'; }"#,
+            ),
+        ]);
     }
 
     #[test]
