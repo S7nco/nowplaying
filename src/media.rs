@@ -128,7 +128,7 @@ pub fn detected_sessions() -> Vec<DetectedSession> {
     sessions
         .into_iter()
         .filter_map(|s| {
-            let id = s.SourceAppUserModelId().ok()?.to_string();
+            let id = s.SourceAppUserModelId().ok()?.to_string_lossy();
             let lower = id.to_lowercase();
             let playing = s
                 .GetPlaybackInfo()
@@ -152,7 +152,7 @@ fn read_track_inner() -> windows::core::Result<Option<TrackInfo>> {
         let Ok(id) = session.SourceAppUserModelId() else {
             continue;
         };
-        let id = id.to_string().to_lowercase();
+        let id = id.to_string_lossy().to_lowercase();
         let Some(index) = wanted.iter().position(|w| id.contains(w.as_str())) else {
             continue;
         };
@@ -234,16 +234,16 @@ fn first_song<C, R>(
 /// One player's song: title, artist, album, times, and cover
 fn read_session(session: &Session) -> windows::core::Result<Option<TrackInfo>> {
     let props = within_time(session.TryGetMediaPropertiesAsync()?)?.join()?;
-    let title = props.Title()?.to_string();
-    let artist_raw = props.Artist()?.to_string();
+    let title = props.Title()?.to_string_lossy();
+    let artist_raw = props.Artist()?.to_string_lossy();
     if title.is_empty() {
         return Ok(None);
     }
 
     // Times come in 100-nanoseconds units, so divide to get seconds
     let timeline = session.GetTimelineProperties()?;
-    let position = timeline.Position()?.Duration as f64 / 10_000_000.0;
-    let duration = timeline.EndTime()?.Duration as f64 / 10_000_000.0;
+    let position = timeline.Position()?.ticks() as f64 / 10_000_000.0;
+    let duration = timeline.EndTime()?.ticks() as f64 / 10_000_000.0;
     let percent = if duration > 0.0 {
         position / duration * 100.0
     } else {
@@ -255,7 +255,7 @@ fn read_session(session: &Session) -> windows::core::Result<Option<TrackInfo>> {
     // Only Apple Music combines them; in other players a dash is part of the artist's name
     let is_apple_music = session
         .SourceAppUserModelId()
-        .is_ok_and(|id| id.to_string().to_lowercase().contains("applemusic"));
+        .is_ok_and(|id| id.to_string_lossy().to_lowercase().contains("applemusic"));
     let (artist, album_in_artist) = if is_apple_music {
         let mut parts = artist_raw.split(" \u{2014} "); // em dash
         (
@@ -269,7 +269,7 @@ fn read_session(session: &Session) -> windows::core::Result<Option<TrackInfo>> {
         props
             .AlbumTitle()
             .ok()
-            .map(|a| a.to_string())
+            .map(|a| a.to_string_lossy())
             .filter(|a| !a.is_empty())
     });
 
