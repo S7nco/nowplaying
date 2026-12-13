@@ -22,8 +22,10 @@
     // remember what the page sends, and what it's told
     const sent = [];
     let offline = false;
+    let listFails = false;
     const realFetch = window.fetch;
     window.fetch = (url, options) => {
+        if (listFails && url === "/themes.json") return Promise.reject(new TypeError("offline"));
         if (options?.method !== "PUT") return realFetch(url, options);
         if (offline) return Promise.reject(new TypeError("offline"));
         sent.push(JSON.parse(options.body));
@@ -72,6 +74,12 @@
     el("theme").dispatchEvent(new Event("change"));
     await opened("default");
     r.includedWithSavedVersion = (el("save").hidden ? "(hidden)" : el("save").textContent) + " / " + el("newThemeName").value;
+
+    // the theme is saved, but the app stops before the list can be reloaded
+    listFails = true;
+    await press("saveAs", "custom-default-1");
+    await sleep(500);
+    r.savedButNoList = message();
 
     r.errors = errors.join("; ");
     await realFetch("/__result", { method: "POST", body: JSON.stringify(r) });

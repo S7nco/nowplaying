@@ -644,6 +644,7 @@ async function saveTheme(name, overwrite) {
             values[variable] = cssValue(control, changes[control.id]);
         }
     }
+    let saved = false;
     try {
         const res = await fetch("/themes/custom", {
             method: "PUT",
@@ -651,6 +652,7 @@ async function saveTheme(name, overwrite) {
             body: JSON.stringify({ base: theme, new_name: name, overwrite: overwrite, changes: values }),
         });
         if (res.ok) {
+            saved = true;
             showMessage(`Saved. You're now editing ${name}`);
             copied = true;
             await loadThemes();
@@ -662,7 +664,9 @@ async function saveTheme(name, overwrite) {
             showMessage(`Failed to save the theme. ${message}`);
         }
     } catch {
-        showMessage("Couldn't reach Now Playing. Is it running?");
+        showMessage(saved
+            ? "Saved, but the theme list couldn't be reloaded. Refresh the page."
+            : "Couldn't reach Now Playing. Is it running?");
     }
 }
 

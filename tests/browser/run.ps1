@@ -242,6 +242,7 @@ Test-Check "Save updates the theme being edited, whatever the name box says" ($s
 Test-Check "the Save button only shows when there's a theme to save over, and names it" ($save.saveHiddenAtFirst -eq $true -and $save.afterSaveAs -like "* / Save / *" -and $save.includedWithSavedVersion -like "Replace custom-default / *") "$($save.saveHiddenAtFirst) | $($save.afterSaveAs) | $($save.includedWithSavedVersion)"
 Test-Check "a save that can't go ahead says why and keeps the changes" ($save.emptyName -match "enter a name" -and $save.sentForEmptyName -eq 0 -and $save.includedName -match "included theme" -and $save.offline -match "Couldn't reach" -and $save.changeKept -eq "default 40 true") "$($save.emptyName) | $($save.includedName) | $($save.offline) | $($save.changeKept)"
 Test-Check "no warning about leaving after a save" ($save.warnsAfterSaving -eq $false) $save.warnsAfterSaving
+Test-Check "a save isn't called a failure when only the theme list can't be reloaded (0.4.0 did)" ($save.savedButNoList -like "Saved, but*") $save.savedButNoList
 Test-Check "no script errors while saving" (-not $save.errors) $save.errors
 Test-Check "no script errors or blocked content in the editor" (-not $edit.errors -and -not $edit.blocked) "$($edit.errors) $($edit.blocked)"
 
