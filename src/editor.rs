@@ -27,6 +27,16 @@ pub async fn save_theme(Json(update): Json<ThemeUpdate>) -> Response {
         )
             .into_response();
     }
+    if !update.overwrite && themes::device_name(&update.new_name) {
+        return (
+            StatusCode::BAD_REQUEST,
+            format!(
+                "\"{}\" is a reserved device name. Pick another name",
+                update.new_name
+            ),
+        )
+            .into_response();
+    }
     if !update.overwrite && theme_exists(&update.new_name) {
         return (StatusCode::CONFLICT, "Theme already exists").into_response();
     }
@@ -63,5 +73,31 @@ mod tests {
         assert!(included_theme("default"));
         // not a theme at all
         assert!(!included_theme("no-such-theme"));
+    }
+
+    // 0.4.1 let a new theme be called "con", which some PCs can't save
+    #[test]
+    fn device_names_are_refused_for_new_themes_only() {
+        let save = |overwrite| {
+            let update = ThemeUpdate {
+                // no such theme, so nothing is ever written
+                base: "no-such-theme".into(),
+                new_name: "CON".into(),
+                changes: Map::new(),
+                overwrite,
+            };
+            tokio::runtime::Builder::new_current_thread()
+                .build()
+                .unwrap()
+                .block_on(async {
+                    let response = save_theme(Json(update)).await;
+                    let body = axum::body::to_bytes(response.into_body(), 1000).await;
+                    String::from_utf8(body.unwrap().to_vec()).unwrap()
+                })
+        };
+        // Save As: refused because of the name
+        assert!(save(false).contains("CON"), "{}", save(false));
+        // Save on a theme that already has the name: gets past that check
+        assert!(save(true).contains("no-such-theme"), "{}", save(true));
     }
 }

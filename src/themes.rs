@@ -40,6 +40,16 @@ pub fn valid_name(name: &str) -> bool {
             .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
 }
 
+// Names Windows keeps for devices, so a file can't always have them
+pub fn device_name(name: &str) -> bool {
+    let com_name = name.to_lowercase();
+    let possible_names = [
+        "con", "prn", "aux", "nul", "com1", "com2", "com3", "com4", "com5", "com6", "com7", "com8",
+        "com9", "lpt1", "lpt2", "lpt3", "lpt4", "lpt5", "lpt6", "lpt7", "lpt8", "lpt9",
+    ];
+    possible_names.contains(&com_name.as_str())
+}
+
 // Files and folders already reported as skipped, so the log gets each one once
 static REPORTED: Mutex<Option<HashSet<String>>> = Mutex::new(None);
 
@@ -135,6 +145,22 @@ mod tests {
         ] {
             assert!(!valid_name(bad), "{bad:?}");
         }
+    }
+
+    #[test]
+    fn windows_device_names_are_found() {
+        for device in [
+            "con", "CON", "prn", "aux", "nul", "com1", "Com9", "lpt1", "LPT9",
+        ] {
+            assert!(device_name(device), "{device}");
+        }
+        for fine in [
+            "neon", "console", "com", "com0", "com10", "lpt", "my-con", "nul-1",
+        ] {
+            assert!(!device_name(fine), "{fine}");
+        }
+        // a theme already saved with one of these names must stay in the list
+        assert!(valid_name("con"));
     }
 
     // 0.3.0 sorted capitals first, so Halloween came before cassette (fixed in 0.3.1)
