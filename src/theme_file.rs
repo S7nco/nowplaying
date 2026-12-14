@@ -10,7 +10,7 @@ pub(crate) fn theme_write(
     changes: &Map<String, Value>,
 ) -> Result<(), String> {
     let mut text = theme_text(base)?;
-    if !text.contains(":root") {
+    if scanner(&text)?.is_empty() {
         let line_end = if text.contains("\r\n") { "\r\n" } else { "\n" };
         if !text.ends_with('\n') {
             text.push_str(line_end);
@@ -60,32 +60,39 @@ pub fn theme_exists(name: &str) -> bool {
 // if an existing variable is there then replace it
 fn edit_line(text: &str, name: &str, value: &str) -> Result<String, &'static str> {
     let line_end = if text.contains("\r\n") { "\r\n" } else { "\n" };
-    let (open, close) = scanner(text)?;
+    let blocks = scanner(text)?;
+    let mut found = None;
     // Success: new CSS text, STRING
     // Process the text between open and close braces
-    let slice = &text[open..close];
-    for (i, _) in code_chars(slice) {
-        if slice[i..].starts_with(name) {
-            let before = slice[..i].chars().next_back();
-            if before.is_some_and(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_') {
-                continue;
+    for &(open, close) in &blocks {
+        let slice = &text[open..close];
+        for (i, _) in code_chars(slice) {
+            if slice[i..].starts_with(name) {
+                let before = slice[..i].chars().next_back();
+                if before.is_some_and(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_') {
+                    continue;
+                }
+                // Replace the existing variable if found
+                let after = slice[i + name.len()..].trim_start();
+                if !after.starts_with(':') {
+                    continue;
+                }
+                let colon = i + slice[i..].find(':').unwrap();
+                let colon_text = &slice[colon + 1..];
+                let spaces = colon_text.len() - colon_text.trim_start().len();
+                let start = colon + 1 + spaces;
+                let rest = &slice[start..];
+                let end = start + value_end(rest)?;
+                found = Some((open + start, open + end));
             }
-            // Replace the existing variable if found
-            let after = slice[i + name.len()..].trim_start();
-            if !after.starts_with(':') {
-                continue;
-            }
-            let colon = i + slice[i..].find(':').unwrap();
-            let colon_text = &slice[colon + 1..];
-            let spaces = colon_text.len() - colon_text.trim_start().len();
-            let start = colon + 1 + spaces;
-            let rest = &slice[start..];
-            let end = start + value_end(rest)?;
-            let mut new_text = text.to_string();
-            new_text.replace_range(open + start..open + end, value);
-            return Ok(new_text);
         }
     }
+    if let Some((start, end)) = found {
+        let mut new_text = text.to_string();
+        new_text.replace_range(start..end, value);
+        return Ok(new_text);
+    }
+    let &(open, close) = blocks.last().ok_or("This theme has no :root block")?;
     let mut new_text = text.to_string();
     let block = &text[open..close];
     // ensure the last line of the block ends with a semicolon
@@ -142,10 +149,11 @@ fn value_end(rest: &str) -> Result<usize, &'static str> {
 }
 
 // Scanner
-fn scanner(text: &str) -> Result<(usize, usize), &'static str> {
+fn scanner(text: &str) -> Result<Vec<(usize, usize)>, &'static str> {
     // the situation, remembered between characters
     let mut found_root = false;
     let mut open_brace = None;
+    let mut blocks = Vec::new();
 
     for (i, c) in code_chars(text) {
         // i = where the character is, c = the character
@@ -156,10 +164,15 @@ fn scanner(text: &str) -> Result<(usize, usize), &'static str> {
         } else if let Some(start) = open_brace
             && c == '}'
         {
-            return Ok((start, i));
+            blocks.push((start, i));
+            found_root = false;
+            open_brace = None;
         }
     }
-    Err("This theme's :root block is never closed")
+    if found_root {
+        return Err("This theme's :root block is never closed");
+    }
+    Ok(blocks)
 }
 
 // Scanner helper function: returns the code if it is not inside comments or quotes
@@ -277,45 +290,53 @@ mod tests {
         assert!(!valid_value(&"a".repeat(301)));
     }
 
-    // Each case; the CSS, and where its :root block's { and } are
-    fn check_positions(cases: &[(&str, (usize, usize))]) {
+    // Each case; the CSS, and where each :root block's { and } are
+    fn check_positions(cases: &[(&str, &[(usize, usize)])]) {
         for &(css, expected) in cases {
-            assert_eq!(scanner(css), Ok(expected), "{css:?}");
+            assert_eq!(scanner(css), Ok(expected.to_vec()), "{css:?}");
         }
     }
 
     #[test]
-    fn finds_the_root_block() {
+    fn finds_the_root_blocks() {
         check_positions(&[
-            (":root { --a: 1px; }", (6, 18)),
+            (":root { --a: 1px; }", &[(6, 18)]),
             // a rule before :root is skipped
-            ("#x { } :root { }", (13, 15)),
+            ("#x { } :root { }", &[(13, 15)]),
+            // two blocks, with another rule between them
+            (":root { } #x { } :root { }", &[(6, 8), (23, 25)]),
+            // none at all
+            ("#x { }", &[]),
         ]);
     }
 
     #[test]
     fn skips_comments() {
-        check_positions(&[(":root { /* } */ --a: 1px; }", (6, 26))]);
+        check_positions(&[
+            (":root { /* } */ --a: 1px; }", &[(6, 26)]),
+            // a commented-out block doesn't count
+            ("/* :root { } */ :root { }", &[(22, 24)]),
+            ("/* :root { } */ #x { }", &[]),
+        ]);
     }
 
     #[test]
     fn skips_quotes() {
         check_positions(&[
-            (":root { --f: \"a } b\"; }", (6, 22)),
+            (":root { --f: \"a } b\"; }", &[(6, 22)]),
             // a ' inside "..." doesn't end the string
-            (":root { --f: \"it's\"; --g: 1px; }", (6, 31)),
+            (":root { --f: \"it's\"; --g: 1px; }", &[(6, 31)]),
             // and a " inside '...' doesn't either
-            (":root { --f: 'say \"}\" here'; }", (6, 29)),
+            (":root { --f: 'say \"}\" here'; }", &[(6, 29)]),
         ]);
     }
 
     #[test]
-    fn refuses_files_it_cant_read() {
+    fn refuses_blocks_that_are_never_closed() {
         for bad in [
-            // no :root block
-            "#x { }",
-            // never closed
             ":root { --a: 1px;",
+            // the first one is fine, the second isn't
+            ":root { --a: 1px; } :root { --b: 2px;",
         ] {
             assert!(scanner(bad).is_err(), "{bad:?}");
         }
@@ -330,6 +351,34 @@ mod tests {
                 "{css:?}, {name:?}, {value:?}"
             );
         }
+    }
+
+    // 0.4.1 changed the first one, but in CSS the last one counts
+    #[test]
+    fn changes_the_last_place_a_setting_is_defined() {
+        check_line(&[
+            // a second :root block, like Copy CSS adds
+            (
+                ":root { --a: 1px; }\n#x { }\n:root { --a: 2px; }",
+                "--a",
+                "9px",
+                ":root { --a: 1px; }\n#x { }\n:root { --a: 9px; }",
+            ),
+            // only in the first block
+            (
+                ":root { --a: 1px; }\n:root { --b: 2px; }",
+                "--a",
+                "9px",
+                ":root { --a: 9px; }\n:root { --b: 2px; }",
+            ),
+            // twice in the same block
+            (
+                ":root { --a: 1px; --a: 2px; }",
+                "--a",
+                "9px",
+                ":root { --a: 1px; --a: 9px; }",
+            ),
+        ]);
     }
 
     #[test]
@@ -577,6 +626,29 @@ mod tests {
         if original.contains("\r\n") {
             assert_eq!(saved.matches('\n').count(), saved.matches("\r\n").count());
         }
+    }
+
+    // 0.4.1: a theme with :root only in a comment couldn't be saved
+    #[test]
+    fn a_root_in_a_comment_doesnt_count() {
+        let base = "static/themes/custom/zz-test-comment-base.css";
+        let path = "static/themes/custom/zz-test-comment.css";
+        std::fs::write(base, "/* no :root here */\n#title { color: red; }\n").unwrap();
+        let result = theme_write(
+            "zz-test-comment-base",
+            "zz-test-comment",
+            &changes(serde_json::json!({ "--title-size": "40px" })),
+        );
+        let saved = std::fs::read_to_string(path);
+        // clean up before checking
+        let _ = std::fs::remove_file(base);
+        let _ = std::fs::remove_file(path);
+
+        assert_eq!(result, Ok(()));
+        assert_eq!(
+            saved.unwrap(),
+            "/* no :root here */\n#title { color: red; }\n:root {\n    --title-size: 40px;\n}\n"
+        );
     }
 
     #[test]
