@@ -66,12 +66,18 @@ pub fn get() -> Arc<Config> {
 pub fn read_file() -> Result<(Config, Vec<String>), String> {
     match std::fs::read_to_string(FILE) {
         Ok(text) => {
-            let cfg: Config = toml::from_str(&text).map_err(|e| e.to_string())?;
+            let cfg = parse(&text)?;
             Ok((cfg, unknown_settings(&text)))
         }
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok((Config::default(), Vec::new())),
         Err(e) => Err(format!("Couldn't read config.toml: {e}")),
     }
+}
+
+fn parse(text: &str) -> Result<Config, String> {
+    let mut cfg: Config = toml::from_str(text).map_err(|e| e.to_string())?;
+    cfg.bind_address = cfg.bind_address.trim().to_string();
+    Ok(cfg)
 }
 
 // Logs settings in config.toml the app doesn't know (usually a typo, like "eq_floor_dgb").
@@ -229,6 +235,22 @@ mod tests {
             changed_settings(&old, &new),
             ["app_id_match", "eq_ceil_db=-30", "eq_tilt_db=2.5"]
         );
+    }
+
+    // 0.4.1: a space typed next to the address stopped the server from starting
+    #[test]
+    fn spaces_around_the_address_are_ignored() {
+        for text in [
+            "bind_address = \" 0.0.0.0\"",
+            "bind_address = \"0.0.0.0 \"",
+            "bind_address = \"0.0.0.0\"",
+        ] {
+            let cfg = parse(text).ok().unwrap();
+            assert_eq!(cfg.bind_address, "0.0.0.0", "{text}");
+            assert!(crate::settings::problems(&cfg).is_empty(), "{text}");
+        }
+        // a file with an error is still refused
+        assert!(parse("port = \"abc\"").is_err());
     }
 
     #[test]
