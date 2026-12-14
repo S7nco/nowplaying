@@ -181,16 +181,23 @@ fn main() {
         return;
     }
 
-    // After "Restart", the old copy is still shutting down: wait up to ~3 seconds for it
+    // After "Restart", the old copy is still shutting down: wait up to ~6 seconds for it
     let restarted = std::env::args().any(|a| a == "--restarted");
-    let mut tries = if restarted { 30 } else { 1 };
+    let mut tries = if restarted { 60 } else { 1 };
     while already_running() {
         tries -= 1;
         if tries == 0 {
-            // a normal start found another copy: say so. After Restart, the old copy just
-            // took too long to close; that's rare, and a message there would only confuse
+            // a normal start found another copy: say so. After Restart, the old copy took
+            // too long to close, and soon nothing would be running: say that too
             if !restarted {
                 show_already_running();
+            } else {
+                log("Now Playing didn't restart, because the old copy took too long to close.");
+                show_message(
+                    "Now Playing didn't restart, because the old copy took too long to close.\n\n\
+                    Start Now Playing again.",
+                    true,
+                );
             }
             return; // another copy owns the tray icon and the port
         }

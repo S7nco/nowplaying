@@ -9,7 +9,7 @@ use windows::Win32::UI::WindowsAndMessaging::PostQuitMessage;
 /// Set by the settings page's Restart button (POST /restart). The message loop checks it every 2 seconds.
 pub static RESTART_REQUESTED: AtomicBool = AtomicBool::new(false);
 
-// How long a new copy must keep running before this one closes. The new copy waits about 3 seconds
+// How long a new copy must keep running before this one closes. The new copy waits about 6 seconds
 // for this one to go (see main), so this has to be well under that
 const NEW_COPY_SETTLE: Duration = Duration::from_millis(500);
 
