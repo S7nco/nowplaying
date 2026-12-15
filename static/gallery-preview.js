@@ -61,7 +61,7 @@ function unloadView(view) {
     if (!view.querySelector(".ph")) {
         const ph = document.createElement("div");
         ph.className = "ph";
-        ph.textContent = "Loading Preview";
+        ph.textContent = "Loading preview";
         view.appendChild(ph);
     }
 }

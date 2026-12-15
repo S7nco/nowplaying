@@ -249,6 +249,7 @@ Test-Check "gallery tag scan finishes" ([bool]$now.gallery.tagChips) "no tag chi
 Test-Check "favorites sort ignoring capitals (0.3.0 put Halloween first)" ($now.gallery.favorites -eq "blurred,Halloween,neon") $now.gallery.favorites
 Test-Check "searching the name shown on a card finds it (0.3.1 needed the file name)" ($now.gallery.searchShownName -eq 1 -and $now.gallery.searchFileName -eq 1) "radio tuner -> $($now.gallery.searchShownName), radio-tuner -> $($now.gallery.searchFileName)"
 Test-Check "a search with no results says so (0.3.1 showed a blank page)" ($now.gallery.noResultsMessage -ne "(blank page)") $now.gallery.noResultsMessage
+Test-Check "with no custom themes, the Custom section says how to make one (0.4.2 said 'No results found.')" ($now.gallery.emptyCustom -match "Save As") $now.gallery.emptyCustom
 Test-Check "Copy URL goes back to its label after two quick clicks (0.3.1 stayed on Copied!)" ($now.gallery.copyLabelAfterTwoClicks -eq "Copy URL") $now.gallery.copyLabelAfterTwoClicks
 Test-Check "a second Copy URL click restarts its 'Copied!' time (0.3.2 kept the first click's timer)" ($now.gallery.copyLabelSoonAfterSecondClick -eq "Copied!") $now.gallery.copyLabelSoonAfterSecondClick
 Test-Check "without the clipboard API, the enlarged view copies from a box inside it (0.3.1 couldn't)" ($now.gallery.copyFocusWithoutClipboard -eq "TEXTAREA in the view") $now.gallery.copyFocusWithoutClipboard

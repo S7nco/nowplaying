@@ -187,7 +187,7 @@ function customizeLink(name) {
 }
 
 function makeCard(name) {
-    const view = el("div", { className: "view" }, el("div", { className: "ph" }, "Loading Preview"));
+    const view = el("div", { className: "view" }, el("div", { className: "ph" }, "Loading preview"));
     view.dataset.theme = name;
     view.addEventListener("click", () => openBig(name));
 
@@ -349,8 +349,8 @@ function renderFavorites(rebuild = false) {
             const note = document.createElement("div");
             note.className = "empty";
             note.textContent = favorites.size === 0
-                ? "No favorites yet. Click on the ☆ on a theme to add it here."
-                : "No results found.";
+                ? "No favorites yet. Click the ☆ on a theme to add it here."
+                : "No themes found.";
             box.appendChild(note);
         }
         return;
@@ -412,7 +412,9 @@ function render() {
         if (names.length === 0) {
             const note = document.createElement("div");
             note.className = "empty";
-            note.textContent = "No results found.";
+            note.textContent = group === "custom"
+                ? "No custom themes yet. Open a theme in the Editor and use Save As."
+                : "No themes in this folder yet.";
             sections.appendChild(note);
             continue;
         }
@@ -486,4 +488,4 @@ fetch("/themes.json")
         setTimeout(scanTags, 1500);     // after the first previews have had a chance to load
         openFromHash(); // gallery.html#name opens that theme
     })
-    .catch(() => { document.getElementById("count").textContent = "Couldn't load the theme list. Is the server running?"; });
+    .catch(() => { document.getElementById("count").textContent = "Couldn't load the theme list. Is Now Playing running?"; });

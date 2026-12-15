@@ -23,6 +23,13 @@
         cardOrder: cards("#sections .card"),
     };
 
+
+    // The test copy has no custom themes, like a fresh install: that section must say how to make one
+    // (0.4.2 said "No results found.", though nothing was searched)
+    const customTitle = [...document.querySelectorAll("#sections h2")].find(h => h.textContent.startsWith("Custom"));
+    const afterTitle = customTitle?.nextElementSibling;
+    r.emptyCustom = afterTitle?.classList.contains("empty") ? afterTitle.textContent : "(no message)";
+    
     const card = document.querySelector("#sections .card");
     r.customize = card.querySelector(".customize")?.getAttribute("href") === "editor.html#" + card.dataset.name;
     const link = document.getElementById("settingsLink");

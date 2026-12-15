@@ -439,7 +439,7 @@ function makeRow(control) {
             } else {
                 const value = current();
                 hex.value = opacity ? value.color : value;
-                showMessage("That isn't a color. Try a code like #ffb86b");
+                showMessage("That isn't a color. Try a code like #ffb86b.");
             }
         });
         hex.addEventListener("input", () => { showMessage(""); });
@@ -605,7 +605,7 @@ async function copyCss() {
     try {
         text = await themeCss();
     } catch (e) {
-        showMessage("Couldn't read the theme. Is the server running?");
+        showMessage("Couldn't read the theme. Is Now Playing running?");
         return;
     }
     const box = $("output");
@@ -621,8 +621,8 @@ async function copyCss() {
     }
     if (worked) copied = true;
     showMessage(worked
-        ? "Copied to the clipboard"
-        : "Couldn't copy. Select the text below and press Ctrl+C");
+        ? "Copied to the clipboard."
+        : "Couldn't copy. Select the text below and press Ctrl+C.");
 }
 
 function suggestName(name) {
@@ -653,7 +653,7 @@ async function saveTheme(name, overwrite) {
         });
         if (res.ok) {
             saved = true;
-            showMessage(`Saved. You're now editing ${name}`);
+            showMessage(`Saved. You're now editing ${name}.`);
             copied = true;
             await loadThemes();
             openTheme(name);
@@ -661,7 +661,7 @@ async function saveTheme(name, overwrite) {
             showMessage("A theme with that name already exists.");
         } else {
             const message = await res.text();
-            showMessage(`Failed to save the theme. ${message}`);
+            showMessage(`Couldn't save the theme. ${message}`);
         }
     } catch {
         showMessage(saved
@@ -673,7 +673,7 @@ async function saveTheme(name, overwrite) {
 async function saveAs() {
     const name = $("newThemeName").value.trim();
     if (!name) {
-        showMessage("Please enter a name for the new theme.");
+        showMessage("Enter a name for the new theme.");
         return;
     }
     await saveTheme(name, false);
@@ -757,7 +757,7 @@ loadThemes()
         const asked = decodeURIComponent(location.hash.slice(1)).toLowerCase(); // editor.html#name
         openTheme(all.find(t => t.toLowerCase() === asked) || all.find(t => t === "default") || all[0]);
     })
-    .catch(() => { showMessage("Couldn't load the theme list. Is the server running?"); });
+    .catch(() => { showMessage("Couldn't load the theme list. Is Now Playing running?"); });
 
 // =================================
 // Settings Link
