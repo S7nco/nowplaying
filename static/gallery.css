@@ -513,7 +513,7 @@ a.chip {
     opacity: 0;
 }
 
-.card:hover .customize, 
+.card:hover .customize,
 .card .customize:focus-visible {
     opacity: 1;
 }
