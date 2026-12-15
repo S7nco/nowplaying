@@ -154,10 +154,20 @@ fn scanner(text: &str) -> Result<Vec<(usize, usize)>, &'static str> {
     let mut found_root = false;
     let mut open_brace = None;
     let mut blocks = Vec::new();
+    let mut depth = 0;
 
     for (i, c) in code_chars(text) {
         // i = where the character is, c = the character
-        if !found_root && text[i..].starts_with(":root") {
+        if c == '{' {
+            depth += 1;
+        } else if c == '}' {
+            if depth == 0 {
+                return Err("This theme's CSS has a } without a {");
+            }
+            depth -= 1;
+        }
+
+        if !found_root && text[i..].starts_with(":root") && depth == 0 {
             found_root = true;
         } else if found_root && open_brace.is_none() && c == '{' {
             open_brace = Some(i);
@@ -337,6 +347,8 @@ mod tests {
             ":root { --a: 1px;",
             // the first one is fine, the second isn't
             ":root { --a: 1px; } :root { --b: 2px;",
+            // a } with no { before it
+            ":root { --a: 1px; } }",
         ] {
             assert!(scanner(bad).is_err(), "{bad:?}");
         }
@@ -521,6 +533,25 @@ mod tests {
             "9px",
             ":root {\n   --a: 1px;\n   --b: 9px;\n   }",
         )])
+    }
+
+    // 0.4.2 changed or added the setting inside @media, where it may not apply
+    #[test]
+    fn a_root_inside_media_doesnt_count() {
+        check_line(&[
+            (
+                ":root { --a: 1px; }\n@media print { :root { --a: 2px; } }",
+                "--a",
+                "9px",
+                ":root { --a: 9px; }\n@media print { :root { --a: 2px; } }",
+            ),
+            (
+                ":root { --a: 1px; }\n@media print { :root { --a: 2px; } }",
+                "--b",
+                "9px",
+                ":root { --a: 1px; --b: 9px; }\n@media print { :root { --a: 2px; } }",
+            ),
+        ]);
     }
 
     // theme_write ------- Reading and Writing whole Themes
