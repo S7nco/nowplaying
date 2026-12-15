@@ -18,6 +18,7 @@
     /* button hover, tags */
     --hover: #232838;
     --text: #e6e8ee;
+    --accent-hover: #5b7bc0;
     /* secondary text */
     --muted: #8d93a3;
     /* tag text, close button */
@@ -421,14 +422,27 @@ a.chip {
     background: var(--hover);
 }
 
+/* the main button: after .copy, so it wins; before .copy.done, so "Copied!" still shows */
+.primary {
+    color: var(--text);
+    background: var(--accent-line);
+    border-color: var(--accent-line);
+}
+
+.primary:hover {
+    background: var(--accent-hover);
+}
+
 .copy.done {
     border-color: #3f8f5f;
     color: #8fdcaa;
+    background: transparent;
 }
 
 .copy.failed {
     border-color: #a05050;
     color: #f08a8a;
+    background: transparent;
 }
 
 /* the hidden box the older copy method needs */
@@ -440,6 +454,8 @@ a.chip {
     height: 1px;
     opacity: 0;
 }
+
+
 
 /* ============================================================
    Card hover: lift the card, and hint that the preview opens bigger

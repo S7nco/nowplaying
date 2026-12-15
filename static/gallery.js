@@ -207,7 +207,7 @@ function makeCard(name) {
     star.dataset.name = name;
     star.addEventListener("click", () => toggleFavorite(name));
 
-    const copyBtn = el("button", { className: "copy" }, "Copy URL");
+    const copyBtn = el("button", { className: "copy primary" }, "Copy URL");
     copyBtn.addEventListener("click", () => copy(themeUrl(name), copyBtn));
 
     const label = themeLabel(name);

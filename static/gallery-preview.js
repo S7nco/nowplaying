@@ -212,7 +212,7 @@ function openBig(name, fromHistory = false) {
     const urlBox = el("input", { className: "big-url", type: "text", readOnly: true });
     urlBox.addEventListener("focus", () => urlBox.select());
     const openLink = el("a", { className: "open", target: "_blank", rel: "noopener" }, "Open");
-    const copyBtn = el("button", { className: "copy" }, "Copy URL");
+    const copyBtn = el("button", { className: "copy primary" }, "Copy URL");
     copyBtn.addEventListener("click", () => copy(themeUrl(name, scale), copyBtn));
 
     // Scale: 1x, 1.5x, 2x. Updates the URL and the OBS size
