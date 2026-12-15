@@ -79,7 +79,6 @@ a {
 
 .slider input {
     width: 100%;
-    accent-color: var(--accent-line);
 }
 
 .slider output {

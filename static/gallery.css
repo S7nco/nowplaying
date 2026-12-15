@@ -133,6 +133,10 @@ input[type=search] {
     font: inherit;
 }
 
+input[type=range] {
+    accent-color: var(--accent-line);
+}
+
 .chip {
     padding: 6px 14px;
     border-radius: 8px;
