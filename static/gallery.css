@@ -32,6 +32,7 @@
     /* colors that used to be written out in the rules */
     --faint: #6a7080;
     --fainter: #4a5060;
+    --primary-text: #e6e8ee;
     --paused-line: #4a6fb5;
     --paused-text: #9db8f0;
     --copied-green-border: #3f8f5f;
@@ -47,6 +48,39 @@
     --backdrop: rgba(0, 0, 0, 0.7);
     --strong-text: #fff;
     --well: #0c0e13;
+}
+
+/* light mode */
+@media (prefers-color-scheme: light) {
+    :root {
+        color-scheme: light;
+
+        --bg: #eef0f4;
+        --panel: #fff;
+        --line: #d0d4e0;
+        --line-strong: #a0a8c0;
+        --hover: #e6e9f0;
+        --text: #1a1d26;
+        --accent-hover: #3d5a96;
+        --muted: #5f667a;
+        --subtle: #4a5060;
+        --accent: #2c4a85;
+        --accent-bg: #dce6f8;
+
+        --faint: #62697a;
+        --primary-text: #fff;
+        --paused-text: #2f5597;
+        --copied-green: #1a6b3c;
+        --copied-failed: #b03a3a;
+        --warn-line: #d4b34a;
+        --warn-bg: #fdf6e3;
+        --warn-text: #6b5310;
+        --shadow: rgba(0, 0, 0, 0.12);
+        --big-bg: #fff;
+        --big-line: #d0d4e0;
+        --strong-text: #000;
+        --well: #e9ecf2;
+    }
 }
 
 * {
@@ -459,7 +493,7 @@ a.chip {
 
 /* the main button: after .copy, so it wins; before .copy.done, so "Copied!" still shows */
 .primary {
-    color: var(--text);
+    color: var(--primary-text);
     background: var(--accent-line);
     border-color: var(--accent-line);
 }
