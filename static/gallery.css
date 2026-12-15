@@ -48,6 +48,10 @@
     --backdrop: rgba(0, 0, 0, 0.7);
     --strong-text: #fff;
     --well: #0c0e13;
+    /* focus ring drawn on top of a preview, which is dark in both modes */
+    --preview-focus: #b9cdf5;
+    /* keyboard focus ring on the page */
+    --focus: #b9cdf5;
 }
 
 /* light mode */
@@ -79,6 +83,7 @@
         --big-line: #d0d4e0;
         --strong-text: #000;
         --well: #e9ecf2;
+        --focus: #1f6feb;
     }
 }
 
@@ -198,6 +203,23 @@ input[type=range] {
     font: inherit;
     font-size: 13px;
     cursor: pointer;
+}
+
+.chip:hover {
+    background: var(--hover);
+    border-color: var(--line-strong);
+}
+
+/* a disabled chip (Undo, Redo, Reset All, Restart Now while restarting) doesn't react to the mouse */
+.chip:disabled {
+    background: transparent;
+    border-color: var(--line);
+}
+
+/* Keyboard focus on a chip: a clear outline just outside its edge */
+.chip:focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: 3px;
 }
 
 .chip.on {
@@ -561,8 +583,8 @@ a.chip {
 
 /* Keyboard focus on a preview: a clear outline inside its edge */
 .grid .view:focus-visible {
-    outline: 2px solid var(--accent);
-    outline-offset: -2px;
+    outline: 2px solid var(--preview-focus);
+    outline-offset: -4px;
 }
 
 /* People who turn off animations in Windows get no movement */
