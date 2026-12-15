@@ -22,7 +22,7 @@
         sections: text("#sections h2").join(" | "),
         cardOrder: cards("#sections .card"),
     };
-    
+
     const card = document.querySelector("#sections .card");
     r.customize = card.querySelector(".customize")?.getAttribute("href") === "editor.html#" + card.dataset.name;
     const link = document.getElementById("settingsLink");

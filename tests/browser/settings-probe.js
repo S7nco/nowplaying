@@ -5,7 +5,7 @@ window.fetch = (url, options = {}) => {
     if (options.method === "PUT") __puts.push(String(url) + " " + options.body);
     return realFetch(url, options);
 };
-window.WebSocket = class { constructor() { setTimeout(() => this.onopen && this.onopen(), 0); } close() {} };
+window.WebSocket = class { constructor() { setTimeout(() => this.onopen && this.onopen(), 0); } close() { } };
 const probeErrors = [];
 window.addEventListener("error", e => probeErrors.push(e.message));
 
@@ -14,11 +14,13 @@ window.addEventListener("error", e => probeErrors.push(e.message));
     await sleep(1200);
     // Opened from another device: the server refuses the settings, so only record what's shown
     if (location.search.includes("refused")) {
-        await realFetch("/__result", { method: "POST", body: JSON.stringify({
-            notice: document.getElementById("notice").textContent,
-            panelsShown: [...document.querySelectorAll(".panel")].filter(p => !p.hidden).length,
-            errors: probeErrors.join("; "),
-        }) });
+        await realFetch("/__result", {
+            method: "POST", body: JSON.stringify({
+                notice: document.getElementById("notice").textContent,
+                panelsShown: [...document.querySelectorAll(".panel")].filter(p => !p.hidden).length,
+                errors: probeErrors.join("; "),
+            })
+        });
         return;
     }
     const val = id => document.getElementById(id)?.value;
