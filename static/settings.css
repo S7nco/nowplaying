@@ -3,7 +3,7 @@
     display: none !important;
 }
 
-body {
+main {
     max-width: 760px;
     margin: 0 auto;
 }
