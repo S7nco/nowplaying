@@ -75,6 +75,41 @@ h2 {
 }
 
 /* ============================================================
+   Top bar: brand, gallery/editor/settings links
+   ============================================================ */
+.top-bar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    border-bottom: 1px solid var(--line);
+    padding-bottom: 12px;
+    margin-bottom: 16px;
+}
+
+.top-bar a {
+    text-decoration: none;
+}
+
+.top-bar a[aria-current="page"] {
+    background: var(--accent-bg);
+    border-color: var(--accent-line);
+    color: var(--accent);
+}
+
+.brand {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    color: inherit;
+    font-weight: 600;
+    text-decoration: none;
+}
+
+.brand img {
+    width: 20px;
+}
+
+/* ============================================================
    Toolbar: search, filter chips, play/pause, background swatches
    ============================================================ */
 
