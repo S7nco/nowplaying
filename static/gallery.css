@@ -28,6 +28,25 @@
     --accent-bg: #25304a;
     --accent-line: #4d6aa8;
     --star: #f5c542;
+
+    /* colors that used to be written out in the rules */
+    --faint: #6a7080;
+    --fainter: #4a5060;
+    --paused-line: #4a6fb5;
+    --paused-text: #9db8f0;
+    --copied-green-border: #3f8f5f;
+    --copied-green: #8fdcaa;
+    --copied-failed-border: #a05050;
+    --copied-failed: #f08a8a;
+    --warn-line: #8a6d1f;
+    --warn-bg: #2a2414;
+    --warn-text: #f0d68a;
+    --shadow: rgba(0, 0, 0, 0.35);
+    --big-line: #2a3040;
+    --big-bg: #151821;
+    --backdrop: rgba(0, 0, 0, 0.7);
+    --strong-text: #fff;
+    --well: #0c0e13;
 }
 
 * {
@@ -71,7 +90,7 @@ h2 {
 
 .empty {
     padding: 8px 0;
-    color: #6a7080;
+    color: var(--faint);
     font-size: 13px;
 }
 
@@ -179,8 +198,8 @@ a.chip {
 }
 
 #playToggle.paused {
-    border-color: #4a6fb5;
-    color: #9db8f0;
+    border-color: var(--paused-line);
+    color: var(--paused-text);
 }
 
 .swatches {
@@ -202,7 +221,7 @@ a.chip {
 }
 
 .sw:hover {
-    border-color: #6b7389;
+    border-color: var(--faint);
 }
 
 .sw.on {
@@ -339,7 +358,7 @@ a.chip {
     display: flex;
     align-items: center;
     justify-content: center;
-    color: #4a5060;
+    color: var(--fainter);
     font-size: 12px;
 }
 
@@ -398,7 +417,7 @@ a.chip {
     background: none;
     font-size: 18px;
     line-height: 1;
-    color: #6b7389;
+    color: var(--faint);
     cursor: pointer;
 }
 
@@ -450,14 +469,14 @@ a.chip {
 }
 
 .copy.done {
-    border-color: #3f8f5f;
-    color: #8fdcaa;
+    border-color: var(--copied-green-border);
+    color: var(--copied-green);
     background: transparent;
 }
 
 .copy.failed {
-    border-color: #a05050;
-    color: #f08a8a;
+    border-color: var(--copied-failed-border);
+    color: var(--copied-failed);
     background: transparent;
 }
 
@@ -484,7 +503,7 @@ a.chip {
 .card:hover {
     transform: translateY(-2px);
     border-color: var(--line-strong);
-    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
+    box-shadow: 0 6px 18px var(--shadow);
 }
 
 .grid .view::after {
@@ -566,14 +585,14 @@ dialog.big {
     padding: 0;
     width: min(960px, calc(100vw - 32px));
     max-height: calc(100vh - 32px);
-    border: 1px solid #2a3040;
+    border: 1px solid var(--big-line);
     border-radius: 12px;
-    background: #151821;
+    background: var(--big-bg);
     color: inherit;
 }
 
 dialog.big::backdrop {
-    background: rgba(0, 0, 0, 0.7);
+    background: var(--backdrop);
 }
 
 dialog.big .view {
@@ -607,7 +626,7 @@ dialog.big .tags {
 }
 
 .close:hover {
-    color: #fff;
+    color: var(--strong-text);
 }
 
 .big-foot {

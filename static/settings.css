@@ -35,10 +35,10 @@ a {
     white-space: pre-line;
     margin-top: 12px;
     padding: 10px 14px;
-    border: 1px solid #8a6d1f;
+    border: 1px solid var(--warn-line);
     border-radius: 8px;
-    background: #2a2414;
-    color: #f0d68a;
+    background: var(--warn-bg);
+    color: var(--warn-text);
     font-size: 13px;
 }
 
@@ -51,7 +51,7 @@ a {
     margin-bottom: 16px;
     padding: 10px;
     border-radius: 8px;
-    background: #0c0e13;
+    background: var(--well);
 }
 
 .bars span {
@@ -99,7 +99,7 @@ a {
 }
 
 .status.bad {
-    color: #f08a8a;
+    color: var(--copied-failed);
 }
 
 /* Narrow windows: the slider gets its own line */
@@ -146,7 +146,7 @@ a {
 }
 
 .player input.missing {
-    border-color: #a05050;
+    border-color: var(--copied-failed-border);
 }
 
 h3 {
@@ -190,7 +190,7 @@ h3 {
 }
 
 .badge.on {
-    color: #8fdcaa;
+    color: var(--copied-green);
 }
 
 /* Network */
