@@ -10,9 +10,16 @@
 </head>
 
 <body data-bg="dark">
+    <header class="top-bar">
+        <a class="brand" href="gallery.html"><img src="favicon.ico" alt=""> Now Playing</a>
+        <nav>
+            <a class="chip" href="gallery.html" >Gallery</a>
+            <a class="chip" href="editor.html" aria-current="page">Editor</a>
+            <a id="settingsLink" class="chip" href="settings.html" hidden>Settings</a>
+        </nav>
+    </header>
     <h1>Theme Editor</h1>
-    <p class="sub">Change a theme and see it as you go. Save As keeps it as your own theme.
-        <a href="gallery.html">Theme Gallery</a></p>
+    <p class="sub">Change a theme and see it as you go. Save As keeps it as your own theme.</p>
 
     <div class="editor-bar">
         <label>Theme <select id="theme"></select></label>

@@ -758,3 +758,11 @@ loadThemes()
         openTheme(all.find(t => t.toLowerCase() === asked) || all.find(t => t === "default") || all[0]);
     })
     .catch(() => { showMessage("Couldn't load the theme list. Is the server running?"); });
+
+// =================================
+// Settings Link
+// =================================
+// Settings only opens on the PC running Now Playing, by these names, so only offer it then
+if (["localhost", "127.0.0.1", "[::1]"].includes(location.hostname)) {
+    document.getElementById("settingsLink").hidden = false;
+}
