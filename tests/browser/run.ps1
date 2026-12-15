@@ -74,16 +74,19 @@ function Get-ThemeList($root) {
 }
 
 # Opens one page in Edge and serves it until the page posts its result to /__result
-function Invoke-Page($version, $path, [int]$failThemeList = 0, [switch]$refuseSettings, [switch]$liveStream, [switch]$saving) {
+function Invoke-Page($version, $path, [int]$failThemeList = 0, [switch]$refuseSettings, [switch]$liveStream, [switch]$saving, [string]$colorScheme) {
     $root = $roots[$version]
     $themeList = Get-ThemeList $root
     $result = $null
     $listCalls = 0
     $savedFiles = @()
     $edgeProfile = Join-Path $work ("edge-" + [guid]::NewGuid().ToString("N"))
+    $edgeArgs = @("--headless=new", "--disable-gpu", "--no-first-run", "--log-level=3", "--window-size=1400,1000", "--user-data-dir=`"$edgeProfile`"")
+    # the system setting pages see as prefers-color-scheme (0 is dark, 1 is light)
+    if ($colorScheme) { $edgeArgs += "--blink-settings=preferredColorScheme=$(if ($colorScheme -eq 'light') { 1 } else { 0 })" }
     # Edge's own log messages go to files, so they don't clutter the results
     $edgeProcess = Start-Process $edge -PassThru -WindowStyle Hidden -RedirectStandardOutput "$edgeProfile.out.log" -RedirectStandardError "$edgeProfile.err.log" `
-        -ArgumentList "--headless=new", "--disable-gpu", "--no-first-run", "--log-level=3", "--window-size=1400,1000", "--user-data-dir=`"$edgeProfile`"", "http://localhost:$port$path"
+        -ArgumentList ($edgeArgs + "http://localhost:$port$path")
     $deadline = (Get-Date).AddSeconds(180)
     while (-not $result -and (Get-Date) -lt $deadline) {
         if (-not $script:pending.Wait(250)) { continue }
@@ -121,9 +124,11 @@ function Invoke-Page($version, $path, [int]$failThemeList = 0, [switch]$refuseSe
                 $all = @(Get-ChildItem "$root\themes" -Recurse -Filter *.css)
                 if ($all | Where-Object { $_.BaseName -eq $save.new_name -and $_.Directory.Name -ne "custom" }) {
                     Send-Text $c 400 "text/plain" "`"$($save.new_name)`" is an included theme. Pick another name"
-                } elseif ((Test-Path -LiteralPath $file) -and -not $save.overwrite) {
+                }
+                elseif ((Test-Path -LiteralPath $file) -and -not $save.overwrite) {
                     Send-Text $c 409 "text/plain" "Theme already exists"
-                } else {
+                }
+                else {
                     $base = [IO.File]::ReadAllText(($all | Where-Object BaseName -eq $save.base | Select-Object -First 1).FullName)
                     New-Item -ItemType Directory (Split-Path $file) -Force | Out-Null
                     [IO.File]::WriteAllText($file, $base)
@@ -172,7 +177,8 @@ foreach ($v in "baseline", "current") {
             $runs[$v] = Get-Content -LiteralPath $cacheFile -Raw | ConvertFrom-Json
             Write-Host "  baseline: using the results saved from an earlier run"
             continue
-        } catch {
+        }
+        catch {
             Write-Host "  baseline: the saved results couldn't be read, running it again"
         }
     }
@@ -187,13 +193,19 @@ foreach ($v in "baseline", "current") {
     if ($v -eq "current") { Write-Host ", saving" -NoNewline; $r.saving = Invoke-Page $v "/editor.html" -saving }
     if ($v -eq "current") { $r.refused = Invoke-Page $v "/settings.html?refused" -refuseSettings }
     if ($v -eq "current") { Write-Host ", theme retry" -NoNewline; $r.retry = Invoke-Page $v "/__probe/retry-probe.html" 2 }
+    if ($v -eq "current") {
+        Write-Host ", light and dark" -NoNewline
+        $r.light = Invoke-Page $v "/__probe/colors-probe.html" -colorScheme light
+        $r.dark = Invoke-Page $v "/__probe/colors-probe.html" -colorScheme dark
+    }
     Write-Host ""
     $runs[$v] = $r
     if ($v -eq "baseline") {
         try {
             New-Item -ItemType Directory $cacheDir -Force | Out-Null
             $r | ConvertTo-Json -Depth 10 -Compress | Set-Content -LiteralPath $cacheFile -Encoding UTF8
-        } catch {
+        }
+        catch {
             Write-Host "  (couldn't save the baseline results: $($_.Exception.Message))"
         }
     }
@@ -270,6 +282,30 @@ Test-Check "no warning about leaving after a save" ($save.warnsAfterSaving -eq $
 Test-Check "a save isn't called a failure when only the theme list can't be reloaded (0.4.0 did)" ($save.savedButNoList -like "Saved, but*") $save.savedButNoList
 Test-Check "no script errors while saving" (-not $save.errors) $save.errors
 Test-Check "no script errors or blocked content in the editor" (-not $edit.errors -and -not $edit.blocked) "$($edit.errors) $($edit.blocked)"
+
+# Light and dark mode
+Test-Check "the pages follow the system's light or dark setting" ($now.light.scheme -eq "light" -and $now.light.pageLuminance -gt 0.5 -and $now.dark.scheme -eq "dark" -and $now.dark.pageLuminance -lt 0.1) "light: $($now.light.scheme) $($now.light.pageLuminance), dark: $($now.dark.scheme) $($now.dark.pageLuminance)"
+foreach ($mode in "light", "dark") {
+    $m = $now.$mode
+    Test-Check "text is readable in $mode mode (0.5.0's first light mode had dark text on Copy URL)" (-not $m.error -and -not $m.low) "$($m.error) $($m.low -join ', ')"
+}
+# Colors are set only in variables, so a new rule can't look right in one mode and wrong in the other.
+# Allowed: variable declarations (--name: ...), a var() fallback, and the labels drawn on top of a preview,
+# which sit on the overlay, not the page, so they look the same in both modes.
+$onPreview = ".grid .view::after", ".card .customize"
+$stray = foreach ($file in "gallery.css", "settings.css", "editor.css") {
+    $css = [IO.File]::ReadAllText("$repo\static\$file") -replace '(?s)/\*.*?\*/', ''
+    foreach ($rule in [regex]::Matches($css, '([^{}]+)\{([^{}]*)\}')) {
+        $selector = $rule.Groups[1].Value.Trim() -replace '\s+', ' '
+        if ($onPreview -contains $selector) { continue }
+        foreach ($declaration in $rule.Groups[2].Value -split ';') {
+            if ($declaration -match '^\s*--' -or $declaration -notmatch ':') { continue }
+            $value = ($declaration -split ':', 2)[1] -replace 'var\([^()]*\)', ''
+            if ($value -match '#[0-9a-fA-F]{3,8}\b|\b(rgba?|hsla?)\(|\b(white|black)\b') { "$file $selector { $($declaration.Trim()) }" }
+        }
+    }
+}
+Test-Check "page colors come from variables, so light and dark mode can't drift apart" (-not $stray) ($stray -join " | ")
 
 # ---------- 2. comparison with the baseline ----------
 function Compare-Results($label, $a, $b) {

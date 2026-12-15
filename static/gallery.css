@@ -30,9 +30,9 @@
     --star: #f5c542;
 
     /* colors that used to be written out in the rules */
-    --faint: #6a7080;
+    --faint: #7d8496;
     --fainter: #4a5060;
-    --primary-text: #e6e8ee;
+    --primary-text: #fff;
     --paused-line: #4a6fb5;
     --paused-text: #9db8f0;
     --copied-green-border: #3f8f5f;
@@ -68,7 +68,6 @@
         --accent-bg: #dce6f8;
 
         --faint: #62697a;
-        --primary-text: #fff;
         --paused-text: #2f5597;
         --copied-green: #1a6b3c;
         --copied-failed: #b03a3a;
