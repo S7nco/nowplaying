@@ -3,7 +3,7 @@
 
 // Preview settings
 const PAD = 12;     // space around the overlay inside its card, in pixels
-const MAX_H = 240;  // tallest a preview a card can be, in pixels
+const CARD_H = 220; // the height of every preview in the gallery's grid, in pixels
 const MARGIN = 200; // previews start loading this far before they scroll into view, and unload this far after
 const LOAD_GAP = 120; // milliseconds before starting one preview and the next
 let playing = true;
@@ -160,13 +160,15 @@ function layout(view) {
     const sizeTag = view.parentElement.querySelector(".size");
     if (sizeTag) sizeTag.textContent = `${obsW}×${obsH}`;
 
+    const inGrid = !view.dataset.maxH;
     const cardW = view.clientWidth;
-    const maxH = Number(view.dataset.maxH) || MAX_H;    // the enlarged view sets its own limits
+    const maxH = inGrid ? CARD_H : Number(view.dataset.maxH);    // the enlarged view sets its own limits
     const maxScale = Number(view.dataset.maxScale) || Infinity;
     const scale = Math.min((cardW - PAD * 2) / r.width, (maxH - PAD * 2) / r.height, maxScale);
-    view.style.height = Math.round(r.height * scale + PAD * 2) + "px";
+    const h = inGrid ? CARD_H : Math.round(r.height * scale + PAD * 2);
+    view.style.height = h + "px";
     const x = (cardW - r.width * scale) / 2 - r.left * scale;
-    const y = PAD - r.top * scale;
+    const y = (h - r.height * scale) / 2 - r.top * scale;
     frame.style.transform = `translate(${x}px, ${y}px) scale(${scale})`;
 }
 
