@@ -277,6 +277,19 @@ a.chip {
     pointer-events: none;
 }
 
+.filter-wrapper {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+}
+
+.button-wrapper {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+}
+
 /* ============================================================
    Cards: grid, preview, name row, tags, star
    ============================================================ */

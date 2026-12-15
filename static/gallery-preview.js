@@ -230,7 +230,7 @@ function openBig(name, fromHistory = false) {
     }
 
     // background swatches: a copy of the page's, sharing the same setting
-    const swatches = document.querySelector(".bar .swatches").cloneNode(true);
+    const swatches = document.querySelector(".toolbar .swatches").cloneNode(true);
     swatches.querySelectorAll(".sw").forEach(sw =>
         sw.addEventListener("click", () => setPreviewBg(sw.dataset.bg)));
 
