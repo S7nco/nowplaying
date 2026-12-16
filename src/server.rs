@@ -28,59 +28,7 @@ pub async fn run() {
     };
     start_broadcasters(state.clone());
 
-    let app = Router::new()
-        // the app's address on its own opens the gallery
-        .route(
-            "/",
-            get(|| async { axum::response::Redirect::temporary("/gallery.html") }),
-        )
-        // get() is used to tie URL to a function
-        .route("/nowplaying", get(nowplaying))
-        .route("/spectrum", get(spectrum))
-        .route("/themes.json", get(get_themes))
-        .route("/ws", get(ws_handler))
-        .route("/favorites", get(get_favorites).put(put_favorites))
-        .route(
-            "/favorites/{name}",
-            axum::routing::put(add_favorite).delete(remove_favorite),
-        )
-        .route("/version", get(|| async { env!("CARGO_PKG_VERSION") }))
-        .route(
-            "/settings",
-            get(crate::settings::get_settings).put(crate::settings::put_settings),
-        )
-        .route(
-            "/themes/custom",
-            axum::routing::put(crate::editor::save_theme),
-        )
-        .route("/players/detected", get(detected_players))
-        .route("/restart", axum::routing::post(restart))
-        .route(
-            "/startup",
-            get(crate::startup::get_startup).put(crate::startup::put_startup),
-        )
-        .route(
-            "/themes/custom/{theme_name}/delete",
-            axum::routing::post(crate::editor::delete_theme),
-        )
-        .route(
-            "/themes/custom/{theme_name}/rename",
-            axum::routing::post(crate::editor::rename_theme),
-        )
-        .with_state(state)
-        // Serve static files from the "static" directory.
-        .fallback_service(ServeDir::new("static"))
-        .layer(SetResponseHeaderLayer::overriding(
-            header::CACHE_CONTROL,
-            HeaderValue::from_static("no-cache"),
-        ))
-        // browsers must use the file type the server says, never guess it from the content
-        .layer(SetResponseHeaderLayer::overriding(
-            header::X_CONTENT_TYPE_OPTIONS,
-            HeaderValue::from_static("nosniff"),
-        ))
-        // every request passes the security checks first (see guard.rs)
-        .layer(axum::middleware::from_fn(crate::guard::guard));
+    let app = router(state);
 
     // if the port can't be bound, log the error and exit
     let port = config::get().port;
@@ -154,5 +102,115 @@ pub async fn run() {
             true,
         );
         crate::tray::exit_with_error();
+    }
+}
+
+/// All the app's addresses, and the checks every request passes. Separate from run() so tests can use it
+pub(crate) fn router(state: AppState) -> Router {
+    Router::new()
+        // the app's address on its own opens the gallery
+        .route(
+            "/",
+            get(|| async { axum::response::Redirect::temporary("/gallery.html") }),
+        )
+        // get() is used to tie URL to a function
+        .route("/nowplaying", get(nowplaying))
+        .route("/spectrum", get(spectrum))
+        .route("/themes.json", get(get_themes))
+        .route("/ws", get(ws_handler))
+        .route("/favorites", get(get_favorites).put(put_favorites))
+        .route(
+            "/favorites/{name}",
+            axum::routing::put(add_favorite).delete(remove_favorite),
+        )
+        .route("/version", get(|| async { env!("CARGO_PKG_VERSION") }))
+        .route(
+            "/settings",
+            get(crate::settings::get_settings).put(crate::settings::put_settings),
+        )
+        .route(
+            "/themes/custom",
+            axum::routing::put(crate::editor::save_theme),
+        )
+        .route("/players/detected", get(detected_players))
+        .route("/restart", axum::routing::post(restart))
+        .route(
+            "/startup",
+            get(crate::startup::get_startup).put(crate::startup::put_startup),
+        )
+        .route(
+            "/themes/custom/{theme_name}/delete",
+            axum::routing::post(crate::editor::delete_theme),
+        )
+        .route(
+            "/themes/custom/{theme_name}/rename",
+            axum::routing::post(crate::editor::rename_theme),
+        )
+        .with_state(state)
+        // Serve static files from the "static" directory.
+        .fallback_service(ServeDir::new("static"))
+        .layer(SetResponseHeaderLayer::overriding(
+            header::CACHE_CONTROL,
+            HeaderValue::from_static("no-cache"),
+        ))
+        // browsers must use the file type the server says, never guess it from the content
+        .layer(SetResponseHeaderLayer::overriding(
+            header::X_CONTENT_TYPE_OPTIONS,
+            HeaderValue::from_static("nosniff"),
+        ))
+        // every request passes the security checks first (see guard.rs)
+        .layer(axum::middleware::from_fn(crate::guard::guard))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use axum::body::Body;
+    use axum::extract::ConnectInfo;
+    use axum::http::{Request, StatusCode};
+    use tower::ServiceExt;
+
+    // 0.5.0's first delete route (/themes/custom/{name}) also caught the theme files,
+    // so every custom theme answered 405 and showed as the plain style
+    #[test]
+    fn theme_files_are_served_and_theme_actions_have_their_own_addresses() {
+        let file = "static/themes/custom/zz-test-served.css";
+        std::fs::write(file, ":root { --zz-test: 1; }").unwrap();
+        let status = |path: &str| {
+            let (track_tx, _) = broadcast::channel(1);
+            let (spectrum_tx, _) = broadcast::channel(1);
+            let state = AppState {
+                bands: Arc::new(Mutex::new(vec![0.0; 8])),
+                track_tx,
+                spectrum_tx,
+            };
+            // as a browser on this PC would ask (the guard checks both)
+            let request = Request::get(path)
+                .header(header::HOST, "localhost:5000")
+                .extension(ConnectInfo(std::net::SocketAddr::from((
+                    [127, 0, 0, 1],
+                    50000,
+                ))))
+                .body(Body::empty())
+                .unwrap();
+            tokio::runtime::Builder::new_current_thread()
+                .build()
+                .unwrap()
+                .block_on(router(state).oneshot(request))
+                .unwrap()
+                .status()
+        };
+        let custom = status("/themes/custom/zz-test-served.css");
+        let included = status("/themes/examples/default.css");
+        // these exist, but only for POST: a typo in their address would give 404 instead
+        let delete = status("/themes/custom/zz-test-served/delete");
+        let rename = status("/themes/custom/zz-test-served/rename");
+        // clean up before checking
+        let _ = std::fs::remove_file(file);
+
+        assert_eq!(custom, StatusCode::OK, "custom theme file");
+        assert_eq!(included, StatusCode::OK, "included theme file");
+        assert_eq!(delete, StatusCode::METHOD_NOT_ALLOWED, "delete address");
+        assert_eq!(rename, StatusCode::METHOD_NOT_ALLOWED, "rename address");
     }
 }

@@ -1023,6 +1023,7 @@ dependencies = [
  "tokio",
  "toml",
  "toml_edit",
+ "tower",
  "tower-http",
  "tray-icon",
  "wasapi",
