@@ -11,17 +11,17 @@ serves the overlay as a local web page, and ships with themes, an audio equalize
 
 ## Features
 
-- Song title, artist, album, cover art, and a progress bar with optional elapsed / total time
-- Works with the Apple Music app for Windows and the Spotify desktop app, and follows whichever one is playing (when nothing is playing, it stays on the one you last used). Other media apps can be added in Settings
-- Live equalizer and music-reactive glows, driven by the player's audio
-- Popup mode: appears when the song changes, then fades out
-- A Theme Gallery to preview every theme, with search, folder and feature filters, favorites and test backgrounds. Click a theme to see it bigger, with the exact OBS size
-- A Settings page for the equalizer, players, network and starting with Windows, with no files to edit
-- A theme editor to change a theme's colors, font and sizes, see it as you go, and save it as your own theme.
-- Works with Apple Music and Spotify out of the box, and other apps that show up in Windows' media controls can be added in Settings (tested with Windows Media Player and YouTube in Firefox)
-- Themes are plain CSS files. Examples are included, and you can make your own ([how to make a theme](THEMES.md))
-- Runs quietly in the system tray, with a status line showing the current song
-- Written in Rust. Uses a few MB of memory and almost no CPU
+- Song title, artist, album, cover art, and a progress bar with optional elapsed / total time.
+- Works with the Apple Music app for Windows and the Spotify desktop app, and follows whichever one is playing (when nothing is playing, it stays on the one you last used). Other apps that show up in Windows' media controls can be added in Settings (tested with Windows Media Player and YouTube in Firefox).
+- Live equalizer and music-reactive glows, driven by the player's audio.
+- Popup mode: appears when the song changes, then fades out.
+- A Theme Gallery to preview every theme, with search, folder and feature filters, favorites and test backgrounds. Click a theme to see it bigger, with the exact OBS size.
+- A Theme Editor to change a theme's colors, font and sizes, see it as you go, and save, rename or delete your own themes.
+- A Settings page for the equalizer, players, network and starting with Windows, with no files to edit.
+- Light and dark mode for the Gallery, Editor and Settings pages, following your Windows setting.
+- Themes are plain CSS files. Examples are included, and you can make your own ([how to make a theme](THEMES.md)).
+- Runs quietly in the system tray, with a status line showing the current song.
+- Written in Rust. Uses a few MB of memory and almost no CPU.
 
 ## Requirements
 
@@ -84,16 +84,20 @@ Change a theme and watch the preview update. It shows only the controls that the
 
 - **Save As:** keeps your changes as a new theme in `static\themes\custom`, and it appears in the gallery.
 - **Save:** updates the custom theme you're editing.
+- **Rename:** gives one of your own themes a new name, saving your changes first. Update the `?theme=` part of the URL in OBS, or the source shows the plain style.
+- **Delete:** removes one of your own themes, after asking. This can't be undone, and OBS sources using it show the plain style.
 - **Replace custom-neon:** what **Save** says when you open an included theme, such as Neon, that you already have a version of. It starts again from the original, so earlier changes to `custom-neon` are lost. To keep them, open `custom-neon` instead.
 - The included themes can't be overwritten, and saving only works on the PC running the app.
 - **Copy CSS:** copies the whole theme as text, with your changes at the end.
+
+<img src="docs/editor.png" alt="Theme Editor" width="800">
 
 ## Settings
 
 Right-click the tray icon and choose **Settings**, or open `http://localhost:5000/settings.html`. Changes are saved to `config.toml` as you make them, and your comments in that file are kept.
 
 - **Equalizer:** adjust the bars while watching them move to your music
-- **Players:** add or remove players. **Detected Right Now** lists the media apps Windows can see, each with an **Add** button
+- **Players:** add or remove players. **Detected right now** lists the media apps Windows can see, each with an **Add** button
 - **Browsers:** if you add one, such as Firefox, any video or audio it reports to Windows can show on the overlay, not just music, and the equalizer reacts to all of the browser's sound
 - **Network:** choose who can connect, change the port, and add other names for this PC. If a change needs a restart, a **Restart Now** button appears
 - **Startup:** start Now Playing when you sign in to Windows
