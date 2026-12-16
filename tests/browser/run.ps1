@@ -321,6 +321,8 @@ Test-Check "the Save button only shows when there's a theme to save over, and na
 Test-Check "a save that can't go ahead says why and keeps the changes" ($save.emptyName -match "enter a name" -and $save.sentForEmptyName -eq 0 -and $save.includedName -match "included theme" -and $save.offline -match "Couldn't reach" -and $save.changeKept -eq "default 40 true") "$($save.emptyName) | $($save.includedName) | $($save.offline) | $($save.changeKept)"
 Test-Check "no warning about leaving after a save" ($save.warnsAfterSaving -eq $false) $save.warnsAfterSaving
 Test-Check "a save isn't called a failure when only the theme list can't be reloaded (0.4.0 did)" ($save.savedButNoList -like "Saved, but*") $save.savedButNoList
+Test-Check "switching themes keeps the old view until the new one is ready (0.5.0's editor went blank)" ($save.switching -eq "true / true / 2 / 1 | false / 1 / 1") $save.switching
+Test-Check "a theme picked before the last one is ready leaves one preview" ($save.quickSwitch -eq "1 / 1") $save.quickSwitch
 Test-Check "Delete only shows on custom themes" ($save.deleteHiddenOnIncluded -eq $true -and $save.deleteShownOnCustom -eq $true) "included hidden: $($save.deleteHiddenOnIncluded), custom shown: $($save.deleteShownOnCustom)"
 Test-Check "Cancel in Delete's question deletes nothing" ($save.deleteCancelled -eq "custom-default / 0") $save.deleteCancelled
 Test-Check "Delete removes the theme and opens default" ($save.deleted -eq "Deleted custom-default." -and $save.afterDelete -eq "default / gone / /themes/custom/custom-default/delete") "$($save.deleted) | $($save.afterDelete)"

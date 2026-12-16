@@ -16,8 +16,10 @@
         titleBox().dispatchEvent(new Event("input"));
         titleBox().dispatchEvent(new Event("change"));
     };
-    // the theme is open once its controls are built
-    const opened = async name => { await until(() => el("theme").value === name && titleBox()); await sleep(300); };
+    // (the old controls stay on screen while a theme loads, so wait until they can be used again)
+    const opened = async name => { await until(() => el("theme").value === name && !el("controls").inert && titleBox()); await sleep(300); };
+    const previews = () => [...document.querySelectorAll("#stage iframe")];
+    const visible = () => previews().filter(f => f.style.visibility !== "hidden").length;
 
     // remember what the page sends, and what it's told
     const sent = [];
@@ -101,10 +103,26 @@
 
     listFails = false;
 
-    // Delete: only on custom themes
-    const pick = async name => {
+    // Switching themes keeps the old view until the new one is ready (0.5.0's editor went blank for a second)
+    const choose = name => {
         el("theme").value = name;
         el("theme").dispatchEvent(new Event("change"));
+    };
+    choose("default");
+    await sleep(50);
+    const during = [el("controls").children.length > 0, el("controls").inert, previews().length, visible()].join(" / ");
+    await opened("default");
+    r.switching = during + " | " + [el("controls").inert, previews().length, visible()].join(" / ");
+    // picking another theme before the last one is ready leaves no hidden preview behind
+    choose("neon");
+    await sleep(50);
+    choose("default");
+    await opened("default");
+    r.quickSwitch = [previews().length, visible()].join(" / ");
+
+    // Delete: only on custom themes
+    const pick = async name => {
+        choose(name);
         await opened(name);
     };
     await pick("default");

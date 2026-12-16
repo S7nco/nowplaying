@@ -130,6 +130,7 @@ let past = [];
 let future = [];
 let copied = true;  // false once there are changes that weren't copied or saved
 let frame = null;
+let shown = null;  // the preview on screen; frame is the newest, which may still be loading
 const rows = new Map(); // control id -> its row on the page
 
 const $ = id => document.getElementById(id);
@@ -474,6 +475,7 @@ function buildControls(text) {
     const doc = frame.contentDocument;
     rows.clear();
     $("controls").replaceChildren();
+    $("controls").inert = false;
     const all = [...CONTROLS, ...themeColors(doc, text)];
     controls = workingControls(doc, all)
         .sort((a, b) => GROUPS.indexOf(a.group) - GROUPS.indexOf(b.group))
@@ -533,7 +535,7 @@ function openTheme(name) {
     future = [];
     copied = true;
     rows.clear();
-    $("controls").replaceChildren();
+    $("controls").inert = true;
     $("output").hidden = true;
     $("theme").value = name;
     $("newThemeName").value = suggestName(name);
@@ -549,8 +551,9 @@ function openTheme(name) {
         .then(r => (r.ok ? r.text() : ""))
         .catch(() => "");
 
-    frame?.remove();
+    if (frame && frame !== shown) frame.remove();
     const mine = frame = el("iframe", { src: `overlay.html?theme=${encodeURIComponent(name)}&bg=transparent&preview=1` });
+    mine.style.visibility = "hidden";
     mine.addEventListener("load", () => {
         const win = mine.contentWindow;
         const ready = () => {
@@ -568,6 +571,9 @@ function openTheme(name) {
                 // Your own song comes back with the next update
                 win.applyNowPlaying(SAMPLE);
                 buildControls(text);
+                shown?.remove();
+                shown = mine;
+                mine.style.visibility = "";
                 new win.ResizeObserver(fit).observe(win.document.getElementById("overlay"));
                 fit();
             }, 500);
