@@ -117,6 +117,23 @@ function Invoke-Page($version, $path, [int]$failThemeList = 0, [switch]$refuseSe
                 Send-Text $c 200 "application/json" $song; break 
             }
             '^/spectrum$' { Send-Text $c 200 "application/json" '{"levels":[0,0,0,0,0,0,0,0]}'; break }
+            # deleting a custom theme: the same answers as the app (see editor.rs), in this run's temporary copy
+            '^/themes/custom/(.+)$' {
+                $name = $Matches[1]
+                $file = "$root\themes\custom\$name.css"
+                if ($c.Request.HttpMethod -ne "DELETE") { Send-Text $c 405 "text/plain" "" }
+                elseif ($name -notmatch '^[A-Za-z0-9_-]{1,64}$') { Send-Text $c 400 "text/plain" "Invalid theme name" }
+                elseif (Get-ChildItem "$root\themes" -Recurse -Filter *.css | Where-Object { $_.BaseName -eq $name -and $_.Directory.Name -ne "custom" }) {
+                    Send-Text $c 400 "text/plain" "`"$name`" is an included theme. You can't delete it"
+                }
+                elseif (-not (Test-Path -LiteralPath $file)) { Send-Text $c 404 "text/plain" "No custom theme called `"$name`" exists" }
+                else {
+                    Remove-Item -LiteralPath $file
+                    $themeList = Get-ThemeList $root
+                    Send-Text $c 200 "application/json" "{`"deleted`":`"$name`"}"
+                }
+                break
+            }
             # saving a theme: the same answers as the app (see editor.rs), but into this run's temporary copy
             '^/themes/custom$' {
                 $save = (New-Object IO.StreamReader($c.Request.InputStream)).ReadToEnd() | ConvertFrom-Json
@@ -281,7 +298,12 @@ Test-Check "the Save button only shows when there's a theme to save over, and na
 Test-Check "a save that can't go ahead says why and keeps the changes" ($save.emptyName -match "enter a name" -and $save.sentForEmptyName -eq 0 -and $save.includedName -match "included theme" -and $save.offline -match "Couldn't reach" -and $save.changeKept -eq "default 40 true") "$($save.emptyName) | $($save.includedName) | $($save.offline) | $($save.changeKept)"
 Test-Check "no warning about leaving after a save" ($save.warnsAfterSaving -eq $false) $save.warnsAfterSaving
 Test-Check "a save isn't called a failure when only the theme list can't be reloaded (0.4.0 did)" ($save.savedButNoList -like "Saved, but*") $save.savedButNoList
-Test-Check "no script errors while saving" (-not $save.errors) $save.errors
+Test-Check "Delete only shows on custom themes" ($save.deleteHiddenOnIncluded -eq $true -and $save.deleteShownOnCustom -eq $true) "included hidden: $($save.deleteHiddenOnIncluded), custom shown: $($save.deleteShownOnCustom)"
+Test-Check "Cancel in Delete's question deletes nothing" ($save.deleteCancelled -eq "custom-default / 0") $save.deleteCancelled
+Test-Check "Delete removes the theme and opens default" ($save.deleted -eq "Deleted custom-default." -and $save.afterDelete -eq "default / gone / /themes/custom/custom-default") "$($save.deleted) | $($save.afterDelete)"
+Test-Check "a theme that's already gone counts as deleted" ($save.alreadyGone -like "Deleted custom-default.* / default") $save.alreadyGone
+Test-Check "a delete isn't called a failure when only the theme list can't be reloaded" ($save.deletedButNoList -like "Deleted, but*") $save.deletedButNoList
+Test-Check "no script errors while saving or deleting" (-not $save.errors) $save.errors
 Test-Check "no script errors or blocked content in the editor" (-not $edit.errors -and -not $edit.blocked) "$($edit.errors) $($edit.blocked)"
 
 # Light and dark mode

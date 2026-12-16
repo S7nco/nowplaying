@@ -1,4 +1,4 @@
-// Runs on editor.html: saves themes the way a person would. run.ps1 plays the app's part (PUT /themes/custom)
+// Runs on editor.html: saves themes the way a person would. run.ps1 plays the app's part (PUT /themes/custom, DELETE /themes/custom/name)
 (async () => {
     const sleep = ms => new Promise(r => setTimeout(r, ms));
     const errors = [];
@@ -21,11 +21,19 @@
 
     // remember what the page sends, and what it's told
     const sent = [];
+    const deletes = [];
     let offline = false;
     let listFails = false;
+    let alreadyGone = false;
     const realFetch = window.fetch;
     window.fetch = (url, options) => {
         if (listFails && url === "/themes.json") return Promise.reject(new TypeError("offline"));
+        if (options?.method === "DELETE") {
+            deletes.push(url);
+            // as if another tab deleted it first
+            if (alreadyGone) return Promise.resolve(new Response("No custom theme called that exists", { status: 404 }));
+            return realFetch(url, options);
+        }
         if (options?.method !== "PUT") return realFetch(url, options);
         if (offline) return Promise.reject(new TypeError("offline"));
         sent.push(JSON.parse(options.body));
@@ -80,6 +88,47 @@
     await press("saveAs", "custom-default-1");
     await sleep(500);
     r.savedButNoList = message();
+
+    listFails = false;
+
+    // Delete: only on custom themes
+    const pick = async name => {
+        el("theme").value = name;
+        el("theme").dispatchEvent(new Event("change"));
+        await opened(name);
+    };
+    await pick("default");
+    r.deleteHiddenOnIncluded = el("delete").hidden;
+    await pick("custom-default");
+    r.deleteShownOnCustom = !el("delete").hidden;
+
+    // Cancel in the confirm: nothing is sent, the theme stays open
+    window.confirm = () => false;
+    el("delete").click();
+    await sleep(300);
+    window.confirm = () => true;
+    r.deleteCancelled = el("theme").value + " / " + deletes.length;
+
+    // already deleted somewhere else (404): treated as gone, and the editor moves on
+    alreadyGone = true;
+    r.alreadyGone = await press("delete");
+    await opened("default");
+    alreadyGone = false;
+    r.alreadyGone += " / " + el("theme").value;
+
+    // a real delete: the theme leaves the list and default opens
+    deletes.length = 0;
+    await pick("custom-default");
+    r.deleted = await press("delete");
+    await opened("default");
+    const listed = [...el("theme").options].some(o => o.value === "custom-default");
+    r.afterDelete = [el("theme").value, listed ? "still listed" : "gone", deletes.join(",")].join(" / ");
+
+    // deleted, but the app stops before the list can be reloaded
+    await pick("custom-default-1");
+    listFails = true;
+    r.deletedButNoList = await press("delete");
+    listFails = false;
 
     r.errors = errors.join("; ");
     await realFetch("/__result", { method: "POST", body: JSON.stringify(r) });
