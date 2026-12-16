@@ -727,6 +727,11 @@ async function renameTheme() {
     let renamed = false;
     const newName = prompt(`Rename "${oldName}" to:`, oldName)?.trim();
     if (!newName || newName === oldName) return;
+    // Windows sees "Blue" and "blue" as the same file name, so a rename that only changes capitals can't work
+    if (newName.toLowerCase() === oldName.toLowerCase()) {
+        showMessage("Only the capitals changed. Windows treats those as the same name, so pick a different name.");
+        return;
+    }
     const hadChanges = Object.keys(changes).length > 0;
     if (hadChanges && !(await saveTheme(oldName, true))) return;
     try {

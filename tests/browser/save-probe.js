@@ -178,6 +178,10 @@
     }
     r.renameCancelled = [el("theme").value, offered, log.length].join(" / ");
 
+    // only the capitals changed: Windows sees the same file name, so nothing is sent (0.5.0's first rename said "already exists")
+    answer("Rename-Me");
+    r.renameCapitals = [await press("rename"), log.length, el("theme").value].join(" / ");
+
     // a name that's taken: refused, and the theme stays open
     answer("taken-name");
     r.renameTaken = await press("rename") + " / " + el("theme").value;
