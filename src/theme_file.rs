@@ -56,6 +56,14 @@ pub fn theme_exists(name: &str) -> bool {
     std::path::Path::new(&format!("static/themes/custom/{name}.css")).exists()
 }
 
+pub fn theme_delete(name: &str) -> Result<(), String> {
+    if !themes::valid_name(name) {
+        return Err(format!("\"{name}\" isn't a valid theme name"));
+    }
+    let path = &format!("static/themes/custom/{name}.css");
+    std::fs::remove_file(path).map_err(|e| e.to_string())
+}
+
 // Put a new setting's line at the end of the respective block
 // if an existing variable is there then replace it
 fn edit_line(text: &str, name: &str, value: &str) -> Result<String, &'static str> {
@@ -248,6 +256,16 @@ fn valid_value(val: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    // a name from the address can't reach a file outside the custom folder
+    #[test]
+    fn delete_only_takes_valid_names() {
+        for bad in ["../../config", "..\\..\\config", "a/b", ""] {
+            let error = theme_delete(bad).unwrap_err();
+            assert!(error.contains("valid theme name"), "{bad}: {error}");
+        }
+        assert!(theme_delete("no-such-theme-for-tests").is_err());
+    }
 
     #[test]
     fn test_valid_variable() {
