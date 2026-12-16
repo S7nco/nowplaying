@@ -172,11 +172,17 @@
     r.renameSaveFailed = [await press("rename"), log.length, el("theme").value, leaving()].join(" / ");
     offline = false;
 
-    // unsaved changes are saved first, then the theme moves and opens under its new name
+    // Copy CSS stops the leaving warning, but the changes still aren't in the file (0.5.0's first rename skipped the save then)
+    navigator.clipboard.writeText = async () => { };
+    await press("copyCss");
+    r.warnsAfterCopy = leaving();
+
+    // the changes are saved first, then the theme moves and opens under its new name
     log.length = 0;
     el("statusUpdate").textContent = "";
     el("rename").click();
-    await until(() => message().startsWith("Renamed"));
+    // "enamed", not "Renamed": the message may start with "Saved your changes and renamed"
+    await until(() => message().includes("enamed"));
     await opened("renamed");
     const oldListed = [...el("theme").options].some(o => o.value === "rename-me");
     r.renamed = [message(), el("theme").value, oldListed ? "old still listed" : "old gone", leaving()].join(" / ");

@@ -107,7 +107,7 @@ pub async fn rename_theme(
         return (
             StatusCode::BAD_REQUEST,
             format!(
-                "\"{}\" is an included theme. You can't rename it",
+                "\"{}\" is an included theme. You can't rename it.",
                 theme_name
             ),
         )
@@ -117,7 +117,7 @@ pub async fn rename_theme(
         return (
             StatusCode::BAD_REQUEST,
             format!(
-                "\"{}\" is an included theme. You can't rename it",
+                "\"{}\" is the name of an included theme. Pick another name.",
                 rename.new_name
             ),
         )
@@ -126,7 +126,7 @@ pub async fn rename_theme(
     if !theme_exists(&theme_name) {
         return (
             StatusCode::NOT_FOUND,
-            format!("No custom theme called \"{}\" exists", theme_name),
+            format!("No custom theme called \"{}\" exists.", theme_name),
         )
             .into_response();
     }
@@ -134,7 +134,7 @@ pub async fn rename_theme(
         return (
             StatusCode::BAD_REQUEST,
             format!(
-                "\"{}\" is a reserved device name. Pick another name",
+                "\"{}\" is a reserved device name. Pick another name.",
                 rename.new_name
             ),
         )
@@ -144,7 +144,7 @@ pub async fn rename_theme(
         return (
             StatusCode::CONFLICT,
             format!(
-                "A custom theme called \"{}\" already exists",
+                "A custom theme called \"{}\" already exists.",
                 rename.new_name
             ),
         )

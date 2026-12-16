@@ -330,7 +330,7 @@ Test-Check "Rename only shows on custom themes" ($save.renameHiddenOnIncluded -e
 Test-Check "Rename offers the current name, and Cancel, an empty name or the same name sends nothing" ($save.renameCancelled -eq "rename-me / rename-me / 0") $save.renameCancelled
 Test-Check "Rename to a taken name is refused and the theme stays open" ($save.renameTaken -like "Couldn't rename*already exists* / rename-me") $save.renameTaken
 Test-Check "Rename doesn't go ahead when the changes can't be saved first, and keeps them" ($save.renameSaveFailed -like "Couldn't reach* / 0 / rename-me / true") $save.renameSaveFailed
-Test-Check "Rename saves the changes first, then opens the theme under its new name" ($save.renamed -eq "Renamed rename-me to renamed. / renamed / old gone / false" -and $save.renameLog -eq 'save rename-me | rename /themes/custom/rename-me/rename {"new_name":"renamed"}') "$($save.renamed) | $($save.renameLog)"
+Test-Check "Rename saves the changes first, even after Copy CSS, then opens the theme under its new name" ($save.warnsAfterCopy -eq $false -and $save.renamed -eq "Saved your changes and renamed rename-me to renamed. / renamed / old gone / false" -and $save.renameLog -eq 'save rename-me | rename /themes/custom/rename-me/rename {"new_name":"renamed"}') "warns after copy: $($save.warnsAfterCopy) | $($save.renamed) | $($save.renameLog)"
 Test-Check "a rename isn't called a failure when only the theme list can't be reloaded" ($save.renamedButNoList -like "Renamed, but*") $save.renamedButNoList
 Test-Check "no script errors while saving, deleting or renaming" (-not $save.errors) $save.errors
 Test-Check "no script errors or blocked content in the editor" (-not $edit.errors -and -not $edit.blocked) "$($edit.errors) $($edit.blocked)"

@@ -721,7 +721,8 @@ async function renameTheme() {
     let renamed = false;
     const newName = prompt(`Rename "${oldName}" to:`, oldName)?.trim();
     if (!newName || newName === oldName) return;
-    if (Object.keys(changes).length && !(await saveTheme(oldName, true))) return;
+    const hadChanges = Object.keys(changes).length > 0;
+    if (hadChanges && !(await saveTheme(oldName, true))) return;
     try {
         const res = await fetch("/themes/custom/" + encodeURIComponent(oldName) + "/rename", {
             method: "POST",
@@ -730,7 +731,9 @@ async function renameTheme() {
         });
         if (res.ok) {
             renamed = true;
-            showMessage(`Renamed ${oldName} to ${newName}.`);
+            showMessage(hadChanges
+                ? `Saved your changes and renamed ${oldName} to ${newName}.`
+                : `Renamed ${oldName} to ${newName}.`);
             await loadThemes();
             openTheme(newName);
         } else {
