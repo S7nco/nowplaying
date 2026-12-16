@@ -42,6 +42,10 @@
     --warn-line: #8a6d1f;
     --warn-bg: #2a2414;
     --warn-text: #f0d68a;
+    --danger-text: #f08a8a;
+    --danger-bg: #2a1f1f;
+    --danger-line: #8a4d4d;
+    --danger-hover-bg: #3a2a2a;
     --shadow: rgba(0, 0, 0, 0.35);
     --big-line: #2a3040;
     --big-bg: #151821;
@@ -78,6 +82,10 @@
         --warn-line: #d4b34a;
         --warn-bg: #fdf6e3;
         --warn-text: #6b5310;
+        --danger-text: #b03a3a;
+        --danger-bg: #fdecec;
+        --danger-line: #e0a0a0;
+        --danger-hover-bg: #f9dcdc;
         --shadow: rgba(0, 0, 0, 0.12);
         --big-bg: #fff;
         --big-line: #d0d4e0;
@@ -208,6 +216,16 @@ input[type=range] {
 .chip:hover {
     background: var(--hover);
     border-color: var(--line-strong);
+}
+
+.chip.danger {
+    background: var(--danger-bg);
+    border-color: var(--danger-line);
+    color: var(--danger-text);
+}
+
+.chip.danger:hover {
+    background: var(--danger-hover-bg);
 }
 
 /* a disabled chip (Undo, Redo, Reset All, Restart Now while restarting) doesn't react to the mouse */

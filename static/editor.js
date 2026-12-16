@@ -539,6 +539,7 @@ function openTheme(name) {
     $("newThemeName").value = suggestName(name);
     $("save").hidden = !target;
     $("save").textContent = target === name ? "Save" : `Replace ${target}`;
+    $("delete").hidden = !themes.find(t => t.name === "custom")?.themes.includes(name);
     history.replaceState(null, "", "#" + name);
     updateButtons();
 
@@ -684,6 +685,32 @@ async function save() {
     await saveTheme(name, true);
 }
 
+// ============================================================
+// Delete Theme
+// ============================================================
+async function deleteTheme() {
+    const name = theme;
+    if (!confirm(`Delete the theme "${name}"? This can't be undone. OBS sources using it will show the plain style.`)) return;
+    let deleted = false;
+    try {
+        const res = await fetch("/themes/custom/" + encodeURIComponent(name), { method: "DELETE" });
+        if (res.ok || res.status === 404) {
+            deleted = true;
+            showMessage(`Deleted ${name}.`);
+            await loadThemes();
+            const all = themes.flatMap(f => f.themes);
+            openTheme(all.find(t => t === "default") || all[0]);
+        } else {
+            const message = await res.text();
+            showMessage(`Couldn't delete the theme. ${message}`);
+        }
+    } catch {
+        showMessage(deleted
+            ? "Deleted, but the theme list couldn't be reloaded. Refresh the page."
+            : "Couldn't reach Now Playing. Is it running?");
+    }
+}
+
 // ==============================
 // Refresh theme list
 // ==============================
@@ -713,6 +740,7 @@ $("reset").addEventListener("click", () => {
 $("copyCss").addEventListener("click", copyCss);
 $("saveAs").addEventListener("click", saveAs);
 $("save").addEventListener("click", save);
+$("delete").addEventListener("click", deleteTheme);
 
 document.addEventListener("keydown", e => {
     if (!e.ctrlKey && !e.metaKey) return;
