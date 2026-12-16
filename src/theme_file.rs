@@ -64,6 +64,19 @@ pub fn theme_delete(name: &str) -> Result<(), String> {
     std::fs::remove_file(path).map_err(|e| e.to_string())
 }
 
+pub fn theme_rename(old_name: &str, new_name: &str) -> Result<(), String> {
+    if !themes::valid_name(old_name) {
+        return Err(format!("\"{old_name}\" isn't a valid theme name"));
+    } else if !themes::valid_name(new_name) {
+        return Err(format!("\"{new_name}\" isn't a valid theme name"));
+    }
+    std::fs::rename(
+        format!("static/themes/custom/{old_name}.css"),
+        format!("static/themes/custom/{new_name}.css"),
+    )
+    .map_err(|e| e.to_string())
+}
+
 // Put a new setting's line at the end of the respective block
 // if an existing variable is there then replace it
 fn edit_line(text: &str, name: &str, value: &str) -> Result<String, &'static str> {
@@ -265,6 +278,31 @@ mod tests {
             assert!(error.contains("valid theme name"), "{bad}: {error}");
         }
         assert!(theme_delete("no-such-theme-for-tests").is_err());
+    }
+
+    // a rename moves the file as it is, and neither name can leave the custom folder
+    #[test]
+    fn rename_moves_the_file_and_only_takes_valid_names() {
+        for bad in ["../../config", "..\\..\\config", "a/b", ""] {
+            let error = theme_rename(bad, "zz-test-moved").unwrap_err();
+            assert!(error.contains("valid theme name"), "old {bad}: {error}");
+            let error = theme_rename("zz-test-move", bad).unwrap_err();
+            assert!(error.contains("valid theme name"), "new {bad}: {error}");
+        }
+
+        let from = "static/themes/custom/zz-test-move.css";
+        let to = "static/themes/custom/zz-test-moved.css";
+        std::fs::write(from, "/* moved */").unwrap();
+        let result = theme_rename("zz-test-move", "zz-test-moved");
+        let moved = std::fs::read_to_string(to);
+        let old_left = std::path::Path::new(from).exists();
+        // clean up before checking
+        let _ = std::fs::remove_file(from);
+        let _ = std::fs::remove_file(to);
+
+        assert_eq!(result, Ok(()));
+        assert_eq!(moved.unwrap(), "/* moved */");
+        assert!(!old_left);
     }
 
     #[test]

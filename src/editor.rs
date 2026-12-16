@@ -1,6 +1,6 @@
 // The editor's API, used by the theme editor
 
-use crate::theme_file::{theme_delete, theme_exists, theme_write};
+use crate::theme_file::{theme_delete, theme_exists, theme_rename, theme_write};
 use crate::themes;
 use axum::{Json, http::StatusCode, response::IntoResponse, response::Response};
 use serde::Deserialize;
@@ -74,6 +74,90 @@ pub async fn delete_theme(
         Ok(()) => {
             crate::favorites::set_one(&theme_name, false);
             Json(json!({ "deleted": theme_name })).into_response()
+        }
+        Err(message) => (StatusCode::INTERNAL_SERVER_ERROR, message).into_response(),
+    }
+}
+
+#[derive(Deserialize)]
+pub(crate) struct RenameRequest {
+    new_name: String,
+}
+
+/// POST /themes/custom/{theme_name}/rename
+pub async fn rename_theme(
+    axum::extract::Path(theme_name): axum::extract::Path<String>,
+    Json(rename): Json<RenameRequest>,
+) -> Response {
+    if !themes::valid_name(&theme_name) {
+        return (
+            StatusCode::BAD_REQUEST,
+            format!("\"{theme_name}\" is not a valid theme name."),
+        )
+            .into_response();
+    }
+    if !themes::valid_name(&rename.new_name) {
+        return (
+            StatusCode::BAD_REQUEST,
+            format!("\"{}\" is not a valid theme name.", rename.new_name),
+        )
+            .into_response();
+    }
+    if included_theme(&theme_name) {
+        return (
+            StatusCode::BAD_REQUEST,
+            format!(
+                "\"{}\" is an included theme. You can't rename it",
+                theme_name
+            ),
+        )
+            .into_response();
+    }
+    if included_theme(&rename.new_name) {
+        return (
+            StatusCode::BAD_REQUEST,
+            format!(
+                "\"{}\" is an included theme. You can't rename it",
+                rename.new_name
+            ),
+        )
+            .into_response();
+    }
+    if !theme_exists(&theme_name) {
+        return (
+            StatusCode::NOT_FOUND,
+            format!("No custom theme called \"{}\" exists", theme_name),
+        )
+            .into_response();
+    }
+    if themes::device_name(&rename.new_name) {
+        return (
+            StatusCode::BAD_REQUEST,
+            format!(
+                "\"{}\" is a reserved device name. Pick another name",
+                rename.new_name
+            ),
+        )
+            .into_response();
+    }
+    if theme_exists(&rename.new_name) {
+        return (
+            StatusCode::CONFLICT,
+            format!(
+                "A custom theme called \"{}\" already exists",
+                rename.new_name
+            ),
+        )
+            .into_response();
+    }
+    match theme_rename(&theme_name, &rename.new_name) {
+        Ok(()) => {
+            if crate::favorites::get().contains(&theme_name) {
+                // set the old name to false, the new name to true
+                crate::favorites::set_one(&theme_name, false);
+                crate::favorites::set_one(&rename.new_name, true);
+            }
+            Json(json!({ "renamed": rename.new_name })).into_response()
         }
         Err(message) => (StatusCode::INTERNAL_SERVER_ERROR, message).into_response(),
     }
@@ -159,5 +243,69 @@ mod tests {
         let (status, body) = delete("no-such-theme-for-tests");
         assert!(!status.is_success(), "{body}");
         assert!(body.contains("no-such-theme-for-tests"), "{body}");
+    }
+
+    // Renaming moves a file, and on Windows a move replaces whatever is there,
+    // so every bad rename must be refused before any file is touched
+    #[test]
+    fn rename_refuses_bad_included_missing_device_and_taken_names() {
+        let rename = |old: &str, new: &str| {
+            tokio::runtime::Builder::new_current_thread()
+                .build()
+                .unwrap()
+                .block_on(async {
+                    let request = RenameRequest {
+                        new_name: new.to_string(),
+                    };
+                    let response =
+                        rename_theme(axum::extract::Path(old.to_string()), Json(request)).await;
+                    let status = response.status();
+                    let body = axum::body::to_bytes(response.into_body(), 1000).await;
+                    (status, String::from_utf8(body.unwrap().to_vec()).unwrap())
+                })
+        };
+        let a = "static/themes/custom/zz-test-rename-a.css";
+        let b = "static/themes/custom/zz-test-rename-b.css";
+        let c = "static/themes/custom/zz-test-rename-c.css";
+        let con = "static/themes/custom/CON.css";
+        std::fs::write(a, "/* a */").unwrap();
+        std::fs::write(b, "/* b */").unwrap();
+
+        let results = [
+            ("bad old name", rename("../../config", "zz-test-rename-c")),
+            (
+                "bad new name",
+                rename("zz-test-rename-a", "../zz-test-escape"),
+            ),
+            ("included old name", rename("NEON", "zz-test-rename-c")),
+            ("included new name", rename("zz-test-rename-a", "Neon")),
+            (
+                "missing old theme",
+                rename("no-such-theme-for-tests", "zz-test-rename-c"),
+            ),
+            ("device name", rename("zz-test-rename-a", "CON")),
+            (
+                "taken new name",
+                rename("zz-test-rename-a", "zz-test-rename-b"),
+            ),
+        ];
+        let a_text = std::fs::read_to_string(a);
+        let b_text = std::fs::read_to_string(b);
+        let c_made = std::path::Path::new(c).exists();
+        let con_made = std::path::Path::new(con).exists();
+        // clean up before checking
+        for path in [a, b, c, con] {
+            let _ = std::fs::remove_file(path);
+        }
+
+        for (why, (status, body)) in &results {
+            assert!(status.is_client_error(), "{why}: {status} {body}");
+        }
+        assert_eq!(results[4].1.0, StatusCode::NOT_FOUND, "missing old theme");
+        assert_eq!(results[6].1.0, StatusCode::CONFLICT, "taken new name");
+        // both themes are exactly as they were, and nothing new was made
+        assert_eq!(a_text.unwrap(), "/* a */");
+        assert_eq!(b_text.unwrap(), "/* b */");
+        assert!(!c_made && !con_made);
     }
 }

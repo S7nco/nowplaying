@@ -60,8 +60,12 @@ pub async fn run() {
             get(crate::startup::get_startup).put(crate::startup::put_startup),
         )
         .route(
-            "/themes/custom/{theme_name}",
-            axum::routing::delete(crate::editor::delete_theme),
+            "/themes/custom/{theme_name}/delete",
+            axum::routing::post(crate::editor::delete_theme),
+        )
+        .route(
+            "/themes/custom/{theme_name}/rename",
+            axum::routing::post(crate::editor::rename_theme),
         )
         .with_state(state)
         // Serve static files from the "static" directory.

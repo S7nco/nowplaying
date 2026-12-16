@@ -1,4 +1,4 @@
-// Runs on editor.html: saves themes the way a person would. run.ps1 plays the app's part (PUT /themes/custom, DELETE /themes/custom/name)
+// Runs on editor.html: saves themes the way a person would. run.ps1 plays the app's part (PUT /themes/custom, POST /themes/custom/name/delete, POST /themes/custom/name/rename)
 (async () => {
     const sleep = ms => new Promise(r => setTimeout(r, ms));
     const errors = [];
@@ -22,13 +22,19 @@
     // remember what the page sends, and what it's told
     const sent = [];
     const deletes = [];
+    // saves and renames in the order they're sent
+    const log = [];
     let offline = false;
     let listFails = false;
     let alreadyGone = false;
     const realFetch = window.fetch;
     window.fetch = (url, options) => {
         if (listFails && url === "/themes.json") return Promise.reject(new TypeError("offline"));
-        if (options?.method === "DELETE") {
+        if (options?.method === "POST" && url.endsWith("/rename")) {
+            log.push("rename " + url + " " + options.body);
+            return realFetch(url, options);
+        }
+        if (options?.method === "POST" && url.endsWith("/delete")) {
             deletes.push(url);
             // as if another tab deleted it first
             if (alreadyGone) return Promise.resolve(new Response("No custom theme called that exists", { status: 404 }));
@@ -37,6 +43,7 @@
         if (options?.method !== "PUT") return realFetch(url, options);
         if (offline) return Promise.reject(new TypeError("offline"));
         sent.push(JSON.parse(options.body));
+        log.push("save " + JSON.parse(options.body).new_name);
         return realFetch(url, options);
     };
     const press = async (button, name) => {
@@ -65,6 +72,9 @@
     r.savedAs = await press("saveAs", "custom-default");
     await opened("custom-default");
     r.sentBySaveAs = JSON.stringify(sent);
+    // the preview really loads the saved theme's own file (0.5.0's first delete route answered 405 for it)
+    const themeLink = document.querySelector("#stage iframe").contentDocument.getElementById("theme-link");
+    r.customCssLoaded = (themeLink.sheet?.cssRules.length ? "" : "no rules from ") + themeLink.getAttribute("href");
     r.afterSaveAs = [el("theme").value, el("save").hidden ? "(hidden)" : el("save").textContent, el("newThemeName").value].join(" / ");
     r.warnsAfterSaving = leaving();
 
@@ -128,6 +138,57 @@
     await pick("custom-default-1");
     listFails = true;
     r.deletedButNoList = await press("delete");
+    listFails = false;
+
+    // Rename: only on custom themes
+    let offered = null;
+    const answer = text => { window.prompt = (question, start) => { offered = start; return text; }; };
+    await pick("default");
+    r.renameHiddenOnIncluded = el("rename").hidden;
+    await press("saveAs", "taken-name");
+    await opened("taken-name");
+    await press("saveAs", "rename-me");
+    await opened("rename-me");
+    r.renameShownOnCustom = !el("rename").hidden;
+
+    // Cancel, an empty name or the same name: nothing is sent
+    log.length = 0;
+    for (const text of [null, "   ", "rename-me"]) {
+        answer(text);
+        el("rename").click();
+        await sleep(300);
+    }
+    r.renameCancelled = [el("theme").value, offered, log.length].join(" / ");
+
+    // a name that's taken: refused, and the theme stays open
+    answer("taken-name");
+    r.renameTaken = await press("rename") + " / " + el("theme").value;
+
+    // the changes can't be saved first: nothing is renamed, and they're kept
+    setTitle(44);
+    log.length = 0;
+    offline = true;
+    answer("renamed");
+    r.renameSaveFailed = [await press("rename"), log.length, el("theme").value, leaving()].join(" / ");
+    offline = false;
+
+    // unsaved changes are saved first, then the theme moves and opens under its new name
+    log.length = 0;
+    el("statusUpdate").textContent = "";
+    el("rename").click();
+    await until(() => message().startsWith("Renamed"));
+    await opened("renamed");
+    const oldListed = [...el("theme").options].some(o => o.value === "rename-me");
+    r.renamed = [message(), el("theme").value, oldListed ? "old still listed" : "old gone", leaving()].join(" / ");
+    r.renameLog = log.join(" | ");
+
+    // renamed, but the app stops before the list can be reloaded
+    listFails = true;
+    answer("renamed-again");
+    el("statusUpdate").textContent = "";
+    el("rename").click();
+    await until(() => message().startsWith("Renamed"));
+    r.renamedButNoList = message();
     listFails = false;
 
     r.errors = errors.join("; ");

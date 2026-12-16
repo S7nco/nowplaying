@@ -117,11 +117,33 @@ function Invoke-Page($version, $path, [int]$failThemeList = 0, [switch]$refuseSe
                 Send-Text $c 200 "application/json" $song; break 
             }
             '^/spectrum$' { Send-Text $c 200 "application/json" '{"levels":[0,0,0,0,0,0,0,0]}'; break }
-            # deleting a custom theme: the same answers as the app (see editor.rs), in this run's temporary copy
-            '^/themes/custom/(.+)$' {
+            # renaming a custom theme: the same answers as the app (see editor.rs), in this run's temporary copy
+            '^/themes/custom/([^/]+)/rename$' {
+                $name = $Matches[1]
+                $newName = ((New-Object IO.StreamReader($c.Request.InputStream)).ReadToEnd() | ConvertFrom-Json).new_name
+                $file = "$root\themes\custom\$name.css"
+                $newFile = "$root\themes\custom\$newName.css"
+                $included = { param($n) Get-ChildItem "$root\themes" -Recurse -Filter *.css | Where-Object { $_.BaseName -eq $n -and $_.Directory.Name -ne "custom" } }
+                if ($c.Request.HttpMethod -ne "POST") { Send-Text $c 405 "text/plain" "" }
+                elseif ($name -notmatch '^[A-Za-z0-9_-]{1,64}$' -or $newName -notmatch '^[A-Za-z0-9_-]{1,64}$') { Send-Text $c 400 "text/plain" "Invalid theme name" }
+                elseif (& $included $name) { Send-Text $c 400 "text/plain" "`"$name`" is an included theme. You can't rename it" }
+                elseif (& $included $newName) { Send-Text $c 400 "text/plain" "`"$newName`" is the name of an included theme" }
+                elseif (-not (Test-Path -LiteralPath $file)) { Send-Text $c 404 "text/plain" "No custom theme called `"$name`" exists" }
+                elseif ($newName -match '^(con|prn|aux|nul|com[1-9]|lpt[1-9])$') { Send-Text $c 400 "text/plain" "`"$newName`" is a reserved device name" }
+                elseif (Test-Path -LiteralPath $newFile) { Send-Text $c 409 "text/plain" "A custom theme called `"$newName`" already exists" }
+                else {
+                    Move-Item -LiteralPath $file $newFile
+                    $themeList = Get-ThemeList $root
+                    Send-Text $c 200 "application/json" "{`"renamed`":`"$newName`"}"
+                }
+                break
+            }
+            # deleting a custom theme: the same answers as the app (see editor.rs), in this run's temporary copy.
+            # Only .../delete: the theme files themselves (themes/custom/name.css) must still be served (0.5.0's first delete route blocked them)
+            '^/themes/custom/([^/]+)/delete$' {
                 $name = $Matches[1]
                 $file = "$root\themes\custom\$name.css"
-                if ($c.Request.HttpMethod -ne "DELETE") { Send-Text $c 405 "text/plain" "" }
+                if ($c.Request.HttpMethod -ne "POST") { Send-Text $c 405 "text/plain" "" }
                 elseif ($name -notmatch '^[A-Za-z0-9_-]{1,64}$') { Send-Text $c 400 "text/plain" "Invalid theme name" }
                 elseif (Get-ChildItem "$root\themes" -Recurse -Filter *.css | Where-Object { $_.BaseName -eq $name -and $_.Directory.Name -ne "custom" }) {
                     Send-Text $c 400 "text/plain" "`"$name`" is an included theme. You can't delete it"
@@ -292,6 +314,7 @@ Test-Check "Reset All can be undone" ($edit.resetAll -eq $true -and $edit.resetA
 $save = $now.saving
 Test-Check "Save As suggests a free name" ($save.suggested -eq "custom-default" -and $save.afterSaveAs -like "*/ custom-default-1" -and $save.includedWithSavedVersion -like "*/ custom-default-1") "$($save.suggested) | $($save.afterSaveAs) | $($save.includedWithSavedVersion)"
 Test-Check "Save As sends the changes, then opens the new theme" ($save.sentBySaveAs -eq '[{"base":"default","new_name":"custom-default","overwrite":false,"changes":{"--title-size":"40px"}}]' -and $save.savedAs -match "custom-default" -and $save.afterSaveAs -like "custom-default / *") "$($save.sentBySaveAs) | $($save.savedAs) | $($save.afterSaveAs)"
+Test-Check "a saved theme's own file loads in the preview (0.5.0's first delete route blocked it)" ($save.customCssLoaded -eq "themes/custom/custom-default.css") $save.customCssLoaded
 Test-Check "Save As with a taken name is refused" ($save.nameTaken -match "already exists") $save.nameTaken
 Test-Check "Save updates the theme being edited, whatever the name box says" ($save.sentBySave -eq '[{"base":"custom-default","new_name":"custom-default","overwrite":true,"changes":{"--title-size":"50px"}}]') $save.sentBySave
 Test-Check "the Save button only shows when there's a theme to save over, and names it" ($save.saveHiddenAtFirst -eq $true -and $save.afterSaveAs -like "* / Save / *" -and $save.includedWithSavedVersion -like "Replace custom-default / *") "$($save.saveHiddenAtFirst) | $($save.afterSaveAs) | $($save.includedWithSavedVersion)"
@@ -300,10 +323,16 @@ Test-Check "no warning about leaving after a save" ($save.warnsAfterSaving -eq $
 Test-Check "a save isn't called a failure when only the theme list can't be reloaded (0.4.0 did)" ($save.savedButNoList -like "Saved, but*") $save.savedButNoList
 Test-Check "Delete only shows on custom themes" ($save.deleteHiddenOnIncluded -eq $true -and $save.deleteShownOnCustom -eq $true) "included hidden: $($save.deleteHiddenOnIncluded), custom shown: $($save.deleteShownOnCustom)"
 Test-Check "Cancel in Delete's question deletes nothing" ($save.deleteCancelled -eq "custom-default / 0") $save.deleteCancelled
-Test-Check "Delete removes the theme and opens default" ($save.deleted -eq "Deleted custom-default." -and $save.afterDelete -eq "default / gone / /themes/custom/custom-default") "$($save.deleted) | $($save.afterDelete)"
+Test-Check "Delete removes the theme and opens default" ($save.deleted -eq "Deleted custom-default." -and $save.afterDelete -eq "default / gone / /themes/custom/custom-default/delete") "$($save.deleted) | $($save.afterDelete)"
 Test-Check "a theme that's already gone counts as deleted" ($save.alreadyGone -like "Deleted custom-default.* / default") $save.alreadyGone
 Test-Check "a delete isn't called a failure when only the theme list can't be reloaded" ($save.deletedButNoList -like "Deleted, but*") $save.deletedButNoList
-Test-Check "no script errors while saving or deleting" (-not $save.errors) $save.errors
+Test-Check "Rename only shows on custom themes" ($save.renameHiddenOnIncluded -eq $true -and $save.renameShownOnCustom -eq $true) "included hidden: $($save.renameHiddenOnIncluded), custom shown: $($save.renameShownOnCustom)"
+Test-Check "Rename offers the current name, and Cancel, an empty name or the same name sends nothing" ($save.renameCancelled -eq "rename-me / rename-me / 0") $save.renameCancelled
+Test-Check "Rename to a taken name is refused and the theme stays open" ($save.renameTaken -like "Couldn't rename*already exists* / rename-me") $save.renameTaken
+Test-Check "Rename doesn't go ahead when the changes can't be saved first, and keeps them" ($save.renameSaveFailed -like "Couldn't reach* / 0 / rename-me / true") $save.renameSaveFailed
+Test-Check "Rename saves the changes first, then opens the theme under its new name" ($save.renamed -eq "Renamed rename-me to renamed. / renamed / old gone / false" -and $save.renameLog -eq 'save rename-me | rename /themes/custom/rename-me/rename {"new_name":"renamed"}') "$($save.renamed) | $($save.renameLog)"
+Test-Check "a rename isn't called a failure when only the theme list can't be reloaded" ($save.renamedButNoList -like "Renamed, but*") $save.renamedButNoList
+Test-Check "no script errors while saving, deleting or renaming" (-not $save.errors) $save.errors
 Test-Check "no script errors or blocked content in the editor" (-not $edit.errors -and -not $edit.blocked) "$($edit.errors) $($edit.blocked)"
 
 # Light and dark mode

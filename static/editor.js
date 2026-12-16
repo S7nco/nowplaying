@@ -540,6 +540,7 @@ function openTheme(name) {
     $("save").hidden = !target;
     $("save").textContent = target === name ? "Save" : `Replace ${target}`;
     $("delete").hidden = !themes.find(t => t.name === "custom")?.themes.includes(name);
+    $("rename").hidden = !themes.find(t => t.name === "custom")?.themes.includes(name);
     history.replaceState(null, "", "#" + name);
     updateButtons();
 
@@ -669,6 +670,7 @@ async function saveTheme(name, overwrite) {
             ? "Saved, but the theme list couldn't be reloaded. Refresh the page."
             : "Couldn't reach Now Playing. Is it running?");
     }
+    return saved;
 }
 
 async function saveAs() {
@@ -693,7 +695,7 @@ async function deleteTheme() {
     if (!confirm(`Delete the theme "${name}"? This can't be undone. OBS sources using it will show the plain style.`)) return;
     let deleted = false;
     try {
-        const res = await fetch("/themes/custom/" + encodeURIComponent(name), { method: "DELETE" });
+        const res = await fetch("/themes/custom/" + encodeURIComponent(name) + "/delete", { method: "POST" });
         if (res.ok || res.status === 404) {
             deleted = true;
             showMessage(`Deleted ${name}.`);
@@ -707,6 +709,37 @@ async function deleteTheme() {
     } catch {
         showMessage(deleted
             ? "Deleted, but the theme list couldn't be reloaded. Refresh the page."
+            : "Couldn't reach Now Playing. Is it running?");
+    }
+}
+
+// ============================================================
+// Rename saved theme
+// ============================================================
+async function renameTheme() {
+    const oldName = theme;
+    let renamed = false;
+    const newName = prompt(`Rename "${oldName}" to:`, oldName)?.trim();
+    if (!newName || newName === oldName) return;
+    if (Object.keys(changes).length && !(await saveTheme(oldName, true))) return;
+    try {
+        const res = await fetch("/themes/custom/" + encodeURIComponent(oldName) + "/rename", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ new_name: newName, }),
+        });
+        if (res.ok) {
+            renamed = true;
+            showMessage(`Renamed ${oldName} to ${newName}.`);
+            await loadThemes();
+            openTheme(newName);
+        } else {
+            const message = await res.text();
+            showMessage(`Couldn't rename the theme. ${message}`);
+        }
+    } catch {
+        showMessage(renamed
+            ? "Renamed, but the theme list couldn't be reloaded. Refresh the page."
             : "Couldn't reach Now Playing. Is it running?");
     }
 }
@@ -741,6 +774,7 @@ $("copyCss").addEventListener("click", copyCss);
 $("saveAs").addEventListener("click", saveAs);
 $("save").addEventListener("click", save);
 $("delete").addEventListener("click", deleteTheme);
+$("rename").addEventListener("click", renameTheme);
 
 document.addEventListener("keydown", e => {
     if (!e.ctrlKey && !e.metaKey) return;
