@@ -63,6 +63,11 @@
     padding: 6px 14px;
 }
 
+/* faded while the next theme loads (the controls can't be used until it's ready) */
+.controls[inert] {
+    opacity: 0.6;
+}
+
 .control {
     display: grid;
     grid-template-columns: 108px minmax(0, 1fr) 74px 24px;
