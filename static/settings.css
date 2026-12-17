@@ -99,7 +99,7 @@ a {
 }
 
 .status.bad {
-    color: var(--copied-failed);
+    color: var(--error-text);
 }
 
 /* Narrow windows: the slider gets its own line */
@@ -146,7 +146,7 @@ a {
 }
 
 .player input.missing {
-    border-color: var(--copied-failed-border);
+    border-color: var(--error-line);
 }
 
 h3 {

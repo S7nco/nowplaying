@@ -37,8 +37,8 @@
     --paused-text: #9db8f0;
     --copied-green-border: #3f8f5f;
     --copied-green: #8fdcaa;
-    --copied-failed-border: #a05050;
-    --copied-failed: #f08a8a;
+    --error-line: #a05050;
+    --error-text: #f08a8a;
     --warn-line: #8a6d1f;
     --warn-bg: #2a2414;
     --warn-text: #f0d68a;
@@ -78,7 +78,7 @@
         --faint: #62697a;
         --paused-text: #2f5597;
         --copied-green: #1a6b3c;
-        --copied-failed: #b03a3a;
+        --error-text: #b03a3a;
         --warn-line: #d4b34a;
         --warn-bg: #fdf6e3;
         --warn-text: #6b5310;
@@ -548,8 +548,8 @@ a.chip {
 }
 
 .copy.failed {
-    border-color: var(--copied-failed-border);
-    color: var(--copied-failed);
+    border-color: var(--error-line);
+    color: var(--error-text);
     background: transparent;
 }
 
