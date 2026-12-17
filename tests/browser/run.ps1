@@ -25,6 +25,11 @@ if (-not $Baseline) {
     $Baseline = git -C $repo describe --tags --abbrev=0 $from
     if (-not $Baseline) { throw "No earlier release tag found. Pass one with -Baseline v0.3.1" }
 }
+# Folders left by earlier runs that were stopped or crashed. Only ones untouched for an hour:
+# another run (CI, or a second window) may still be using a newer one
+Get-ChildItem ([IO.Path]::GetTempPath()) -Directory -Filter "nowplaying-browser-tests-*" |
+    Where-Object { $_.LastWriteTime -lt (Get-Date).AddHours(-1) } |
+    ForEach-Object { Remove-Item -LiteralPath $_.FullName -Recurse -Force -ErrorAction SilentlyContinue }
 $work = Join-Path ([IO.Path]::GetTempPath()) ("nowplaying-browser-tests-" + [guid]::NewGuid().ToString("N"))
 New-Item -ItemType Directory $work | Out-Null
 $tar = Join-Path $work "baseline.tar"
@@ -314,8 +319,15 @@ if ($runs.baseline -is [hashtable]) {
         Write-Host "  (couldn't save the baseline results: $($_.Exception.Message))"
     }
 }
-Start-Sleep -Milliseconds 500   # Edge lets go of its files a moment after it's stopped
-Remove-Item $work -Recurse -Force -ErrorAction SilentlyContinue
+# Edge's helper processes close a moment after the browser is stopped, and hold its files until then
+$edgeLeft = { @(Get-CimInstance Win32_Process -Filter "Name = 'msedge.exe'" | Where-Object { $_.CommandLine -like "*$work*" }) }
+for ($i = 0; $i -lt 30 -and (& $edgeLeft).Count; $i++) { Start-Sleep -Milliseconds 100 }
+& $edgeLeft | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
+for ($i = 0; $i -lt 20 -and (Test-Path -LiteralPath $work); $i++) {
+    Remove-Item -LiteralPath $work -Recurse -Force -ErrorAction SilentlyContinue
+    if (Test-Path -LiteralPath $work) { Start-Sleep -Milliseconds 250 }
+}
+if (Test-Path -LiteralPath $work) { Write-Host "  (couldn't delete $work yet; a later run will)" }
 
 # ---------- 1. checks: must always be true ----------
 $now = $runs.current
