@@ -113,7 +113,8 @@ pub(crate) fn router(state: AppState) -> Router {
             "/",
             get(|| async { axum::response::Redirect::temporary("/gallery.html") }),
         )
-        // get() is used to tie URL to a function
+        // the app's own addresses, each with the function that answers it.
+        // Any address not listed here is looked up as a file in static (see fallback_service below)
         .route("/nowplaying", get(nowplaying))
         .route("/spectrum", get(spectrum))
         .route("/themes.json", get(get_themes))
@@ -212,5 +213,18 @@ mod tests {
         assert_eq!(included, StatusCode::OK, "included theme file");
         assert_eq!(delete, StatusCode::METHOD_NOT_ALLOWED, "delete address");
         assert_eq!(rename, StatusCode::METHOD_NOT_ALLOWED, "rename address");
+
+        // the pages, and the theme list every page asks for first
+        for page in [
+            "/gallery.html",
+            "/editor.html",
+            "/settings.html",
+            "/overlay.html",
+            "/themes.json",
+        ] {
+            assert_eq!(status(page), StatusCode::OK, "{page}");
+        }
+        // the app's address on its own still leads to the gallery
+        assert_eq!(status("/"), StatusCode::TEMPORARY_REDIRECT, "/");
     }
 }
