@@ -211,6 +211,10 @@ fn main() {
     }
     std::panic::set_hook(Box::new(|info| {
         log(&format!("panic: {info}"));
+        let thread = std::thread::current();
+        if thread.name() == Some(audio::THREAD_NAME) {
+            return;
+        }
         show_message(
             "Now Playing stopped because of an unexpected error.\n\n\
             The details are in nowplaying.log, in the app's folder. If it keeps happening, \

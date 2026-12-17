@@ -8,6 +8,7 @@ use std::time::{Duration, Instant};
 use sysinfo::{ProcessRefreshKind, RefreshKind, System};
 use wasapi::*;
 
+pub const THREAD_NAME: &str = "audio";
 const BANDS: usize = 8;
 const FFT_SIZE: usize = 2048;
 const SAMPLE_RATE: f32 = 48000.0;
@@ -43,49 +44,55 @@ fn player_index(active: usize, players: usize) -> usize {
     active.min(players.saturating_sub(1))
 }
 
-// Runs forever on its own thread. Captures the active player's audio,
-// and if that fails, waits 2 seconds and tries again
+/// Runs forever on its own thread. Captures the active player's audio,
+/// and if that fails, waits 2 seconds and tries again,
+/// or 15 seconds if it crashed (main.rs's panic hook leaves this thread running)
 pub fn start(bands: Bands) {
-    thread::spawn(move || {
-        // Find out which player is active before the first capture, so it doesn't start on the wrong one
-        let _ = crate::media::read_track();
-        // what was last logged, so a capture that keeps failing doesn't fill the log
-        let mut last_pid = None;
-        let mut last_error = None;
-        loop {
-            let names = crate::media::split_list(&crate::config::get().process_name);
-            let index = player_index(
-                crate::media::ACTIVE_APP.load(Ordering::Relaxed),
-                names.len(),
-            );
-            let mut wait = true;
-            if let Some(pid) = names.get(index).and_then(|n| find_pid(n)) {
-                if last_pid != Some(pid) {
-                    crate::log(&format!("Capturing audio from process {pid}"));
-                    last_pid = Some(pid);
-                    last_error = None;
-                }
-                match capture_loop(pid, index, &bands) {
-                    // the player changed: switch to it straight away
-                    Ok(()) => {
+    std::thread::Builder::new()
+        .name(THREAD_NAME.into())
+        .spawn(move || {
+            // Find out which player is active before the first capture, so it doesn't start on the wrong one
+            let _ = crate::media::read_track();
+            // what was last logged, so a capture that keeps failing doesn't fill the log
+            let mut last_pid = None;
+            let mut last_error = None;
+            loop {
+                let names = crate::media::split_list(&crate::config::get().process_name);
+                let index = player_index(
+                    crate::media::ACTIVE_APP.load(Ordering::Relaxed),
+                    names.len(),
+                );
+                let mut wait = Duration::from_secs(2);
+                if let Some(pid) = names.get(index).and_then(|n| find_pid(n)) {
+                    if last_pid != Some(pid) {
+                        crate::log(&format!("Capturing audio from process {pid}"));
+                        last_pid = Some(pid);
                         last_error = None;
-                        wait = false;
                     }
-                    Err(e) => {
-                        let text = e.to_string();
-                        if last_error.as_ref() != Some(&text) {
-                            crate::log(&format!("Capture stopped: {text}"));
-                            last_error = Some(text);
+                    match std::panic::catch_unwind(|| capture_loop(pid, index, &bands)) {
+                        // the player changed: switch to it straight away
+                        Ok(Ok(())) => {
+                            last_error = None;
+                            wait = Duration::ZERO;
+                        }
+                        Ok(Err(e)) => {
+                            let text = e.to_string();
+                            if last_error.as_ref() != Some(&text) {
+                                crate::log(&format!("Capture stopped: {text}"));
+                                last_error = Some(text);
+                            }
+                        }
+                        Err(_) => {
+                            crate::log("Audio capture crashed, trying again");
+                            wait = Duration::from_secs(15);
                         }
                     }
                 }
+                *bands.lock().unwrap_or_else(|e| e.into_inner()) = vec![0.0; BANDS];
+                thread::sleep(wait);
             }
-            *bands.lock().unwrap() = vec![0.0; BANDS];
-            if wait {
-                thread::sleep(Duration::from_secs(2));
-            }
-        }
-    });
+        })
+        .expect("The audio thread could not start");
 }
 
 fn capture_loop(pid: u32, index: usize, bands: &Bands) -> Result<(), Box<dyn Error>> {
