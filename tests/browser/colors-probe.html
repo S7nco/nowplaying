@@ -2,72 +2,84 @@
 <!-- Text from the gallery and settings pages, with their real classes, so the contrast can be measured.
      run.ps1 opens this once in light mode and once in dark mode. -->
 <html>
+    <head>
+        <link rel="stylesheet" href="/gallery.css" />
+        <link rel="stylesheet" href="/settings.css" />
+    </head>
 
-<head>
-    <link rel="stylesheet" href="/gallery.css">
-    <link rel="stylesheet" href="/settings.css">
-</head>
-
-<body>
-    <div class="count" data-name="muted text on the page">Showing 38 of 38 themes.</div>
-    <p class="empty" data-name="faint text on the page">No themes here yet.</p>
-    <button class="chip on" data-name="selected chip">All</button>
-    <button class="chip paused" id="playToggle" data-name="Playing button when paused">Playing</button>
-    <button class="chip danger" data-name="Delete button">Delete</button>
-    <div class="card">
-        <span class="tag" data-name="tag on a card">cover</span>
-        <button class="fav" data-name="empty star on a card" data-icon>☆</button>
-        <button class="copy primary" data-name="Copy URL">Copy URL</button>
-        <button class="copy done" data-name="Copied!">Copied!</button>
-        <button class="copy failed" data-name="copy failed">Failed</button>
-    </div>
-    <div class="panel">
-        <p class="hint" data-name="hint on a settings panel">Changes are saved as you make them.</p>
-        <span class="status bad" data-name="settings error">Couldn't save</span>
-        <span class="badge on" data-name="In your list badge">In your list</span>
-        <div class="notice" data-name="warning box">Restart Now Playing to use the new port.</div>
-        <div class="bars"><span data-name="equalizer bar" data-graphic style="height: 50px"></span></div>
-    </div>
-    <script>
-        // "rgb(1, 2, 3)" or "rgba(1, 2, 3, 0.5)" -> [1, 2, 3, alpha]
-        const parse = c => { const n = c.match(/[\d.]+/g).map(Number); return [n[0], n[1], n[2], n.length > 3 ? n[3] : 1]; };
-        const luminance = ([r, g, b]) => {
-            const f = v => { v /= 255; return v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); };
-            return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b);
-        };
-        const contrast = (a, b) => { const x = luminance(a), y = luminance(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
-        // The color behind an element: its own background, or the first one behind it that isn't see-through
-        const behind = el => {
-            for (let e = el; e; e = e.parentElement) {
-                const c = parse(getComputedStyle(e).backgroundColor);
-                if (c[3] > 0) return c;
-            }
-            return [255, 255, 255, 1];
-        };
-        window.addEventListener("load", async () => {
-            const result = {
-                scheme: matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark",
-                pageLuminance: Math.round(luminance(behind(document.body)) * 100) / 100,
-                low: [],
+    <body>
+        <div class="count" data-name="muted text on the page">Showing 38 of 38 themes.</div>
+        <p class="empty" data-name="faint text on the page">No themes here yet.</p>
+        <button class="chip on" data-name="selected chip">All</button>
+        <button class="chip paused" id="playToggle" data-name="Playing button when paused">Playing</button>
+        <button class="chip danger" data-name="Delete button">Delete</button>
+        <div class="card">
+            <span class="tag" data-name="tag on a card">cover</span>
+            <button class="fav" data-name="empty star on a card" data-icon>☆</button>
+            <button class="copy primary" data-name="Copy URL">Copy URL</button>
+            <button class="copy done" data-name="Copied!">Copied!</button>
+            <button class="copy failed" data-name="copy failed">Failed</button>
+        </div>
+        <div class="panel">
+            <p class="hint" data-name="hint on a settings panel">Changes are saved as you make them.</p>
+            <span class="status bad" data-name="settings error">Couldn't save</span>
+            <span class="badge on" data-name="In your list badge">In your list</span>
+            <div class="notice" data-name="warning box">Restart Now Playing to use the new port.</div>
+            <div class="bars"><span data-name="equalizer bar" data-graphic style="height: 50px"></span></div>
+        </div>
+        <script>
+            // "rgb(1, 2, 3)" or "rgba(1, 2, 3, 0.5)" -> [1, 2, 3, alpha]
+            const parse = c => {
+                const n = c.match(/[\d.]+/g).map(Number);
+                return [n[0], n[1], n[2], n.length > 3 ? n[3] : 1];
             };
-            try {
-                result.page = Math.round(contrast(parse(getComputedStyle(document.body).color), behind(document.body)) * 10) / 10;
-                if (result.page < 4.5) result.low.push(`page text ${result.page}`);
-                for (const el of document.querySelectorAll("[data-name]")) {
-                    // text needs 4.5 to be readable; an icon (colored text) or a shape (colored background) needs 3
-                    const graphic = el.hasAttribute("data-graphic");
-                    const icon = el.hasAttribute("data-icon");
-                    const front = graphic ? parse(getComputedStyle(el).backgroundColor) : parse(getComputedStyle(el).color);
-                    const back = graphic ? behind(el.parentElement) : behind(el);
-                    const ratio = Math.round(contrast(front, back) * 10) / 10;
-                    if (ratio < (graphic || icon ? 3 : 4.5)) result.low.push(`${el.dataset.name} ${ratio}`);
+            const luminance = ([r, g, b]) => {
+                const f = v => {
+                    v /= 255;
+                    return v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
+                };
+                return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b);
+            };
+            const contrast = (a, b) => {
+                const x = luminance(a),
+                    y = luminance(b);
+                return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
+            };
+            // The color behind an element: its own background, or the first one behind it that isn't see-through
+            const behind = el => {
+                for (let e = el; e; e = e.parentElement) {
+                    const c = parse(getComputedStyle(e).backgroundColor);
+                    if (c[3] > 0) return c;
                 }
-            } catch (e) {
-                result.error = String(e);
-            }
-            await fetch("/__result", { method: "POST", body: JSON.stringify(result) });
-        });
-    </script>
-</body>
-
+                return [255, 255, 255, 1];
+            };
+            window.addEventListener("load", async () => {
+                const result = {
+                    scheme: matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark",
+                    pageLuminance: Math.round(luminance(behind(document.body)) * 100) / 100,
+                    low: [],
+                };
+                try {
+                    result.page =
+                        Math.round(contrast(parse(getComputedStyle(document.body).color), behind(document.body)) * 10) /
+                        10;
+                    if (result.page < 4.5) result.low.push(`page text ${result.page}`);
+                    for (const el of document.querySelectorAll("[data-name]")) {
+                        // text needs 4.5 to be readable; an icon (colored text) or a shape (colored background) needs 3
+                        const graphic = el.hasAttribute("data-graphic");
+                        const icon = el.hasAttribute("data-icon");
+                        const front = graphic
+                            ? parse(getComputedStyle(el).backgroundColor)
+                            : parse(getComputedStyle(el).color);
+                        const back = graphic ? behind(el.parentElement) : behind(el);
+                        const ratio = Math.round(contrast(front, back) * 10) / 10;
+                        if (ratio < (graphic || icon ? 3 : 4.5)) result.low.push(`${el.dataset.name} ${ratio}`);
+                    }
+                } catch (e) {
+                    result.error = String(e);
+                }
+                await fetch("/__result", { method: "POST", body: JSON.stringify(result) });
+            });
+        </script>
+    </body>
 </html>

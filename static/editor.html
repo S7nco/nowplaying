@@ -1,59 +1,61 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
+    <head>
+        <meta charset="UTF-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+        <title>Now Playing: Theme Editor</title>
+        <link rel="stylesheet" href="gallery.css" />
+        <link rel="stylesheet" href="editor.css" />
+    </head>
 
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Now Playing: Theme Editor</title>
-    <link rel="stylesheet" href="gallery.css">
-    <link rel="stylesheet" href="editor.css">
-</head>
+    <body data-bg="dark">
+        <header class="top-bar">
+            <a class="brand" href="gallery.html"><img src="favicon.ico" alt="" /> Now Playing</a>
+            <nav>
+                <a class="chip" href="gallery.html">Gallery</a>
+                <a class="chip" href="editor.html" aria-current="page">Editor</a>
+                <a id="settingsLink" class="chip" href="settings.html" hidden>Settings</a>
+            </nav>
+        </header>
+        <h1>Theme Editor</h1>
+        <p class="sub">Change a theme and see it as you go. Save As keeps it as your own theme.</p>
 
-<body data-bg="dark">
-    <header class="top-bar">
-        <a class="brand" href="gallery.html"><img src="favicon.ico" alt=""> Now Playing</a>
-        <nav>
-            <a class="chip" href="gallery.html">Gallery</a>
-            <a class="chip" href="editor.html" aria-current="page">Editor</a>
-            <a id="settingsLink" class="chip" href="settings.html" hidden>Settings</a>
-        </nav>
-    </header>
-    <h1>Theme Editor</h1>
-    <p class="sub">Change a theme and see it as you go. Save As keeps it as your own theme.</p>
-
-    <div class="editor-bar">
-        <label>Theme <select id="theme"></select></label>
-        <button id="undo" class="chip" title="Ctrl+Z">Undo</button>
-        <button id="redo" class="chip" title="Ctrl+Y">Redo</button>
-        <button id="reset" class="chip">Reset All</button>
-        <button id="copyCss" class="chip">Copy CSS</button>
-        <input type="text" id="newThemeName" placeholder="New theme name">
-        <button id="save" class="chip primary" hidden>Save</button>
-        <button id="saveAs" class="chip primary">Save As</button>
-        <button id="delete" class="chip danger" hidden>Delete</button>
-        <button id="rename" class="chip" hidden>Rename</button>
-        <span class="swatches" title="Preview background">
-            <button class="sw" data-bg="dark" title="Dark"></button>
-            <button class="sw" data-bg="black" title="Black"></button>
-            <button class="sw" data-bg="white" title="White"></button>
-            <button class="sw" data-bg="green" title="Green"></button>
-            <button class="sw" data-bg="checker" title="Checker"></button>
-        </span>
-    </div>
-    <p id="statusUpdate" class="status" hidden></p>
-
-    <div class="editor">
-        <div id="controls" class="controls"></div>
-        <div class="stage-column">
-            <div id="stage" class="view stage"></div>
-            <p class="count">Shows your current song, or a sample when nothing is playing.
-                <span id="size"></span>
-            </p>
-            <textarea id="output" class="output" readonly hidden></textarea>
+        <div class="editor-bar">
+            <label
+                >Theme
+                <select id="theme"></select
+            ></label>
+            <button id="undo" class="chip" title="Ctrl+Z">Undo</button>
+            <button id="redo" class="chip" title="Ctrl+Y">Redo</button>
+            <button id="reset" class="chip">Reset All</button>
+            <button id="copyCss" class="chip">Copy CSS</button>
+            <input type="text" id="newThemeName" placeholder="New theme name" />
+            <button id="save" class="chip primary" hidden>Save</button>
+            <button id="saveAs" class="chip primary">Save As</button>
+            <button id="delete" class="chip danger" hidden>Delete</button>
+            <button id="rename" class="chip" hidden>Rename</button>
+            <span class="swatches" title="Preview background">
+                <button class="sw" data-bg="dark" title="Dark"></button>
+                <button class="sw" data-bg="black" title="Black"></button>
+                <button class="sw" data-bg="white" title="White"></button>
+                <button class="sw" data-bg="green" title="Green"></button>
+                <button class="sw" data-bg="checker" title="Checker"></button>
+            </span>
         </div>
-    </div>
+        <p id="statusUpdate" class="status" hidden></p>
 
-    <script src="editor.js"></script>
-</body>
+        <div class="editor">
+            <div id="controls" class="controls"></div>
+            <div class="stage-column">
+                <div id="stage" class="view stage"></div>
+                <p class="count">
+                    Shows your current song, or a sample when nothing is playing.
+                    <span id="size"></span>
+                </p>
+                <textarea id="output" class="output" readonly hidden></textarea>
+            </div>
+        </div>
 
+        <script src="editor.js"></script>
+    </body>
 </html>
