@@ -225,6 +225,7 @@ const SAMPLE = {
 let themes = [];
 let theme = ""; // the theme being edited
 let changes = {}; // control id -> value, only for what was changed
+let comparing = false; // true while Compare is held: the preview shows the theme without the changes
 let past = [];
 let future = [];
 let copied = true; // false once there are changes that weren't copied or saved
@@ -276,6 +277,7 @@ function updateButtons() {
     $("undo").disabled = !past.length;
     $("redo").disabled = !future.length;
     $("reset").disabled = !Object.keys(changes).length;
+    $("compare").disabled = !Object.keys(changes).length;
     rows.forEach((row, id) => {
         row.classList.toggle("changed", id in changes);
         row.extra?.classList.toggle("changed", id in changes);
@@ -334,10 +336,11 @@ function themeValue(control) {
 // The variables, set on the preview
 function applyAll() {
     const root = frame?.contentDocument?.documentElement;
+    const shown = comparing ? {} : changes;
     if (!root) return;
     for (const control of controls) {
         for (const name of control.vars) {
-            if (control.id in changes) root.style.setProperty(name, cssValue(control, changes[control.id]));
+            if (control.id in shown) root.style.setProperty(name, cssValue(control, shown[control.id]));
             else root.style.removeProperty(name);
         }
     }
@@ -1032,6 +1035,22 @@ $("delete").addEventListener("click", deleteTheme);
 $("rename").addEventListener("click", renameTheme);
 $("askCancel").addEventListener("click", () => $("ask").close());
 $("export").addEventListener("click", exportTheme);
+
+// Compare: while held, the preview shows the theme without the changes
+function compare(on) {
+    if (on && $("compare").disabled) return;
+    if (comparing === on) return;
+    comparing = on;
+    $("compare").classList.toggle("on", on);
+    applyAll();
+}
+
+$("compare").addEventListener("pointerdown", () => compare(true));
+$("compare").addEventListener("keydown", e => {
+    if (e.key === " " || e.key === "Enter") compare(true);
+});
+for (const type of ["pointerup", "pointerleave", "pointercancel", "keyup", "blur"])
+    $("compare").addEventListener(type, () => compare(false));
 
 // The File, Edit and Preview menus: open under their button, and close when an item is picked
 document.querySelectorAll(".menu").forEach(menu => {

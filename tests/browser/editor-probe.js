@@ -73,8 +73,18 @@
 
     document.getElementById("reset").click();
     r.resetAll = title() === start;
+    // Compare has nothing to show without changes
+    const greyCompare = document.getElementById("compare");
+    r.compareOffWithoutChanges = greyCompare?.disabled;
+    if (greyCompare) {
+        // a disabled button still gets pointer events: pressing it must not look pressed
+        greyCompare.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
+        r.compareOffWithoutChanges += greyCompare.classList.contains("on") ? " / pressed" : " / not pressed";
+        greyCompare.dispatchEvent(new PointerEvent("pointerup", { bubbles: true }));
+    }
     undo.click();
     r.resetAllCanBeUndone = css("#title", "fontSize");
+    r.compareOnWithChanges = document.getElementById("compare")?.disabled === false;
 
     // Export downloads the whole theme with the changes, named so it can't take an included theme's place
     if (document.getElementById("export")) {
@@ -103,6 +113,33 @@
             document.getElementById("statusUpdate").textContent,
         ].join(" / ");
         r.warnsAfterExport = leaving();
+    }
+
+    // Compare: while held, the preview shows the theme without the changes. Every way of letting go brings them back
+    const compareButton = document.getElementById("compare");
+    if (compareButton) {
+        const send = (type, init) => {
+            const Kind = type.startsWith("pointer") ? PointerEvent : type.startsWith("key") ? KeyboardEvent : Event;
+            compareButton.dispatchEvent(new Kind(type, { bubbles: true, ...init }));
+        };
+        const steps = [];
+        for (const [down, up, init] of [
+            ["pointerdown", "pointerup"],
+            ["pointerdown", "pointerleave"],
+            ["pointerdown", "pointercancel"],
+            ["keydown", "keyup", { key: " " }],
+            ["pointerdown", "blur"],
+        ]) {
+            send(down, init);
+            const held = css("#title", "fontSize") + (compareButton.classList.contains("on") ? " pressed" : "");
+            send(up, init);
+            steps.push(`${up}: ${held} -> ${css("#title", "fontSize")}`);
+        }
+        // another key, like Tab, doesn't start it
+        send("keydown", { key: "Tab" });
+        steps.push("Tab: " + css("#title", "fontSize"));
+        r.compare = steps.join(", ");
+        r.compareKeepsUndo = !undo.disabled;
     }
 
     // the File, Edit and Preview menus: each opens under its button, also when the page is scrolled
