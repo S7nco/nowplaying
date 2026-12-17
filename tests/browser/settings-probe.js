@@ -1,11 +1,33 @@
 // Runs before settings.js: records what the page shows and what it saves
 window.__puts = [];
+window.__asked = [];   // every address the page asks for, to see what runs while the tab is hidden
 const realFetch = window.fetch;
 window.fetch = (url, options = {}) => {
     if (options.method === "PUT") __puts.push(String(url) + " " + options.body);
+    __asked.push(new URL(String(url), location.href).pathname);
     return realFetch(url, options);
 };
-window.WebSocket = class { constructor() { setTimeout(() => this.onopen && this.onopen(), 0); } close() { } };
+// A stand-in for the levels connection: opens straight away, and closes a moment after close(),
+// like a real one, so a socket closed late can be noticed
+window.__sockets = [];
+window.WebSocket = class {
+    constructor() {
+        this.state = "connecting";
+        __sockets.push(this);
+        setTimeout(() => { if (this.state === "connecting") { this.state = "open"; this.onopen && this.onopen(); } }, 0);
+    }
+    close() {
+        if (this.state === "closed" || this.state === "closing") return;
+        this.state = "closing";
+        setTimeout(() => { this.state = "closed"; this.onclose && this.onclose(); }, 50);
+    }
+};
+const openSockets = () => __sockets.filter(s => s.state === "open" || s.state === "connecting").length;
+// The tab's visibility, which the probe switches
+let fakeHidden = false;
+Object.defineProperty(document, "hidden", { configurable: true, get: () => fakeHidden });
+Object.defineProperty(document, "visibilityState", { configurable: true, get: () => fakeHidden ? "hidden" : "visible" });
+const setHidden = hidden => { fakeHidden = hidden; document.dispatchEvent(new Event("visibilitychange")); };
 const probeErrors = [];
 window.addEventListener("error", e => probeErrors.push(e.message));
 
@@ -21,6 +43,32 @@ window.addEventListener("error", e => probeErrors.push(e.message));
                 errors: probeErrors.join("; "),
             })
         });
+        return;
+    }
+    // Hidden tab: nothing is asked for and the levels connection is closed,
+    // then everything comes back when the tab is shown again
+    if (location.search.includes("hidden")) {
+        const count = (list, path) => list.filter(p => p === path).length;
+        const r = {};
+        setHidden(true);
+        __asked.length = 0;
+        const madeBefore = __sockets.length;
+        await sleep(5500);   // longer than every timer on the page
+        r.whileHidden = `asked: ${__asked.join(",") || "nothing"} / open sockets: ${openSockets()} / new sockets: ${__sockets.length - madeBefore}`;
+
+        __asked.length = 0;
+        setHidden(false);
+        await sleep(300);
+        r.shownAgain = `open sockets: ${openSockets()} / settings: ${count(__asked, "/settings") > 0} / detected: ${count(__asked, "/players/detected") > 0}`;
+
+        // hidden and shown again before the old connection has finished closing
+        setHidden(true);
+        setHidden(false);
+        __asked.length = 0;   // what the switch itself asks for is fine; only what follows counts
+        await sleep(2500);   // past the 2-second reconnect
+        r.quickSwitch = `open sockets: ${openSockets()} / levels asked: ${count(__asked, "/spectrum")}`;
+        r.errors = probeErrors.join("; ");
+        await realFetch("/__result", { method: "POST", body: JSON.stringify(r) });
         return;
     }
     const val = id => document.getElementById(id)?.value;

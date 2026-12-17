@@ -174,22 +174,26 @@ let barsOpen = false;
 let restarting = false; // during a restart, don't retry (each failed try makes Firefox wait longer)
 
 function connectBars() {
-    barsSocket = new WebSocket(`ws://${location.host}/ws?spectrum=1`);
-    barsSocket.onopen = () => { barsOpen = true; };
-    barsSocket.onmessage = event => {
+    if (document.hidden) return;
+    if (barsSocket) barsSocket.close();
+    const socket = new WebSocket(`ws://${location.host}/ws?spectrum=1`);
+    barsSocket = socket;
+    socket.onopen = () => { barsOpen = true; };
+    socket.onmessage = event => {
         const msg = JSON.parse(event.data);
         if (msg.type === "spectrum") showLevels(msg.levels);
     };
-    barsSocket.onclose = () => {
+    socket.onclose = () => {
+        if (socket !== barsSocket) return;
         barsOpen = false;
-        if (!restarting) setTimeout(connectBars, 2000);
+        if (!restarting && !document.hidden) setTimeout(connectBars, 2000);
     };
 }
 
 // Until the WebSocket is open, ask for the levels directly. Firefox can hold a WebSocket back
 // for up to a minute after a restart; ordinary requests aren't held back
 setInterval(async () => {
-    if (barsOpen || restarting) return;
+    if (barsOpen || restarting || document.hidden) return;
     try {
         const res = await fetch("/spectrum", { cache: "no-store" });
         showLevels((await res.json()).levels);
@@ -268,6 +272,7 @@ async function savePlayers() {
 
 let lastDetected = "";
 async function loadDetected() {
+    if (document.hidden) return;
     let sessions;
     try {
         sessions = await (await fetch("/players/detected", { cache: "no-store" })).json();
@@ -341,7 +346,7 @@ function showNetworkState(state) {
 
 // config.toml may have been edited in another program: keep the notices, Restart box and network choices current
 async function refreshState() {
-    if (restarting) return;
+    if (restarting || document.hidden) return;
     try {
         const state = await getState();
         showState(state);
@@ -499,6 +504,15 @@ load().catch(error => {
 connectBars();
 loadDetected();
 loadStartup().catch(() => { });
+document.addEventListener("visibilitychange", () => {
+    if (document.hidden) {
+        barsSocket.close();
+    } else {
+        connectBars();
+        refreshState();
+        loadDetected();
+    }
+});
 setInterval(loadDetected, 5000);
 setInterval(refreshState, 2000);
 window.addEventListener("focus", refreshState);

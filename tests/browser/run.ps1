@@ -231,6 +231,7 @@ foreach ($v in "baseline", "current") {
     if ($v -eq "current") { $r.editorLive = Invoke-Page $v "/editor.html" -liveStream }
     if ($v -eq "current") { Write-Host ", saving" -NoNewline; $r.saving = Invoke-Page $v "/editor.html" -saving }
     if ($v -eq "current") { $r.refused = Invoke-Page $v "/settings.html?refused" -refuseSettings }
+    if ($v -eq "current") { Write-Host ", hidden tab" -NoNewline; $r.hidden = Invoke-Page $v "/settings.html?hidden" }
     if ($v -eq "current") { Write-Host ", theme retry" -NoNewline; $r.retry = Invoke-Page $v "/__probe/retry-probe.html" 2 }
     if ($v -eq "current") {
         Write-Host ", light and dark" -NoNewline
@@ -300,6 +301,7 @@ Test-Check "'Saved' clears after a couple of seconds" (-not $now.settings.status
 Test-Check "no script errors on the settings page" (-not $now.settings.errors) $now.settings.errors
 Test-Check "values typed into config.toml that won't work are shown (0.3.4 never checked them)" ($now.settings.notice -match "app_id_match: test problem") $now.settings.notice
 Test-Check "opened from another device, the settings page says why and shows nothing else" ($now.refused.notice -match "only available on the PC" -and $now.refused.panelsShown -eq 0 -and -not $now.refused.errors) ($now.refused | ConvertTo-Json -Compress)
+Test-Check "a hidden settings tab asks for nothing and closes the levels connection, then catches up when shown (0.5.0 kept polling)" ($now.hidden.whileHidden -eq "asked: nothing / open sockets: 0 / new sockets: 0" -and $now.hidden.shownAgain -eq "open sockets: 1 / settings: true / detected: true" -and $now.hidden.quickSwitch -eq "open sockets: 1 / levels asked: 0" -and -not $now.hidden.errors) ($now.hidden | ConvertTo-Json -Compress)
 
 $edit = $now.editor
 Test-Check "the gallery's Customize link opens that theme in the editor" ($now.gallery.customize -eq $true) $now.gallery.customize
