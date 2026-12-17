@@ -29,12 +29,12 @@ pub(crate) fn theme_write(
     if !themes::valid_name(new_name) {
         return Err(format!("\"{new_name}\" is not a valid theme name"));
     }
-    // Build path
     let new_file = format!("static/themes/custom/{new_name}.css");
     crate::files::write_atomic(&new_file, text.as_bytes()).map_err(|e| e.to_string())?;
     Ok(())
 }
 
+/// Looks in the folders given by themes::folders()
 fn theme_text(name: &str) -> Result<String, String> {
     if !themes::valid_name(name) {
         return Err(format!("\"{name}\" isn't a valid theme name"));
@@ -42,13 +42,14 @@ fn theme_text(name: &str) -> Result<String, String> {
 
     for folder in themes::folders() {
         if themes::list(&folder).contains(&name.to_string()) {
-            let path = format!("static/themes/{folder}/{name}.css"); // static/themes/<folder>/<name>.css
+            let path = format!("static/themes/{folder}/{name}.css");
             return std::fs::read_to_string(path).map_err(|e| e.to_string());
         }
     }
     Err(format!("No theme found with name \"{name}\""))
 }
 
+/// Looks inside the custom folder to see if the custom theme already exists
 pub fn theme_exists(name: &str) -> bool {
     if !themes::valid_name(name) {
         return false;
@@ -56,6 +57,8 @@ pub fn theme_exists(name: &str) -> bool {
     std::path::Path::new(&format!("static/themes/custom/{name}.css")).exists()
 }
 
+/// Verifies that the theme name is valid, then removes the file.
+/// The caller must check that the theme isn't included and exists
 pub fn theme_delete(name: &str) -> Result<(), String> {
     if !themes::valid_name(name) {
         return Err(format!("\"{name}\" isn't a valid theme name"));
@@ -64,6 +67,7 @@ pub fn theme_delete(name: &str) -> Result<(), String> {
     std::fs::remove_file(path).map_err(|e| e.to_string())
 }
 
+/// Moves the file to the new name. Replaces a file that already has the name, so the caller must check first
 pub fn theme_rename(old_name: &str, new_name: &str) -> Result<(), String> {
     if !themes::valid_name(old_name) {
         return Err(format!("\"{old_name}\" isn't a valid theme name"));
@@ -77,13 +81,12 @@ pub fn theme_rename(old_name: &str, new_name: &str) -> Result<(), String> {
     .map_err(|e| e.to_string())
 }
 
-// Put a new setting's line at the end of the respective block
-// if an existing variable is there then replace it
+/// if an existing variable is there then replace it
+/// Put a new setting's line at the end of the respective block
 fn edit_line(text: &str, name: &str, value: &str) -> Result<String, &'static str> {
     let line_end = if text.contains("\r\n") { "\r\n" } else { "\n" };
     let blocks = scanner(text)?;
     let mut found = None;
-    // Success: new CSS text, STRING
     // Process the text between open and close braces
     for &(open, close) in &blocks {
         let slice = &text[open..close];
@@ -147,7 +150,7 @@ fn edit_line(text: &str, name: &str, value: &str) -> Result<String, &'static str
     Ok(new_text)
 }
 
-// Where a value ends: the first ; outside quotes, comments and brackets
+/// Where a value ends: the first ; outside quotes, comments and brackets
 fn value_end(rest: &str) -> Result<usize, &'static str> {
     let mut depth = 0;
     for (i, c) in code_chars(rest) {
@@ -169,7 +172,7 @@ fn value_end(rest: &str) -> Result<usize, &'static str> {
     }
 }
 
-// Scanner
+/// Finds the :root blocks and returns their respective "{, }" positions
 fn scanner(text: &str) -> Result<Vec<(usize, usize)>, &'static str> {
     // the situation, remembered between characters
     let mut found_root = false;
@@ -206,7 +209,7 @@ fn scanner(text: &str) -> Result<Vec<(usize, usize)>, &'static str> {
     Ok(blocks)
 }
 
-// Scanner helper function: returns the code if it is not inside comments or quotes
+/// Scanner helper function: returns each character and its position if it is not inside comments or quotes
 fn code_chars(text: &str) -> Vec<(usize, char)> {
     let mut code = Vec::new();
     let mut in_comment = false;
@@ -243,7 +246,7 @@ fn code_chars(text: &str) -> Vec<(usize, char)> {
     code
 }
 
-// Checks that "--title" is a valid variable name
+/// Checks that "--title" is a valid variable name
 fn valid_variable(var: &str) -> bool {
     !var.is_empty()
         && var.len() <= 64
@@ -255,7 +258,7 @@ fn valid_variable(var: &str) -> bool {
         })
 }
 
-// Checks that "rgba(1, 2, 3, 0.5)" is a valid variable value
+/// Checks that "rgba(1, 2, 3, 0.5)" is a valid variable value
 fn valid_value(val: &str) -> bool {
     !val.is_empty()
         && val.len() <= 300
@@ -265,7 +268,6 @@ fn valid_value(val: &str) -> bool {
         && value_end(&format!("{val};")) == Ok(val.len())
 }
 
-// Code tests
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -610,7 +612,7 @@ mod tests {
         ]);
     }
 
-    // theme_write ------- Reading and Writing whole Themes
+    // Reading and Writing whole Themes tests
     #[test]
     fn reads_a_theme_by_name() {
         assert!(theme_text("default").is_ok());
