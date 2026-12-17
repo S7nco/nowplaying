@@ -4,9 +4,31 @@
     const errors = [];
     window.addEventListener("error", e => errors.push(e.message));
     window.addEventListener("unhandledrejection", e => errors.push(String(e.reason)));
-    window.confirm = () => true;
+    // the browser's own boxes ignore light and dark mode and may be blocked in OBS, so the editor mustn't use them
+    window.confirm = window.prompt = () => {
+        errors.push("the browser's own box was used");
+        return null;
+    };
 
     const el = id => document.getElementById(id);
+    // Answers the page's dialog as soon as it opens, by pressing its real buttons, and remembers how it looked
+    const pressOk = () => el("askOk").click();
+    const pressCancel = () => el("askCancel").click();
+    let reply = pressOk;
+    let looked = null;
+    const realShowModal = HTMLDialogElement.prototype.showModal;
+    HTMLDialogElement.prototype.showModal = function () {
+        realShowModal.call(this);
+        setTimeout(() => {
+            looked = {
+                question: el("askText").textContent,
+                button: el("askOk").textContent + (el("askOk").classList.contains("danger") ? " (danger)" : ""),
+                box: el("askName").hidden ? "no box" : el("askName").value,
+                focus: document.activeElement.id,
+            };
+            reply();
+        }, 0);
+    };
     const until = async test => {
         for (let i = 0; i < 200 && !test(); i++) await sleep(50);
     };
@@ -141,12 +163,27 @@
     await pick("custom-default");
     r.deleteShownOnCustom = !el("delete").hidden;
 
-    // Cancel in the confirm: nothing is sent, the theme stays open
-    window.confirm = () => false;
+    // Leaving with unsaved changes asks first. Cancel stays on the theme and keeps them, OK leaves
+    setTitle(46);
+    reply = pressCancel;
+    choose("neon");
+    await sleep(300);
+    r.leaveCancelled = [looked?.button, el("theme").value, titleBox().value].join(" / ");
+    reply = pressOk;
+    await pick("default");
+    r.left = el("theme").value + " / " + leaving();
+    await pick("custom-default");
+
+    // Cancel: nothing is sent, the theme stays open. The last answer was OK, which must not count again
+    reply = pressCancel;
+    looked = null;
     el("delete").click();
     await sleep(300);
-    window.confirm = () => true;
+    reply = pressOk;
     r.deleteCancelled = el("theme").value + " / " + deletes.length;
+    r.deleteAsks = [looked?.question.includes('"custom-default"'), looked?.button, looked?.box, looked?.focus].join(
+        " / ",
+    );
 
     // already deleted somewhere else (404): treated as gone, and the editor moves on
     alreadyGone = true;
@@ -170,11 +207,11 @@
     listFails = false;
 
     // Rename: only on custom themes
-    let offered = null;
     const answer = text => {
-        window.prompt = (question, start) => {
-            offered = start;
-            return text;
+        reply = () => {
+            if (text === null) return pressCancel();
+            el("askName").value = text;
+            pressOk();
         };
     };
     await pick("default");
@@ -192,7 +229,8 @@
         el("rename").click();
         await sleep(300);
     }
-    r.renameCancelled = [el("theme").value, offered, log.length].join(" / ");
+    r.renameCancelled = [el("theme").value, looked?.box, log.length].join(" / ");
+    r.renameAsks = [looked?.button, looked?.focus].join(" / ");
 
     // only the capitals changed: Windows sees the same file name, so nothing is sent (0.5.0's first rename said "already exists")
     answer("Rename-Me");
@@ -204,6 +242,14 @@
 
     // the changes can't be saved first: nothing is renamed, and they're kept
     setTitle(44);
+    // Ctrl+Z in the dialog must not undo the theme changes behind it
+    reply = () => {
+        el("askName").dispatchEvent(new KeyboardEvent("keydown", { key: "z", ctrlKey: true, bubbles: true }));
+        pressCancel();
+    };
+    el("rename").click();
+    await sleep(300);
+    r.undoInDialog = titleBox().value;
     log.length = 0;
     offline = true;
     answer("renamed");

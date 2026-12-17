@@ -25,6 +25,7 @@
     min-width: 0;
 }
 
+#askName,
 .editor-bar select,
 .editor-bar input[type=text],
 .control select {
@@ -199,4 +200,39 @@
 
 #newThemeName {
     width: 220px;
+}
+
+/* Dialog box for rename */
+#ask {
+    padding: 20px;
+    width: min(420px, calc(100vw - 32px));
+    border: 1px solid var(--big-line);
+    border-radius: 12px;
+    background: var(--big-bg);
+    color: inherit;
+}
+
+#ask::backdrop {
+    background: var(--backdrop);
+}
+
+#askText {
+    margin-top: 0;
+    overflow-wrap: anywhere;
+}
+
+#askName {
+    width: 100%;
+    box-sizing: border-box;
+}
+
+#askName:focus-visible {
+    outline: 2px solid var(--focus);
+}
+
+.ask-buttons {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+    margin-top: 16px;
 }

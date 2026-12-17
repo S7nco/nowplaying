@@ -881,7 +881,12 @@ async function save() {
 // ============================================================
 async function deleteTheme() {
     const name = theme;
-    if (!confirm(`Delete the theme "${name}"? This can't be undone. OBS sources using it will show the plain style.`))
+    if (
+        !(await ask(
+            `Delete the theme "${name}"? This can't be undone. OBS sources using it will show the plain style.`,
+            "Delete",
+        ))
+    )
         return;
     let deleted = false;
     try {
@@ -911,7 +916,8 @@ async function deleteTheme() {
 async function renameTheme() {
     const oldName = theme;
     let renamed = false;
-    const newName = prompt(`Rename "${oldName}" to:`, oldName)?.trim();
+    if (!(await ask(`Rename "${oldName}" to:`, "Rename", oldName))) return;
+    const newName = $("askName").value.trim();
     if (!newName || newName === oldName) return;
     // Windows sees "Blue" and "blue" as the same file name, so a rename that only changes capitals can't work
     if (newName.toLowerCase() === oldName.toLowerCase()) {
@@ -949,6 +955,30 @@ async function renameTheme() {
 }
 
 // ==============================
+// Dialog Box
+// ==============================
+// Asks a question in the page's own dialog. True for OK, false for Cancel or Esc.
+// With a name, it also shows a text box that starts with it
+function ask(question, okLabel, name) {
+    const dialog = $("ask");
+    const naming = name !== undefined;
+    dialog.returnValue = "";
+    $("askText").textContent = question;
+    $("askOk").textContent = okLabel;
+    const danger = okLabel === "Delete";
+    $("askOk").classList.toggle("danger", danger);
+    $("askOk").classList.toggle("primary", !danger);
+    $("askName").hidden = !naming;
+    if (naming) $("askName").value = name;
+    return new Promise(resolve => {
+        dialog.addEventListener("close", () => resolve(dialog.returnValue === "ok"), { once: true });
+        dialog.showModal();
+        if (naming) $("askName").select();
+        else $("askCancel").focus();
+    });
+}
+
+// ==============================
 // Refresh theme list
 // ==============================
 async function loadThemes() {
@@ -980,8 +1010,10 @@ $("saveAs").addEventListener("click", saveAs);
 $("save").addEventListener("click", save);
 $("delete").addEventListener("click", deleteTheme);
 $("rename").addEventListener("click", renameTheme);
+$("askCancel").addEventListener("click", () => $("ask").close());
 
 document.addEventListener("keydown", e => {
+    if ($("ask").open) return;
     if (!e.ctrlKey && !e.metaKey) return;
     if (e.target.dataset?.typing) return; // a box being typed in undoes its own typing
     const key = e.key.toLowerCase();
@@ -996,8 +1028,8 @@ window.addEventListener("beforeunload", e => {
     if (unsaved()) e.preventDefault();
 });
 
-$("theme").addEventListener("change", () => {
-    if (unsaved() && !confirm("Leave this theme? Your changes haven't been saved.")) {
+$("theme").addEventListener("change", async () => {
+    if (unsaved() && !(await ask("Leave this theme? Your changes haven't been saved.", "Leave"))) {
         $("theme").value = theme;
         return;
     }

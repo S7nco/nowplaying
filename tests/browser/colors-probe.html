@@ -4,6 +4,7 @@
 <html>
     <head>
         <link rel="stylesheet" href="/gallery.css" />
+        <link rel="stylesheet" href="/editor.css" />
         <link rel="stylesheet" href="/settings.css" />
     </head>
 
@@ -27,6 +28,13 @@
             <div class="notice" data-name="warning box">Restart Now Playing to use the new port.</div>
             <div class="bars"><span data-name="equalizer bar" data-graphic style="height: 50px"></span></div>
         </div>
+        <dialog id="ask" open>
+            <p id="askText" data-name="dialog question">Rename "my-theme" to:</p>
+            <input type="text" id="askName" data-name="dialog name box" value="my-theme" />
+            <button class="chip" data-name="dialog Cancel">Cancel</button>
+            <button class="chip primary" data-name="dialog OK">Rename</button>
+            <button class="chip danger" data-name="dialog Delete">Delete</button>
+        </dialog>
         <script>
             // "rgb(1, 2, 3)" or "rgba(1, 2, 3, 0.5)" -> [1, 2, 3, alpha]
             const parse = c => {
