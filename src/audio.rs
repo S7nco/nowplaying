@@ -121,7 +121,8 @@ fn capture_loop(pid: u32, index: usize, bands: &Bands) -> Result<(), Box<dyn Err
 
     let mut queue: VecDeque<u8> = VecDeque::new();
     let mut mono: Vec<f32> = Vec::new();
-    let mut last_check = Instant::now();
+    let mut last_player_check = Instant::now();
+    let mut last_process_check = Instant::now();
 
     loop {
         if capture.get_next_packet_size()?.unwrap_or(0) > 0 {
@@ -149,22 +150,27 @@ fn capture_loop(pid: u32, index: usize, bands: &Bands) -> Result<(), Box<dyn Err
             *bands.lock().unwrap() = vec![0.0; BANDS];
             mono.clear();
         }
-        // Another player became active: switch now
-        let names = crate::media::split_list(&crate::config::get().process_name);
-        let active = player_index(
-            crate::media::ACTIVE_APP.load(Ordering::Relaxed),
-            names.len(),
-        );
-        if active != index {
-            crate::log("Active player changed, switching the audio capture");
-            return Ok(());
-        }
-        // The player was closed or restarted
-        if last_check.elapsed() >= Duration::from_secs(3) {
-            last_check = Instant::now();
-            if names.get(index).and_then(|n| find_pid(n)) != Some(pid) {
-                crate::log("Player process changed, reconnecting");
+        // Every 250 ms, not on every buffer (~10ms): has another player become active,
+        // or was this one closed? Reading the config and the names that often is wasted work.
+        // The process check is inside, so it can use the same names
+        if last_player_check.elapsed() >= Duration::from_millis(250) {
+            last_player_check = Instant::now();
+            let names = crate::media::split_list(&crate::config::get().process_name);
+            let active = player_index(
+                crate::media::ACTIVE_APP.load(Ordering::Relaxed),
+                names.len(),
+            );
+            if active != index {
+                crate::log("Active player changed, switching the audio capture");
                 return Ok(());
+            }
+            // The player was closed or restarted
+            if last_process_check.elapsed() >= Duration::from_secs(3) {
+                last_process_check = Instant::now();
+                if names.get(index).and_then(|n| find_pid(n)) != Some(pid) {
+                    crate::log("Player process changed, reconnecting");
+                    return Ok(());
+                }
             }
         }
     }
