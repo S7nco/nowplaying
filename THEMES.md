@@ -6,7 +6,7 @@ A theme is one CSS file. The overlay page (style.css) provides the layout, and a
 
 The easiest way to make a theme, with no CSS needed.
 
-- Open the Theme Editor (*/editor.html*), pick a theme to start from, and change its color, sizes and more while you watch the preview.
+- Open the Theme Editor (_/editor.html_), pick a theme to start from, and change its color, sizes and more while you watch the preview.
 - **Save As** keeps it as your own theme in `static/themes/custom`.
 
 The rest of this guide is for writing or editing a theme's CSS by hand.
@@ -94,7 +94,7 @@ A popup theme stays hidden and shows up only when the song changes.
 | Variable            | Default | What it does                                                                                                      |
 | ------------------- | ------- | ----------------------------------------------------------------------------------------------------------------- |
 | `--popup`           | `off`   | Set to _1_ to turn popup mode on                                                                                  |
-| `--popup-card`      | `album` | The first card: _album_ shows the album name, _none_ skips it, or any text in quotes, for example *"NOW PLAYING"* |
+| `--popup-card`      | `album` | The first card: _album_ shows the album name, _none_ skips it, or any text in quotes, for example _"NOW PLAYING"_ |
 | `--popup-card-time` | `2.5`   | Seconds the first card is shown                                                                                   |
 | `--popup-show-time` | `7`     | Seconds the title and artist show                                                                                 |
 
@@ -104,7 +104,7 @@ The album card is skipped when the player sends no album, so the popup goes stra
 
 | Variable      | Default | What it does                                                                                                |
 | ------------- | ------- | ----------------------------------------------------------------------------------------------------------- |
-| `--spectrum`  | `off`   | Set to _1_ to ask for the music levels, so the theme can use *--energy* (see below)                         |
+| `--spectrum`  | `off`   | Set to _1_ to ask for the music levels, so the theme can use _--energy_ (see below)                         |
 | `--ring-bars` | `off`   | Set to a number, for example _48_, to add a ring of that many bars around a record (for themes that use it) |
 
 The equalizer (_#eq_) turns the music levels on by itself when a theme shows it.
@@ -115,7 +115,7 @@ Don't set these in a theme. Read them in your CSS.
 
 | Name                          | What it is                                                                                                                     |
 | ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| `--energy`                    | Bass level, 0 to 1. Good for glows and pulses: `box-shadow: 0 0 calc(10px + var(--energy) * 30px) red;`                       |
+| `--energy`                    | Bass level, 0 to 1. Good for glows and pulses: `box-shadow: 0 0 calc(10px + var(--energy) * 30px) red;`                        |
 | `--progress`                  | How far into the song, 0 to 1                                                                                                  |
 | `--cover`                     | The cover as an image, for example _background-image: var(--cover);_ (good for blurred backgrounds)                            |
 | `--level`                     | Height of each equalizer bar                                                                                                   |
@@ -210,7 +210,7 @@ The overlay sets _--energy_ (0 to 1, the bass level). Use it to make a glow puls
 
 - **Cut-off glows**. Anything drawn outside the overlay is cut off at the edge of the page. Set _--offset_ to give it room, and make the OBS browser source bigger by twice that amount in width and in height.
 - **Heavy effects**. Big blurs and many animated layers use CPU in OBS. A gradient looks the same as blur for glows and costs far less.
-- **Blur in the gallery**. Blur filters can flicker in Firefox's gallery previews. They are fine in OBS.
+- **Cover backgrounds in Firefox**. A theme that uses both `var(--cover)` and `var(--progress)` can flicker in Firefox. It's fine in OBS, which uses a different browser engine. To stop it, add `@property --progress { syntax: "<number>"; inherits: false; initial-value: 0; }`, and put `--progress: inherit;` on each element inside `#overlay` that uses it.
 - **Test backgrounds**. The gallery has color swatches (dark, black, white, green, checker) to check transparent themes.
 - **Fonts**. Put font files in a folder in _static/fonts_ and load them with _@font-face_ at the top of your theme.
 - **Sharing**. A theme is one file, so you can share it by sending the _.css_ file.
