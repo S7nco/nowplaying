@@ -815,6 +815,24 @@ async function copyCss() {
     showMessage(worked ? "Copied to the clipboard." : "Couldn't copy. Select the text below and press Ctrl+C.");
 }
 
+// Export: downloads the theme as a .css file, with the changes at the end.
+async function exportTheme() {
+    let text;
+    try {
+        text = await themeCss();
+    } catch (e) {
+        showMessage("Couldn't read the theme. Is Now Playing running?");
+        return;
+    }
+    const fileName = (saveTarget(theme) === theme ? theme : "custom-" + theme) + ".css";
+    const file = new Blob([text], { type: "text/css" });
+    const link = el("a", { href: URL.createObjectURL(file), download: fileName });
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+    showMessage(`Exported ${fileName}.`);
+    copied = true;
+}
+
 function suggestName(name) {
     const customNames = themes.find(t => t.name === "custom")?.themes || [];
     const base = customNames.includes(name) ? name : "custom-" + name;
@@ -1013,6 +1031,7 @@ $("save").addEventListener("click", save);
 $("delete").addEventListener("click", deleteTheme);
 $("rename").addEventListener("click", renameTheme);
 $("askCancel").addEventListener("click", () => $("ask").close());
+$("export").addEventListener("click", exportTheme);
 
 // The File, Edit and Preview menus: open under their button, and close when an item is picked
 document.querySelectorAll(".menu").forEach(menu => {

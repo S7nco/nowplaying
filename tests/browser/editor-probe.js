@@ -76,6 +76,35 @@
     undo.click();
     r.resetAllCanBeUndone = css("#title", "fontSize");
 
+    // Export downloads the whole theme with the changes, named so it can't take an included theme's place
+    if (document.getElementById("export")) {
+        let exported = null;
+        const realCreate = URL.createObjectURL;
+        const realClick = HTMLAnchorElement.prototype.click;
+        URL.createObjectURL = blob => {
+            exported = { blob };
+            return realCreate(blob);
+        };
+        // catches the download instead of saving a file
+        HTMLAnchorElement.prototype.click = function () {
+            if (exported) exported.name = this.download;
+        };
+        r.warnsBeforeExport = leaving();
+        document.getElementById("export").click();
+        for (let i = 0; i < 40 && !exported?.name; i++) await sleep(50);
+        URL.createObjectURL = realCreate;
+        HTMLAnchorElement.prototype.click = realClick;
+        const text = exported ? await exported.blob.text() : "";
+        r.exported = [
+            exported?.name,
+            exported?.blob.type,
+            text.startsWith("/*") && text.includes("--overlay-width") ? "whole theme" : "not the whole theme",
+            text.includes("--title-size: 200px") ? "with the changes" : "without the changes",
+            document.getElementById("statusUpdate").textContent,
+        ].join(" / ");
+        r.warnsAfterExport = leaving();
+    }
+
     // the File, Edit and Preview menus: each opens under its button, also when the page is scrolled
     document.body.style.minHeight = "3000px";
     const menus = [...document.querySelectorAll(".editor-bar > .menu")];
@@ -110,6 +139,7 @@
         document.getElementById("previewMenu").hidePopover();
 
         // File > Open: the list opens beside its item and keeps File open. Picking a theme closes both
+        enter(box("titleSize", "input[type=number]"), 61); // a change not saved yet, so picking a theme asks first
         const [file, open] = ["fileMenu", "openMenu"].map(id => document.getElementById(id));
         const item = document.querySelector("[popovertarget=openMenu]");
         const both = () => [file, open].map(menu => (isOpen(menu) ? "open" : "closed")).join(" ");

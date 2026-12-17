@@ -151,6 +151,15 @@
     ].join(" / ");
     r.warnsAfterSaving = leaving();
 
+    // Export on your own theme keeps its name
+    const realClick = HTMLAnchorElement.prototype.click;
+    HTMLAnchorElement.prototype.click = function () {
+        r.exportedOwn = this.download;
+    };
+    el("export").click();
+    await until(() => r.exportedOwn);
+    HTMLAnchorElement.prototype.click = realClick;
+
     // Save As again with the same name is refused; Save is what updates it
     setTitle(50);
     r.nameTaken = await press("saveAs", "custom-default");
