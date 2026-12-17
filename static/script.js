@@ -109,13 +109,16 @@ window.setPreviewPaused = (paused) => {
 // Theme Loading
 // ============================================================
 // Asks for the theme list until the server answers (during an app restart it's gone for a few seconds)
+// waiting a little longer each time, up to 5s
 async function fetchThemeFolders() {
+    let delay = 1000;
     while (true) {
         try {
             const res = await fetch(`${API}/themes.json`, { cache: "no-store" });
             if (res.ok) return await res.json();
         } catch (e) { }
-        await new Promise(resolve => setTimeout(resolve, 1000));
+        await new Promise(resolve => setTimeout(resolve, delay));
+        delay = Math.min(delay + 1000, 5000);
     }
 }
 
@@ -210,7 +213,7 @@ function setText(el, text) {
 // Progress Bar
 // ============================================================
 
-//The server only reports the position every few seconds, so we estimate the in between
+// The server only reports the position every few seconds, so we estimate the in between
 function estimatedPosition() {
     if (!isPlaying) return lastKnownPosition;
     return lastKnownPosition + (Date.now() - lastSyncTime) / 1000;
@@ -336,7 +339,7 @@ function setMarquee(id, text) {
     const span = el.firstElementChild;
     text = text ?? "";
 
-    if (span.dataset.text === text) return; //unchanged: don't restart the animation
+    if (span.dataset.text === text) return; // unchanged: don't restart the animation
     span.dataset.text = text;
 
     span.getAnimations().forEach(a => a.cancel());
@@ -346,7 +349,7 @@ function setMarquee(id, text) {
     if (span.offsetWidth > el.clientWidth) {                        // Too long for the box
         span.textContent = text + MARQUEE_GAP + text + MARQUEE_GAP;
 
-        //Theme settings: use them only if they're sensible numbers, otherwise the defaults
+        // Theme settings: use them only if they're sensible numbers, otherwise the defaults
         const speed = cssNumber("--marquee-speed", MARQUEE_SPEED, 0.1, 10000);
         const pause = cssNumber("--marquee-pause", MARQUEE_PAUSE, 0, 600);
         const scroll = (span.offsetWidth / 2) / speed;
@@ -385,7 +388,7 @@ function restartMarquees() {
 
 function applySpectrum(levels) {
     levels.forEach((target, i) => {
-        //rise instantly, fall gradually, so bars don't flicker
+        // rise instantly, fall gradually, so bars don't flicker
         eqLevels[i] = target > eqLevels[i]
             ? target
             : eqLevels[i] * EQ_FALL + target * (1 - EQ_FALL);
@@ -402,7 +405,7 @@ function applySpectrum(levels) {
 }
 
 function updateSpectrum() {
-    //skip the request if the theme doesn't include the equalizer
+    // skip the request if the theme doesn't include the equalizer
     if (!useSpectrum) return;
     if (window.__previewPaused) return;
     if (socketOpen) return;
@@ -410,7 +413,7 @@ function updateSpectrum() {
     fetch(`${API}/spectrum`)
         .then(response => response.json())
         .then(data => applySpectrum(data.levels))
-        .catch(() => { });   //ignore errors while the server restarts
+        .catch(() => { });   // ignore errors while the server restarts
 }
 
 let socket = null;
@@ -487,8 +490,8 @@ function showPopup(albumText) {
 
     let cardText = "";
     if (cfg.card === "album") cardText = albumText || "";
-    else if (cfg.card !== "none") cardText = cfg.card.replace(/^["']|["']$/g, "");      //strip quotes
-    stationEl.textContent = cardText;                                                   //textContent, not innerHTML
+    else if (cfg.card !== "none") cardText = cfg.card.replace(/^["']|["']$/g, "");      // strip quotes
+    stationEl.textContent = cardText;                                                   // textContent, not innerHTML
 
     const cardMs = cardText ? cfg.cardMs : 0;
     overlayEl.dataset.phase = cardText ? "station" : "track";
@@ -516,7 +519,7 @@ function start() {
     useSpectrum = getComputedStyle(eqEl).display !== "none" || cssSetting("--spectrum") === "1";
     if (useSpectrum) buildRing();
     useProgress = themeReads("--progress");
-    overlayEl.dataset.phase = PREVIEW ? "track" : (popupConfig().enabled ? "hidden" : "visible");     //always set a phase
+    overlayEl.dataset.phase = PREVIEW ? "track" : (popupConfig().enabled ? "hidden" : "visible");     // always set a phase
     setInterval(updateNowPlaying, NOWPLAYING_POLL_MS);
     setInterval(tickProgressBar, PROGRESS_TICK_MS);
     setInterval(updateSpectrum, SPECTRUM_POLL_MS);
