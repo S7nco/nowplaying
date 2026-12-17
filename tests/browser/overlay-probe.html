@@ -7,7 +7,11 @@
         (async () => {
             const sleep = ms => new Promise(r => setTimeout(r, ms));
             const folders = await (await fetch("/themes.json")).json();
-            const names = folders.flatMap(f => f.themes);
+            // ?part=2/4: only the second quarter of the themes, so the parts can run side by side
+            const [part, parts] = (new URLSearchParams(location.search).get("part") || "1/1").split("/").map(Number);
+            const all = folders.flatMap(f => f.themes);
+            const size = Math.ceil(all.length / parts);
+            const names = all.slice((part - 1) * size, part * size);
             const long = "A very long song title that keeps going and going so it has to scroll inside every theme box";
             const scenarios = [
                 [
@@ -193,7 +197,7 @@
 
             // Theme names in the address. Keys avoid differing only by case (PowerShell 5 can't read those)
             const names2 = {};
-            for (const [key, query] of [
+            for (const [key, query] of part > 1 ? [] : [
                 ["exact neon", "neon"],
                 ["upper NEON", "NEON"],
                 ["lower halloween", "halloween"],

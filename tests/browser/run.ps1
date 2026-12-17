@@ -49,11 +49,7 @@ if (-not $edge) { throw "Microsoft Edge wasn't found" }
 $settingsState = '{"settings":{"port":5000,"process_name":"AmpLibraryAgent.exe, spotify.exe","app_id_match":"applemusic, spotify","eq_floor_db":-82.0,"eq_ceil_db":-27.0,"eq_tilt_db":3.0,"tray_themes":["default"],"bind_address":"127.0.0.1","allowed_hosts":["desktop-abc.lan"]},"defaults":{"port":5000,"eq_floor_db":-73.0,"eq_ceil_db":-27.0,"eq_tilt_db":3.0},"restart_needed":false,"unknown":[],"problems":["app_id_match: test problem"],"error":null,"network_url":null}'
 $png = [Convert]::FromBase64String("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M/AAwAFAQH/ijAFJQAAAABJRU5ErkJggg==")
 $types = @{ ".css" = "text/css"; ".js" = "text/javascript"; ".ttf" = "font/ttf"; ".html" = "text/html"; ".ico" = "image/x-icon"; ".png" = "image/png"; ".jpg" = "image/jpeg" }
-$probe = New-Object Net.Sockets.TcpListener([Net.IPAddress]::Loopback, 0); $probe.Start(); $port = $probe.LocalEndpoint.Port; $probe.Stop()
-$listener = New-Object Net.HttpListener
-$listener.Prefixes.Add("http://localhost:$port/")
-$listener.Start()
-$script:pending = $listener.GetContextAsync()
+
 
 function Send-Bytes($c, $code, $type, [byte[]]$bytes) {
     $c.Response.StatusCode = $code
@@ -73,129 +69,175 @@ function Get-ThemeList($root) {
     ConvertTo-Json @($list) -Depth 4 -Compress
 }
 
-# Opens one page in Edge and serves it until the page posts its result to /__result
-function Invoke-Page($version, $path, [int]$failThemeList = 0, [switch]$refuseSettings, [switch]$liveStream, [switch]$saving, [string]$colorScheme) {
-    $root = $roots[$version]
-    $themeList = Get-ThemeList $root
-    $result = $null
-    $listCalls = 0
-    $savedFiles = @()
+# ---------- the pages ----------
+# Each page gets its own Edge and its own small server on its own port, so several can run at the same time.
+# The page that saves, renames and deletes gets its own copy of the files too, so the others never see its changes.
+function New-Page($key, $version, $path, [int]$failThemeList = 0, [switch]$refuseSettings, [switch]$liveStream, [switch]$saving, [string]$colorScheme) {
+    [pscustomobject]@{
+        key = $key; version = $version; path = $path; failThemeList = $failThemeList; refuseSettings = [bool]$refuseSettings
+        liveStream = [bool]$liveStream; saving = [bool]$saving; colorScheme = $colorScheme
+        root = $null; themeList = $null; listCalls = 0; result = $null; listener = $null; pending = $null; edge = $null; deadline = $null
+    }
+}
+
+function Start-Page($pg) {
+    $pg.root = $roots[$pg.version]
+    if ($pg.saving) {
+        $copy = Join-Path $work ("files-" + [guid]::NewGuid().ToString("N"))
+        Copy-Item -LiteralPath $pg.root $copy -Recurse
+        $pg.root = $copy
+    }
+    $pg.themeList = Get-ThemeList $pg.root
+    $probe = New-Object Net.Sockets.TcpListener([Net.IPAddress]::Loopback, 0); $probe.Start(); $port = $probe.LocalEndpoint.Port; $probe.Stop()
+    $pg.listener = New-Object Net.HttpListener
+    $pg.listener.Prefixes.Add("http://localhost:$port/")
+    $pg.listener.Start()
+    $pg.pending = $pg.listener.GetContextAsync()
     $edgeProfile = Join-Path $work ("edge-" + [guid]::NewGuid().ToString("N"))
     $edgeArgs = @("--headless=new", "--disable-gpu", "--no-first-run", "--log-level=3", "--window-size=1400,1000", "--user-data-dir=`"$edgeProfile`"")
     # the system setting pages see as prefers-color-scheme (0 is dark, 1 is light)
-    if ($colorScheme) { $edgeArgs += "--blink-settings=preferredColorScheme=$(if ($colorScheme -eq 'light') { 1 } else { 0 })" }
+    if ($pg.colorScheme) { $edgeArgs += "--blink-settings=preferredColorScheme=$(if ($pg.colorScheme -eq 'light') { 1 } else { 0 })" }
     # Edge's own log messages go to files, so they don't clutter the results
-    $edgeProcess = Start-Process $edge -PassThru -WindowStyle Hidden -RedirectStandardOutput "$edgeProfile.out.log" -RedirectStandardError "$edgeProfile.err.log" `
-        -ArgumentList ($edgeArgs + "http://localhost:$port$path")
-    $deadline = (Get-Date).AddSeconds(180)
-    while (-not $result -and (Get-Date) -lt $deadline) {
-        if (-not $script:pending.Wait(250)) { continue }
-        $c = $script:pending.Result
-        $script:pending = $listener.GetContextAsync()
-        $p = [Uri]::UnescapeDataString($c.Request.Url.AbsolutePath)
-        $page = { param($file, $inject, $where) ([IO.File]::ReadAllText((Join-Path $root $file))).Replace($where, $inject) }
-        switch -Regex ($p) {
-            # with the app's security rules (see guard.rs), so the editor can't rely on anything they block
-            '^/editor\.html$' {
-                $c.Response.Headers.Add("Content-Security-Policy", "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self' data:; connect-src 'self'; frame-src 'self'")
-                $editorProbe = if ($saving) { "save-probe.js" } else { "editor-probe.js" }
-                Send-Text $c 200 "text/html" (& $page "editor.html" "<script src=`"/__probe/$editorProbe`"></script></body>" '</body>'); break
+    $pg.edge = Start-Process $edge -PassThru -WindowStyle Hidden -RedirectStandardOutput "$edgeProfile.out.log" -RedirectStandardError "$edgeProfile.err.log" `
+        -ArgumentList ($edgeArgs + "http://localhost:$port$($pg.path)")
+    $pg.deadline = (Get-Date).AddSeconds(180)
+}
+
+function Stop-Page($pg) {
+    if ($pg.edge) { Stop-Process -Id $pg.edge.Id -Force -ErrorAction SilentlyContinue }
+    if ($pg.listener) { $pg.listener.Stop() }
+}
+
+# Answers one request from a page, like the app would
+function Invoke-Request($pg, $c) {
+    $root = $pg.root
+    $p = [Uri]::UnescapeDataString($c.Request.Url.AbsolutePath)
+    $page = { param($file, $inject, $where) ([IO.File]::ReadAllText((Join-Path $root $file))).Replace($where, $inject) }
+    switch -Regex ($p) {
+        # with the app's security rules (see guard.rs), so the editor can't rely on anything they block
+        '^/editor\.html$' {
+            $c.Response.Headers.Add("Content-Security-Policy", "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self' data:; connect-src 'self'; frame-src 'self'")
+            $editorProbe = if ($pg.saving) { "save-probe.js" } else { "editor-probe.js" }
+            Send-Text $c 200 "text/html" (& $page "editor.html" "<script src=`"/__probe/$editorProbe`"></script></body>" '</body>'); break
+        }
+        '^/__probe/(.+)$' { Send-Bytes $c 200 $types[[IO.Path]::GetExtension($Matches[1])] ([IO.File]::ReadAllBytes((Join-Path $probes $Matches[1]))); break }
+        '^/overlay\.html$' { 
+            # the editor's preview gets real song updates; the overlay checks get the stand-in, which blocks them
+            $inEditor = "$($c.Request.UrlReferrer)" -like "*/editor.html*"
+            $stub = if ($inEditor) { '<head>' } else { '<head><script src="/__probe/overlay-stub.js"></script>' }
+            Send-Text $c 200 "text/html" (& $page "overlay.html" $stub '<head>'); break
+        }
+        '^/gallery\.html$' { Send-Text $c 200 "text/html" (& $page "gallery.html" '<script src="/__probe/gallery-probe.js"></script></body>' '</body>'); break }
+        '^/settings\.html$' { Send-Text $c 200 "text/html" (& $page "settings.html" '<script src="/__probe/settings-probe.js"></script><script src="settings.js">' '<script src="settings.js">'); break }
+        '^/themes\.json$' { $pg.listCalls++; if ($pg.listCalls -le $pg.failThemeList) { Send-Text $c 500 "text/plain" "test failure" } else { Send-Text $c 200 "application/json" $pg.themeList }; break }
+        '^/nowplaying$' { 
+            # a live stream: no length (so no progress bar) and no cover
+            $song = if ($pg.liveStream) { '{"title":"Live Stream","artist":"Streamer","album":null,"artwork":null,"position":2950,"duration":0,"playing":true}' } else { '{"title":null}' }
+            Send-Text $c 200 "application/json" $song; break 
+        }
+        '^/spectrum$' { Send-Text $c 200 "application/json" '{"levels":[0,0,0,0,0,0,0,0]}'; break }
+        # renaming a custom theme: the same answers as the app (see editor.rs), in this run's temporary copy
+        '^/themes/custom/([^/]+)/rename$' {
+            $name = $Matches[1]
+            $newName = ((New-Object IO.StreamReader($c.Request.InputStream)).ReadToEnd() | ConvertFrom-Json).new_name
+            $file = "$root\themes\custom\$name.css"
+            $newFile = "$root\themes\custom\$newName.css"
+            $included = { param($n) Get-ChildItem "$root\themes" -Recurse -Filter *.css | Where-Object { $_.BaseName -eq $n -and $_.Directory.Name -ne "custom" } }
+            if ($c.Request.HttpMethod -ne "POST") { Send-Text $c 405 "text/plain" "" }
+            elseif ($name -notmatch '^[A-Za-z0-9_-]{1,64}$' -or $newName -notmatch '^[A-Za-z0-9_-]{1,64}$') { Send-Text $c 400 "text/plain" "Invalid theme name" }
+            elseif (& $included $name) { Send-Text $c 400 "text/plain" "`"$name`" is an included theme. You can't rename it" }
+            elseif (& $included $newName) { Send-Text $c 400 "text/plain" "`"$newName`" is the name of an included theme" }
+            elseif (-not (Test-Path -LiteralPath $file)) { Send-Text $c 404 "text/plain" "No custom theme called `"$name`" exists" }
+            elseif ($newName -match '^(con|prn|aux|nul|com[1-9]|lpt[1-9])$') { Send-Text $c 400 "text/plain" "`"$newName`" is a reserved device name" }
+            elseif (Test-Path -LiteralPath $newFile) { Send-Text $c 409 "text/plain" "A custom theme called `"$newName`" already exists" }
+            else {
+                Move-Item -LiteralPath $file $newFile
+                $pg.themeList = Get-ThemeList $root
+                Send-Text $c 200 "application/json" "{`"renamed`":`"$newName`"}"
             }
-            '^/__probe/(.+)$' { Send-Bytes $c 200 $types[[IO.Path]::GetExtension($Matches[1])] ([IO.File]::ReadAllBytes((Join-Path $probes $Matches[1]))); break }
-            '^/overlay\.html$' { 
-                # the editor's preview gets real song updates; the overlay checks get the stand-in, which blocks them
-                $inEditor = "$($c.Request.UrlReferrer)" -like "*/editor.html*"
-                $stub = if ($inEditor) { '<head>' } else { '<head><script src="/__probe/overlay-stub.js"></script>' }
-                Send-Text $c 200 "text/html" (& $page "overlay.html" $stub '<head>'); break
+            break
+        }
+        # deleting a custom theme: the same answers as the app (see editor.rs), in this run's temporary copy.
+        # Only .../delete: the theme files themselves (themes/custom/name.css) must still be served (0.5.0's first delete route blocked them)
+        '^/themes/custom/([^/]+)/delete$' {
+            $name = $Matches[1]
+            $file = "$root\themes\custom\$name.css"
+            if ($c.Request.HttpMethod -ne "POST") { Send-Text $c 405 "text/plain" "" }
+            elseif ($name -notmatch '^[A-Za-z0-9_-]{1,64}$') { Send-Text $c 400 "text/plain" "Invalid theme name" }
+            elseif (Get-ChildItem "$root\themes" -Recurse -Filter *.css | Where-Object { $_.BaseName -eq $name -and $_.Directory.Name -ne "custom" }) {
+                Send-Text $c 400 "text/plain" "`"$name`" is an included theme. You can't delete it"
             }
-            '^/gallery\.html$' { Send-Text $c 200 "text/html" (& $page "gallery.html" '<script src="/__probe/gallery-probe.js"></script></body>' '</body>'); break }
-            '^/settings\.html$' { Send-Text $c 200 "text/html" (& $page "settings.html" '<script src="/__probe/settings-probe.js"></script><script src="settings.js">' '<script src="settings.js">'); break }
-            '^/themes\.json$' { $listCalls++; if ($listCalls -le $failThemeList) { Send-Text $c 500 "text/plain" "test failure" } else { Send-Text $c 200 "application/json" $themeList }; break }
-            '^/nowplaying$' { 
-                # a live stream: no length (so no progress bar) and no cover
-                $song = if ($liveStream) { '{"title":"Live Stream","artist":"Streamer","album":null,"artwork":null,"position":2950,"duration":0,"playing":true}' } else { '{"title":null}' }
-                Send-Text $c 200 "application/json" $song; break 
+            elseif (-not (Test-Path -LiteralPath $file)) { Send-Text $c 404 "text/plain" "No custom theme called `"$name`" exists" }
+            else {
+                Remove-Item -LiteralPath $file
+                $pg.themeList = Get-ThemeList $root
+                Send-Text $c 200 "application/json" "{`"deleted`":`"$name`"}"
             }
-            '^/spectrum$' { Send-Text $c 200 "application/json" '{"levels":[0,0,0,0,0,0,0,0]}'; break }
-            # renaming a custom theme: the same answers as the app (see editor.rs), in this run's temporary copy
-            '^/themes/custom/([^/]+)/rename$' {
-                $name = $Matches[1]
-                $newName = ((New-Object IO.StreamReader($c.Request.InputStream)).ReadToEnd() | ConvertFrom-Json).new_name
-                $file = "$root\themes\custom\$name.css"
-                $newFile = "$root\themes\custom\$newName.css"
-                $included = { param($n) Get-ChildItem "$root\themes" -Recurse -Filter *.css | Where-Object { $_.BaseName -eq $n -and $_.Directory.Name -ne "custom" } }
-                if ($c.Request.HttpMethod -ne "POST") { Send-Text $c 405 "text/plain" "" }
-                elseif ($name -notmatch '^[A-Za-z0-9_-]{1,64}$' -or $newName -notmatch '^[A-Za-z0-9_-]{1,64}$') { Send-Text $c 400 "text/plain" "Invalid theme name" }
-                elseif (& $included $name) { Send-Text $c 400 "text/plain" "`"$name`" is an included theme. You can't rename it" }
-                elseif (& $included $newName) { Send-Text $c 400 "text/plain" "`"$newName`" is the name of an included theme" }
-                elseif (-not (Test-Path -LiteralPath $file)) { Send-Text $c 404 "text/plain" "No custom theme called `"$name`" exists" }
-                elseif ($newName -match '^(con|prn|aux|nul|com[1-9]|lpt[1-9])$') { Send-Text $c 400 "text/plain" "`"$newName`" is a reserved device name" }
-                elseif (Test-Path -LiteralPath $newFile) { Send-Text $c 409 "text/plain" "A custom theme called `"$newName`" already exists" }
-                else {
-                    Move-Item -LiteralPath $file $newFile
-                    $themeList = Get-ThemeList $root
-                    Send-Text $c 200 "application/json" "{`"renamed`":`"$newName`"}"
-                }
-                break
+            break
+        }
+        # saving a theme: the same answers as the app (see editor.rs), but into this run's temporary copy
+        '^/themes/custom$' {
+            $save = (New-Object IO.StreamReader($c.Request.InputStream)).ReadToEnd() | ConvertFrom-Json
+            $file = "$root\themes\custom\$($save.new_name).css"
+            $all = @(Get-ChildItem "$root\themes" -Recurse -Filter *.css)
+            if ($all | Where-Object { $_.BaseName -eq $save.new_name -and $_.Directory.Name -ne "custom" }) {
+                Send-Text $c 400 "text/plain" "`"$($save.new_name)`" is an included theme. Pick another name"
             }
-            # deleting a custom theme: the same answers as the app (see editor.rs), in this run's temporary copy.
-            # Only .../delete: the theme files themselves (themes/custom/name.css) must still be served (0.5.0's first delete route blocked them)
-            '^/themes/custom/([^/]+)/delete$' {
-                $name = $Matches[1]
-                $file = "$root\themes\custom\$name.css"
-                if ($c.Request.HttpMethod -ne "POST") { Send-Text $c 405 "text/plain" "" }
-                elseif ($name -notmatch '^[A-Za-z0-9_-]{1,64}$') { Send-Text $c 400 "text/plain" "Invalid theme name" }
-                elseif (Get-ChildItem "$root\themes" -Recurse -Filter *.css | Where-Object { $_.BaseName -eq $name -and $_.Directory.Name -ne "custom" }) {
-                    Send-Text $c 400 "text/plain" "`"$name`" is an included theme. You can't delete it"
-                }
-                elseif (-not (Test-Path -LiteralPath $file)) { Send-Text $c 404 "text/plain" "No custom theme called `"$name`" exists" }
-                else {
-                    Remove-Item -LiteralPath $file
-                    $themeList = Get-ThemeList $root
-                    Send-Text $c 200 "application/json" "{`"deleted`":`"$name`"}"
-                }
-                break
+            elseif ((Test-Path -LiteralPath $file) -and -not $save.overwrite) {
+                Send-Text $c 409 "text/plain" "Theme already exists"
             }
-            # saving a theme: the same answers as the app (see editor.rs), but into this run's temporary copy
-            '^/themes/custom$' {
-                $save = (New-Object IO.StreamReader($c.Request.InputStream)).ReadToEnd() | ConvertFrom-Json
-                $file = "$root\themes\custom\$($save.new_name).css"
-                $all = @(Get-ChildItem "$root\themes" -Recurse -Filter *.css)
-                if ($all | Where-Object { $_.BaseName -eq $save.new_name -and $_.Directory.Name -ne "custom" }) {
-                    Send-Text $c 400 "text/plain" "`"$($save.new_name)`" is an included theme. Pick another name"
-                }
-                elseif ((Test-Path -LiteralPath $file) -and -not $save.overwrite) {
-                    Send-Text $c 409 "text/plain" "Theme already exists"
-                }
-                else {
-                    $base = [IO.File]::ReadAllText(($all | Where-Object BaseName -eq $save.base | Select-Object -First 1).FullName)
-                    New-Item -ItemType Directory (Split-Path $file) -Force | Out-Null
-                    [IO.File]::WriteAllText($file, $base)
-                    $savedFiles += $file
-                    $themeList = Get-ThemeList $root
-                    Send-Text $c 200 "application/json" "{`"saved`":`"$($save.new_name)`"}"
-                }
-                break
+            else {
+                $base = [IO.File]::ReadAllText(($all | Where-Object BaseName -eq $save.base | Select-Object -First 1).FullName)
+                New-Item -ItemType Directory (Split-Path $file) -Force | Out-Null
+                [IO.File]::WriteAllText($file, $base)
+                $pg.themeList = Get-ThemeList $root
+                Send-Text $c 200 "application/json" "{`"saved`":`"$($save.new_name)`"}"
             }
-            '^/favorites' { Send-Text $c 200 "application/json" $(if ($p -eq "/favorites" -and $c.Request.HttpMethod -eq "GET") { '{"saved":true,"list":["neon","Halloween","blurred"]}' } else { '["neon","Halloween","blurred"]' }); break }
-            '^/settings$' { if ($refuseSettings) { Send-Text $c 403 "text/plain" "Settings are only available on the PC running Now Playing" } else { Send-Text $c 200 "application/json" $settingsState }; break }
-            '^/players/detected$' { Send-Text $c 200 "application/json" '[{"id":"AppleInc.AppleMusicWin_x!App","playing":true,"known":true}]'; break }
-            '^/startup$' { Send-Text $c 200 "application/json" '{"enabled":true,"other_copy":false,"blocked":false,"can_enable":true}'; break }
-            '^/cover-' { Send-Bytes $c 200 "image/png" $png; break }
-            '^/__result$' { $result = (New-Object IO.StreamReader($c.Request.InputStream)).ReadToEnd(); Send-Text $c 204 $null ""; break }
-            default {
-                $file = [IO.Path]::GetFullPath((Join-Path $root ($p.TrimStart("/").Replace("/", "\"))))
-                if ($file.StartsWith($root) -and (Test-Path -LiteralPath $file -PathType Leaf)) { Send-Bytes $c 200 $types[[IO.Path]::GetExtension($file)] ([IO.File]::ReadAllBytes($file)) }
-                else { Send-Text $c 404 "text/plain" "" }
+            break
+        }
+        '^/favorites' { Send-Text $c 200 "application/json" $(if ($p -eq "/favorites" -and $c.Request.HttpMethod -eq "GET") { '{"saved":true,"list":["neon","Halloween","blurred"]}' } else { '["neon","Halloween","blurred"]' }); break }
+        '^/settings$' { if ($pg.refuseSettings) { Send-Text $c 403 "text/plain" "Settings are only available on the PC running Now Playing" } else { Send-Text $c 200 "application/json" $settingsState }; break }
+        '^/players/detected$' { Send-Text $c 200 "application/json" '[{"id":"AppleInc.AppleMusicWin_x!App","playing":true,"known":true}]'; break }
+        '^/startup$' { Send-Text $c 200 "application/json" '{"enabled":true,"other_copy":false,"blocked":false,"can_enable":true}'; break }
+        '^/cover-' { Send-Bytes $c 200 "image/png" $png; break }
+        '^/__result$' { $pg.result = (New-Object IO.StreamReader($c.Request.InputStream)).ReadToEnd(); Send-Text $c 204 $null ""; break }
+        default {
+            $file = [IO.Path]::GetFullPath((Join-Path $root ($p.TrimStart("/").Replace("/", "\"))))
+            if ($file.StartsWith($root) -and (Test-Path -LiteralPath $file -PathType Leaf)) { Send-Bytes $c 200 $types[[IO.Path]::GetExtension($file)] ([IO.File]::ReadAllBytes($file)) }
+            else { Send-Text $c 404 "text/plain" "" }
+        }
+    }
+}
+
+# Runs the pages, a few at a time (longest first), until each has posted its result to /__result
+function Invoke-Pages($pages, [int]$atOnce) {
+    $waiting = [Collections.Generic.Queue[object]]::new([object[]]$pages)
+    $running = [Collections.Generic.List[object]]::new()
+    try {
+        while ($waiting.Count -or $running.Count) {
+            while ($running.Count -lt $atOnce -and $waiting.Count) {
+                $pg = $waiting.Dequeue()
+                Start-Page $pg
+                $running.Add($pg)
+            }
+            [void][Threading.Tasks.Task]::WaitAny([Threading.Tasks.Task[]]@($running | ForEach-Object pending), 250)
+            foreach ($pg in @($running)) {
+                while (-not $pg.result -and $pg.pending.IsCompleted) {
+                    $c = $pg.pending.Result
+                    $pg.pending = $pg.listener.GetContextAsync()
+                    Invoke-Request $pg $c
+                }
+                if ($pg.result) {
+                    Stop-Page $pg
+                    [void]$running.Remove($pg)
+                }
+                elseif ((Get-Date) -gt $pg.deadline) { throw "$($pg.version) $($pg.path) didn't finish within 3 minutes" }
             }
         }
     }
-    Stop-Process -Id $edgeProcess.Id -Force -ErrorAction SilentlyContinue
-    Start-Sleep -Milliseconds 400
-    Remove-Item $edgeProfile -Recurse -Force -ErrorAction SilentlyContinue
-    $savedFiles | Select-Object -Unique | Remove-Item -ErrorAction SilentlyContinue
-    if (-not $result) { throw "$version $path didn't finish within 3 minutes" }
-    $result | ConvertFrom-Json
+    finally {
+        foreach ($pg in $running) { Stop-Page $pg }
+    }
 }
 
 Write-Host "Comparing $Baseline with your current files..."
@@ -210,6 +252,8 @@ $cacheFile = Join-Path $cacheDir (("baseline-$commit-$testHash.json") -replace '
 $hasSettings = Test-Path (Join-Path $roots.baseline "settings.html")
 $hasEditor = Test-Path (Join-Path $roots.baseline "editor.html")
 $runs = @{}
+$pages = @()
+$overlayParts = 4
 foreach ($v in "baseline", "current") {
     if ($v -eq "baseline" -and (Test-Path -LiteralPath $cacheFile)) {
         try {
@@ -221,36 +265,56 @@ foreach ($v in "baseline", "current") {
             Write-Host "  baseline: the saved results couldn't be read, running it again"
         }
     }
-    Write-Host "  $v`: overlays" -NoNewline
-    $r = @{ overlay = Invoke-Page $v "/__probe/overlay-probe.html" }
-    Write-Host ", gallery" -NoNewline
-    $r.gallery = Invoke-Page $v "/gallery.html"
-    $r.galleryHash = Invoke-Page $v "/gallery.html#HALLOWEEN"
-    if ($v -eq "current" -or $hasSettings) { Write-Host ", settings" -NoNewline; $r.settings = Invoke-Page $v "/settings.html" }
-    if ($v -eq "current" -or $hasEditor) { Write-Host ", editor" -NoNewline; $r.editor = Invoke-Page $v "/editor.html" }
-    if ($v -eq "current") { $r.editorLive = Invoke-Page $v "/editor.html" -liveStream }
-    if ($v -eq "current") { Write-Host ", saving" -NoNewline; $r.saving = Invoke-Page $v "/editor.html" -saving }
-    if ($v -eq "current") { $r.refused = Invoke-Page $v "/settings.html?refused" -refuseSettings }
-    if ($v -eq "current") { Write-Host ", hidden tab" -NoNewline; $r.hidden = Invoke-Page $v "/settings.html?hidden" }
-    if ($v -eq "current") { Write-Host ", theme retry" -NoNewline; $r.retry = Invoke-Page $v "/__probe/retry-probe.html" 2 }
+    $runs[$v] = @{}
+    # the 32 themes take longest, so they're checked in parts that run side by side
+    foreach ($n in 1..$overlayParts) { $pages += New-Page "overlay $n" $v "/__probe/overlay-probe.html?part=$n/$overlayParts" }
+    $pages += New-Page gallery $v "/gallery.html"
+    $pages += New-Page galleryHash $v "/gallery.html#HALLOWEEN"
+    if ($v -eq "current" -or $hasSettings) { $pages += New-Page settings $v "/settings.html" }
+    if ($v -eq "current" -or $hasEditor) { $pages += New-Page editor $v "/editor.html" }
     if ($v -eq "current") {
-        Write-Host ", light and dark" -NoNewline
-        $r.light = Invoke-Page $v "/__probe/colors-probe.html" -colorScheme light
-        $r.dark = Invoke-Page $v "/__probe/colors-probe.html" -colorScheme dark
+        $pages += New-Page editorLive $v "/editor.html" -liveStream
+        $pages += New-Page saving $v "/editor.html" -saving
+        $pages += New-Page refused $v "/settings.html?refused" -refuseSettings
+        $pages += New-Page hidden $v "/settings.html?hidden"
+        $pages += New-Page retry $v "/__probe/retry-probe.html" 2
+        $pages += New-Page light $v "/__probe/colors-probe.html" -colorScheme light
+        $pages += New-Page dark $v "/__probe/colors-probe.html" -colorScheme dark
     }
-    Write-Host ""
-    $runs[$v] = $r
-    if ($v -eq "baseline") {
-        try {
-            New-Item -ItemType Directory $cacheDir -Force | Out-Null
-            $r | ConvertTo-Json -Depth 10 -Compress | Set-Content -LiteralPath $cacheFile -Encoding UTF8
-        }
-        catch {
-            Write-Host "  (couldn't save the baseline results: $($_.Exception.Message))"
-        }
+    $names = @($pages | Where-Object version -eq $v | ForEach-Object key) -join ", "
+    Write-Host "  $v`: $names"
+}
+# The slowest pages start first, so the run takes about as long as the slowest one
+$slow = @{ saving = 0; hidden = 1; gallery = 2; settings = 3 }
+$pages = @($pages | Sort-Object { if ($_.key -like "overlay *") { 0 } elseif ($slow.ContainsKey($_.key)) { 1 + $slow[$_.key] } else { 9 } }, { [array]::IndexOf($pages, $_) })
+$atOnce = [Math]::Max(2, [Math]::Min(6, [Environment]::ProcessorCount - 1))
+$clock = [Diagnostics.Stopwatch]::StartNew()
+Invoke-Pages $pages $atOnce
+Write-Host ("  {0} pages, {1} at a time, in {2:n0} s" -f $pages.Count, $atOnce, $clock.Elapsed.TotalSeconds)
+foreach ($pg in $pages) { $runs[$pg.version][$pg.key] = $pg.result | ConvertFrom-Json }
+# the overlay parts back into one result, themes in their usual order
+foreach ($v in @($runs.Keys)) {
+    if ($runs[$v] -isnot [hashtable]) { continue }   # saved from an earlier run: already one
+    $themes = [ordered]@{}; $energy = [ordered]@{}
+    $themeNames = $runs[$v]["overlay 1"].themeNames
+    foreach ($n in 1..$overlayParts) {
+        $one = $runs[$v]["overlay $n"]
+        foreach ($row in $one.themes.PSObject.Properties) { $themes[$row.Name] = $row.Value }
+        foreach ($row in $one.energyVars.PSObject.Properties) { $energy[$row.Name] = $row.Value }
+        $runs[$v].Remove("overlay $n")
+    }
+    $runs[$v].overlay = [pscustomobject]@{ themes = [pscustomobject]$themes; energyVars = [pscustomobject]$energy; themeNames = $themeNames }
+}
+if ($runs.baseline -is [hashtable]) {
+    try {
+        New-Item -ItemType Directory $cacheDir -Force | Out-Null
+        $runs.baseline | ConvertTo-Json -Depth 10 -Compress | Set-Content -LiteralPath $cacheFile -Encoding UTF8
+    }
+    catch {
+        Write-Host "  (couldn't save the baseline results: $($_.Exception.Message))"
     }
 }
-$listener.Stop()
+Start-Sleep -Milliseconds 500   # Edge lets go of its files a moment after it's stopped
 Remove-Item $work -Recurse -Force -ErrorAction SilentlyContinue
 
 # ---------- 1. checks: must always be true ----------
