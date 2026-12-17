@@ -1,15 +1,20 @@
 // Runs on editor.html: uses the controls the way a person would, then records what the preview shows
 (async () => {
     const sleep = ms => new Promise(r => setTimeout(r, ms));
-    const errors = [], blocked = [];
+    const errors = [],
+        blocked = [];
     window.addEventListener("error", e => errors.push(e.message));
     // the editor runs under the app's security rules here, so anything they'd block shows up
     document.addEventListener("securitypolicyviolation", e => blocked.push(e.violatedDirective));
 
     const ids = () => [...document.querySelectorAll(".control")].map(c => c.dataset.id);
-    const ready = async () => { for (let i = 0; i < 300 && !ids().length; i++) await sleep(50); await sleep(300); };
+    const ready = async () => {
+        for (let i = 0; i < 300 && !ids().length; i++) await sleep(50);
+        await sleep(300);
+    };
     const frame = () => document.querySelector("#stage iframe");
-    const css = (selector, property) => frame().contentWindow.getComputedStyle(frame().contentDocument.querySelector(selector))[property];
+    const css = (selector, property) =>
+        frame().contentWindow.getComputedStyle(frame().contentDocument.querySelector(selector))[property];
     const box = (id, selector) => document.querySelector(`.control[data-id="${id}"] ${selector}`);
     const enter = (input, value) => {
         input.value = value;
@@ -27,7 +32,10 @@
 
     // a whole drag is one step
     const slider = box("titleSize", "input[type=range]");
-    for (const v of [20, 30, 40]) { slider.value = v; slider.dispatchEvent(new Event("input")); }
+    for (const v of [20, 30, 40]) {
+        slider.value = v;
+        slider.dispatchEvent(new Event("input"));
+    }
     slider.dispatchEvent(new Event("change"));
     r.dragged = css("#title", "fontSize");
     key("z");
@@ -49,7 +57,14 @@
     const leaving = () => !window.dispatchEvent(new Event("beforeunload", { cancelable: true }));
     r.warnsBeforeCopy = leaving();
     let copied = "";
-    Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText: async text => { copied = text; } } });
+    Object.defineProperty(navigator, "clipboard", {
+        configurable: true,
+        value: {
+            writeText: async text => {
+                copied = text;
+            },
+        },
+    });
     document.getElementById("copyCss").click();
     await sleep(800);
     r.warnsAfterCopy = leaving();

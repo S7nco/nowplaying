@@ -1,6 +1,6 @@
 // Runs before settings.js: records what the page shows and what it saves
 window.__puts = [];
-window.__asked = [];   // every address the page asks for, to see what runs while the tab is hidden
+window.__asked = []; // every address the page asks for, to see what runs while the tab is hidden
 const realFetch = window.fetch;
 window.fetch = (url, options = {}) => {
     if (options.method === "PUT") __puts.push(String(url) + " " + options.body);
@@ -14,20 +14,34 @@ window.WebSocket = class {
     constructor() {
         this.state = "connecting";
         __sockets.push(this);
-        setTimeout(() => { if (this.state === "connecting") { this.state = "open"; this.onopen && this.onopen(); } }, 0);
+        setTimeout(() => {
+            if (this.state === "connecting") {
+                this.state = "open";
+                this.onopen && this.onopen();
+            }
+        }, 0);
     }
     close() {
         if (this.state === "closed" || this.state === "closing") return;
         this.state = "closing";
-        setTimeout(() => { this.state = "closed"; this.onclose && this.onclose(); }, 50);
+        setTimeout(() => {
+            this.state = "closed";
+            this.onclose && this.onclose();
+        }, 50);
     }
 };
 const openSockets = () => __sockets.filter(s => s.state === "open" || s.state === "connecting").length;
 // The tab's visibility, which the probe switches
 let fakeHidden = false;
 Object.defineProperty(document, "hidden", { configurable: true, get: () => fakeHidden });
-Object.defineProperty(document, "visibilityState", { configurable: true, get: () => fakeHidden ? "hidden" : "visible" });
-const setHidden = hidden => { fakeHidden = hidden; document.dispatchEvent(new Event("visibilitychange")); };
+Object.defineProperty(document, "visibilityState", {
+    configurable: true,
+    get: () => (fakeHidden ? "hidden" : "visible"),
+});
+const setHidden = hidden => {
+    fakeHidden = hidden;
+    document.dispatchEvent(new Event("visibilitychange"));
+};
 const probeErrors = [];
 window.addEventListener("error", e => probeErrors.push(e.message));
 
@@ -37,11 +51,12 @@ window.addEventListener("error", e => probeErrors.push(e.message));
     // Opened from another device: the server refuses the settings, so only record what's shown
     if (location.search.includes("refused")) {
         await realFetch("/__result", {
-            method: "POST", body: JSON.stringify({
+            method: "POST",
+            body: JSON.stringify({
                 notice: document.getElementById("notice").textContent,
                 panelsShown: [...document.querySelectorAll(".panel")].filter(p => !p.hidden).length,
                 errors: probeErrors.join("; "),
-            })
+            }),
         });
         return;
     }
@@ -53,7 +68,7 @@ window.addEventListener("error", e => probeErrors.push(e.message));
         setHidden(true);
         __asked.length = 0;
         const madeBefore = __sockets.length;
-        await sleep(5500);   // longer than every timer on the page
+        await sleep(5500); // longer than every timer on the page
         r.whileHidden = `asked: ${__asked.join(",") || "nothing"} / open sockets: ${openSockets()} / new sockets: ${__sockets.length - madeBefore}`;
 
         __asked.length = 0;
@@ -64,8 +79,8 @@ window.addEventListener("error", e => probeErrors.push(e.message));
         // hidden and shown again before the old connection has finished closing
         setHidden(true);
         setHidden(false);
-        __asked.length = 0;   // what the switch itself asks for is fine; only what follows counts
-        await sleep(2500);   // past the 2-second reconnect
+        __asked.length = 0; // what the switch itself asks for is fine; only what follows counts
+        await sleep(2500); // past the 2-second reconnect
         r.quickSwitch = `open sockets: ${openSockets()} / levels asked: ${count(__asked, "/spectrum")}`;
         r.errors = probeErrors.join("; ");
         await realFetch("/__result", { method: "POST", body: JSON.stringify(r) });
@@ -73,9 +88,15 @@ window.addEventListener("error", e => probeErrors.push(e.message));
     }
     const val = id => document.getElementById(id)?.value;
     const r = {
-        sliders: ["eq_floor_db", "eq_ceil_db", "eq_tilt_db"].map(id => val(id) + " " + document.getElementById(id).nextElementSibling.textContent).join(" | "),
-        players: [...document.querySelectorAll(".player")].map(p => [...p.querySelectorAll("input")].map(i => i.value).join("=")).join(", "),
-        bind: [...document.querySelectorAll("input[name=bind]")].map(i => (i.checked ? "[x]" : "[ ]") + (i.value || "custom")).join(" "),
+        sliders: ["eq_floor_db", "eq_ceil_db", "eq_tilt_db"]
+            .map(id => val(id) + " " + document.getElementById(id).nextElementSibling.textContent)
+            .join(" | "),
+        players: [...document.querySelectorAll(".player")]
+            .map(p => [...p.querySelectorAll("input")].map(i => i.value).join("="))
+            .join(", "),
+        bind: [...document.querySelectorAll("input[name=bind]")]
+            .map(i => (i.checked ? "[x]" : "[ ]") + (i.value || "custom"))
+            .join(" "),
         port: val("port"),
         hosts: [...document.querySelectorAll(".host input")].map(i => i.value).join(","),
         restartBox: !document.getElementById("restart-box").hidden,
@@ -85,7 +106,11 @@ window.addEventListener("error", e => probeErrors.push(e.message));
     };
 
     // Move two sliders quickly: both must be saved (0.3.0 saved only the last one)
-    const move = (id, v) => { const i = document.getElementById(id); i.value = v; i.dispatchEvent(new Event("input")); };
+    const move = (id, v) => {
+        const i = document.getElementById(id);
+        i.value = v;
+        i.dispatchEvent(new Event("input"));
+    };
     move("eq_ceil_db", -20);
     await sleep(50);
     move("eq_floor_db", -90);

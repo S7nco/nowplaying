@@ -9,7 +9,10 @@
     // gallery.html#name: only record which theme opened
     if (location.hash) {
         await sleep(1500);
-        await fetch("/__result", { method: "POST", body: JSON.stringify({ opened: document.querySelector("dialog.big h2")?.textContent || "(nothing)" }) });
+        await fetch("/__result", {
+            method: "POST",
+            body: JSON.stringify({ opened: document.querySelector("dialog.big h2")?.textContent || "(nothing)" }),
+        });
         return;
     }
 
@@ -23,13 +26,12 @@
         cardOrder: cards("#sections .card"),
     };
 
-
     // The test copy has no custom themes, like a fresh install: that section must say how to make one
     // (0.4.2 said "No results found.", though nothing was searched)
     const customTitle = [...document.querySelectorAll("#sections h2")].find(h => h.textContent.startsWith("Custom"));
     const afterTitle = customTitle?.nextElementSibling;
     r.emptyCustom = afterTitle?.classList.contains("empty") ? afterTitle.textContent : "(no message)";
-    
+
     const card = document.querySelector("#sections .card");
     r.customize = card.querySelector(".customize")?.getAttribute("href") === "editor.html#" + card.dataset.name;
     const link = document.getElementById("settingsLink");
@@ -57,7 +59,7 @@
     await sleep(300);
 
     // Copy URL clicked twice quickly must go back to "Copy URL" (0.3.1 stayed on "Copied!")
-    Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText: async () => { } } });
+    Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText: async () => {} } });
     const copyButton = document.querySelector("#sections .copy");
     copyButton.click();
     await sleep(600);
@@ -76,7 +78,7 @@
     document.execCommand = () => {
         const e = document.activeElement;
         focused = (e ? e.tagName : "nothing") + (e && e.closest("dialog") ? " in the view" : " behind the view");
-        return false;   // as if the browser refused
+        return false; // as if the browser refused
     };
     document.querySelector("#sections .view").click();
     await sleep(500);

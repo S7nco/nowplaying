@@ -1,11 +1,15 @@
 // Theme gallery page script (gallery.html)
 
-const LABELS = name => name.split(/[-_]/).map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(" ");
+const LABELS = name =>
+    name
+        .split(/[-_]/)
+        .map(w => w.charAt(0).toUpperCase() + w.slice(1))
+        .join(" ");
 let themes = [];
 
 // Gallery shows examples first and custom last
 function galleryOrder() {
-    const rank = n => n === "examples" ? 0 : n === "custom" ? 2 : 1;
+    const rank = n => (n === "examples" ? 0 : n === "custom" ? 2 : 1);
     return [...themes].sort((a, b) => rank(a.name) - rank(b.name));
 }
 
@@ -34,36 +38,42 @@ let filter = "all";
 
 const FAV_KEY = "nowplaying-favorites";
 let favorites = new Set();
-try { favorites = new Set(JSON.parse(localStorage.getItem(FAV_KEY) || "[]")); } catch (e) { }
+try {
+    favorites = new Set(JSON.parse(localStorage.getItem(FAV_KEY) || "[]"));
+} catch (e) {}
 
 // Adds or removes one theme on the server, then shows the server's full list,
 // which also picks up anything another gallery tab changed
 function saveFavorite(name, on) {
-    try { localStorage.setItem(FAV_KEY, JSON.stringify([...favorites])); } catch (e) { }
+    try {
+        localStorage.setItem(FAV_KEY, JSON.stringify([...favorites]));
+    } catch (e) {}
     fetch("/favorites/" + encodeURIComponent(name), { method: on ? "PUT" : "DELETE" })
-        .then(r => r.ok ? r.json() : Promise.reject())
+        .then(r => (r.ok ? r.json() : Promise.reject()))
         .then(applyServerFavorites)
-        .catch(() => refreshFavorites());   // refused (e.g. from another device): show the server's list again
+        .catch(() => refreshFavorites()); // refused (e.g. from another device): show the server's list again
 }
 
 // Replaces this tab's favorites with the server's list and redraws the stars
 function applyServerFavorites(list) {
     favorites = new Set(list);
-    try { localStorage.setItem(FAV_KEY, JSON.stringify(list)); } catch (e) { }
-    document.querySelectorAll(".fav").forEach(b =>
-        styleStar(b, favorites.has(b.dataset.name))
-    );
+    try {
+        localStorage.setItem(FAV_KEY, JSON.stringify(list));
+    } catch (e) {}
+    document.querySelectorAll(".fav").forEach(b => styleStar(b, favorites.has(b.dataset.name)));
     renderFavorites();
     updateCount();
 }
 
 function saveFavorites() {
-    try { localStorage.setItem(FAV_KEY, JSON.stringify([...favorites])); } catch (e) { }
+    try {
+        localStorage.setItem(FAV_KEY, JSON.stringify([...favorites]));
+    } catch (e) {}
     fetch("/favorites", {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify([...favorites]),
-    }).catch(() => { });
+    }).catch(() => {});
 }
 
 async function loadFavorites() {
@@ -73,7 +83,9 @@ async function loadFavorites() {
         if (state.saved) {
             // there is a saved favorites.json: the server's list is the truth
             favorites = new Set(state.list);
-            try { localStorage.setItem(FAV_KEY, JSON.stringify(state.list)); } catch (e) { }
+            try {
+                localStorage.setItem(FAV_KEY, JSON.stringify(state.list));
+            } catch (e) {}
         } else if (favorites.size > 0) {
             // no saved file (fresh folder): this browser's stars go up to the server
             saveFavorites();
@@ -81,7 +93,7 @@ async function loadFavorites() {
             // nothing anywhere: show the default list from config.toml
             favorites = new Set(state.list);
         }
-    } catch { }
+    } catch {}
 }
 
 // Coming back to this tab or window: pick up stars changed in another tab or browser
@@ -92,7 +104,7 @@ async function refreshFavorites() {
         if (!state.saved) return; // nothing saved yet: keep what this tab shows
         const same = state.list.length === favorites.size && state.list.every(n => favorites.has(n));
         if (!same) applyServerFavorites(state.list);
-    } catch { }
+    } catch {}
 }
 document.addEventListener("visibilitychange", () => {
     if (document.visibilityState === "visible") refreshFavorites();
@@ -107,7 +119,8 @@ function styleStar(button, on) {
 
 function toggleFavorite(name) {
     const on = !favorites.has(name);
-    if (on) favorites.add(name); else favorites.delete(name);
+    if (on) favorites.add(name);
+    else favorites.delete(name);
     saveFavorite(name, on);
     // update every star for this theme (its card, the favorites copy, the enlarged view)
     document.querySelectorAll(".fav").forEach(b => {
@@ -131,10 +144,13 @@ function copy(text, button) {
         button.textContent = label;
         button.classList.toggle("done", worked);
         button.classList.toggle("failed", !worked);
-        button.copyTimer = setTimeout(() => {
-            button.textContent = button.dataset.label;
-            button.classList.remove("done", "failed");
-        }, worked ? 1200 : 2500);
+        button.copyTimer = setTimeout(
+            () => {
+                button.textContent = button.dataset.label;
+                button.classList.remove("done", "failed");
+            },
+            worked ? 1200 : 2500,
+        );
     };
     const finish = worked => {
         show(worked ? "Copied!" : "Couldn't copy", worked);
@@ -142,7 +158,10 @@ function copy(text, button) {
         if (!worked) button.closest("dialog")?.querySelector(".big-url")?.select();
     };
     if (navigator.clipboard) {
-        navigator.clipboard.writeText(text).then(() => finish(true)).catch(() => finish(fallbackCopy(text, button)));
+        navigator.clipboard
+            .writeText(text)
+            .then(() => finish(true))
+            .catch(() => finish(fallbackCopy(text, button)));
     } else {
         finish(fallbackCopy(text, button)); // plain http from another device has no clipboard API
     }
@@ -159,7 +178,11 @@ function fallbackCopy(text, button) {
     box.focus();
     box.select();
     let worked = false;
-    try { worked = document.execCommand("copy"); } catch { /* refused */ }
+    try {
+        worked = document.execCommand("copy");
+    } catch {
+        /* refused */
+    }
     box.remove();
     return worked;
 }
@@ -214,11 +237,17 @@ function makeCard(name) {
 
     const size = el("span", { className: "tag size", title: "Width × Height for the OBS browser source" });
 
-    const card = el("div", { className: "card" },
+    const card = el(
+        "div",
+        { className: "card" },
         view,
-        el("div", { className: "row" },
+        el(
+            "div",
+            { className: "row" },
             el("span", { className: "name" }, label),
-            el("div", { className: "action" },
+            el(
+                "div",
+                { className: "action" },
                 star,
                 el("a", { className: "open", href: themeUrl(name), target: "_blank", rel: "noopener" }, "Open"),
                 copyBtn,
@@ -239,7 +268,8 @@ function allThemeNames() {
 
 // Alphabetical, ignoring capitals (the same order as the tray menu)
 function byName(a, b) {
-    const x = a.toLowerCase(), y = b.toLowerCase();
+    const x = a.toLowerCase(),
+        y = b.toLowerCase();
     return x < y ? -1 : x > y ? 1 : 0;
 }
 
@@ -251,13 +281,16 @@ function searchQuery() {
 // Tag Filters
 // ======================================
 
-const themeTags = new Map();    // theme name -> its tags, filled in by scanTags
-const activeTags = new Set();   // the tag chips that are on
+const themeTags = new Map(); // theme name -> its tags, filled in by scanTags
+const activeTags = new Set(); // the tag chips that are on
 const tagBar = document.getElementById("tagFilters");
 
 // "radio-tuner" and "Radio Tuner" both become "radio tuner", so a search can use either
 function searchable(text) {
-    return text.toLowerCase().replace(/[-_\s]+/g, " ").trim();
+    return text
+        .toLowerCase()
+        .replace(/[-_\s]+/g, " ")
+        .trim();
 }
 
 // Does this theme fit the search box and every selected tag?
@@ -276,16 +309,22 @@ function scanTheme(name) {
         const finish = () => {
             clearTimeout(timer);
             let tags = [];
-            try { tags = readTags(frame); } catch { }
+            try {
+                tags = readTags(frame);
+            } catch {}
             frame.remove();
             resolve(tags);
         };
         const timer = setTimeout(finish, 4000);
-        frame.addEventListener("load", () => {
-            const win = frame.contentWindow;
-            if (win.overlayReady) finish();
-            else win.addEventListener("overlay-ready", finish, { once: true });
-        }, { once: true });
+        frame.addEventListener(
+            "load",
+            () => {
+                const win = frame.contentWindow;
+                if (win.overlayReady) finish();
+                else win.addEventListener("overlay-ready", finish, { once: true });
+            },
+            { once: true },
+        );
         document.body.appendChild(frame);
     });
 }
@@ -294,8 +333,9 @@ function scanTheme(name) {
 async function scanTags() {
     const names = [...new Set(allThemeNames())];
     for (let i = 0; i < names.length; i++) {
-        tagBar.replaceChildren(el("span", { className: "tag-status" },
-            `Checking themes for filters: ${i + 1} of ${names.length}`));
+        tagBar.replaceChildren(
+            el("span", { className: "tag-status" }, `Checking themes for filters: ${i + 1} of ${names.length}`),
+        );
         themeTags.set(names[i], await scanTheme(names[i]));
     }
     showTagChips();
@@ -312,7 +352,8 @@ function showTagChips() {
         const chip = el("button", { className: "chip" }, tag, el("span", { className: "n" }, counts.get(tag)));
         chip.setAttribute("aria-pressed", "false");
         chip.addEventListener("click", () => {
-            if (activeTags.has(tag)) activeTags.delete(tag); else activeTags.add(tag);
+            if (activeTags.has(tag)) activeTags.delete(tag);
+            else activeTags.add(tag);
             chip.classList.toggle("on", activeTags.has(tag));
             chip.setAttribute("aria-pressed", activeTags.has(tag));
             clear.hidden = activeTags.size === 0;
@@ -338,9 +379,10 @@ function showTagChips() {
 function renderFavorites(rebuild = false) {
     const box = document.getElementById("favorites");
     const known = allThemeNames();
-    const wanted = (filter === "all" || filter === "favorites")
-        ? [...favorites].filter(n => known.includes(n) && matches(n)).sort(byName)
-        : [];
+    const wanted =
+        filter === "all" || filter === "favorites"
+            ? [...favorites].filter(n => known.includes(n) && matches(n)).sort(byName)
+            : [];
 
     if (rebuild || wanted.length === 0) clearViews(box);
 
@@ -348,9 +390,8 @@ function renderFavorites(rebuild = false) {
         if (filter === "favorites") {
             const note = document.createElement("div");
             note.className = "empty";
-            note.textContent = favorites.size === 0
-                ? "No favorites yet. Click the ☆ on a theme to add it here."
-                : "No themes found.";
+            note.textContent =
+                favorites.size === 0 ? "No favorites yet. Click the ☆ on a theme to add it here." : "No themes found.";
             box.appendChild(note);
         }
         return;
@@ -412,9 +453,10 @@ function render() {
         if (names.length === 0) {
             const note = document.createElement("div");
             note.className = "empty";
-            note.textContent = group === "custom"
-                ? "No custom themes yet. Open a theme in the Editor and use Save As."
-                : "No themes in this folder yet.";
+            note.textContent =
+                group === "custom"
+                    ? "No custom themes yet. Open a theme in the Editor and use Save As."
+                    : "No themes in this folder yet.";
             sections.appendChild(note);
             continue;
         }
@@ -459,16 +501,18 @@ const BG_KEY = "nowplaying-gallery-bg";
 
 function setPreviewBg(name) {
     document.body.dataset.bg = name;
-    document.querySelectorAll(".sw").forEach(c =>
-        c.classList.toggle("on", c.dataset.bg === name));
-    try { localStorage.setItem(BG_KEY, name); } catch (e) { }
+    document.querySelectorAll(".sw").forEach(c => c.classList.toggle("on", c.dataset.bg === name));
+    try {
+        localStorage.setItem(BG_KEY, name);
+    } catch (e) {}
 }
 
-document.querySelectorAll(".sw").forEach(chip =>
-    chip.addEventListener("click", () => setPreviewBg(chip.dataset.bg)));
+document.querySelectorAll(".sw").forEach(chip => chip.addEventListener("click", () => setPreviewBg(chip.dataset.bg)));
 
 let savedBg = "dark";
-try { savedBg = localStorage.getItem(BG_KEY) || "dark"; } catch (e) { }
+try {
+    savedBg = localStorage.getItem(BG_KEY) || "dark";
+} catch (e) {}
 setPreviewBg(savedBg);
 
 // =================================
@@ -481,11 +525,16 @@ if (["localhost", "127.0.0.1", "[::1]"].includes(location.hostname)) {
 
 fetch("/themes.json")
     .then(r => r.json())
-    .then(data => { themes = data; addFolderChips(); })
+    .then(data => {
+        themes = data;
+        addFolderChips();
+    })
     .then(loadFavorites)
     .then(() => {
         render();
-        setTimeout(scanTags, 1500);     // after the first previews have had a chance to load
+        setTimeout(scanTags, 1500); // after the first previews have had a chance to load
         openFromHash(); // gallery.html#name opens that theme
     })
-    .catch(() => { document.getElementById("count").textContent = "Couldn't load the theme list. Is Now Playing running?"; });
+    .catch(() => {
+        document.getElementById("count").textContent = "Couldn't load the theme list. Is Now Playing running?";
+    });

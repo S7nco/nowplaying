@@ -14,64 +14,131 @@ const GROUPS = ["Text", "Highlight", "Theme colors", "Panel", "Sizes"];
 // "min" and "max" are a size slider's range; "limits" is how far a typed number may go
 const CONTROLS = [
     {
-        id: "font", group: "Text", label: "Font", type: "font",
+        id: "font",
+        group: "Text",
+        label: "Font",
+        type: "font",
         about: "The font for all the text",
-        vars: ["--font"], read: style("#title", "fontFamily"),
+        vars: ["--font"],
+        read: style("#title", "fontFamily"),
     },
     {
-        id: "text", group: "Text", label: "Text color", type: "color",
+        id: "text",
+        group: "Text",
+        label: "Text color",
+        type: "color",
         about: "Artist, album and other text",
-        vars: ["--text"], read: style("#artist", "color"),
+        vars: ["--text"],
+        read: style("#artist", "color"),
     },
     {
-        id: "title", group: "Text", label: "Title color", type: "color",
+        id: "title",
+        group: "Text",
+        label: "Title color",
+        type: "color",
         about: "The song title",
-        vars: ["--title-color"], read: style("#title", "color"),
+        vars: ["--title-color"],
+        read: style("#title", "color"),
     },
     {
-        id: "accent", group: "Highlight", label: "Accent color", hint: "Bar and highlights", type: "color",
+        id: "accent",
+        group: "Highlight",
+        label: "Accent color",
+        hint: "Bar and highlights",
+        type: "color",
         about: "The main highlight color. The progress bar and title use it unless they have their own",
-        vars: ["--accent"], read: style("#progress-bar", "backgroundColor"),
+        vars: ["--accent"],
+        read: style("#progress-bar", "backgroundColor"),
     },
     {
-        id: "barFill", group: "Highlight", label: "Bar fill", hint: "Played part", type: "color",
+        id: "barFill",
+        group: "Highlight",
+        label: "Bar fill",
+        hint: "Played part",
+        type: "color",
         about: "The played part of the progress bar",
-        vars: ["--bar-color"], read: style("#progress-bar", "backgroundColor"),
+        vars: ["--bar-color"],
+        read: style("#progress-bar", "backgroundColor"),
     },
     {
-        id: "barTrack", group: "Highlight", label: "Bar track", hint: "Part still to play", type: "color",
+        id: "barTrack",
+        group: "Highlight",
+        label: "Bar track",
+        hint: "Part still to play",
+        type: "color",
         about: "The part of the progress bar still to play",
-        vars: ["--track"], read: style("#progress", "backgroundColor"),
+        vars: ["--track"],
+        read: style("#progress", "backgroundColor"),
     },
     {
-        id: "background", group: "Panel", label: "Background", type: "color", alpha: true,
+        id: "background",
+        group: "Panel",
+        label: "Background",
+        type: "color",
+        alpha: true,
         about: "The panel behind the cover and text",
-        vars: ["--panel-bg"], read: style("#overlay", "backgroundColor"),
+        vars: ["--panel-bg"],
+        read: style("#overlay", "backgroundColor"),
     },
     {
-        id: "radius", group: "Panel", label: "Corners", type: "size", min: 0, max: 60, limits: [0, 500],
+        id: "radius",
+        group: "Panel",
+        label: "Corners",
+        type: "size",
+        min: 0,
+        max: 60,
+        limits: [0, 500],
         about: "How round the panel's corners are",
-        vars: ["--radius"], read: style("#overlay", "borderTopLeftRadius"),
+        vars: ["--radius"],
+        read: style("#overlay", "borderTopLeftRadius"),
     },
     {
-        id: "padding", group: "Panel", label: "Padding", type: "size", min: 0, max: 60, limits: [0, 200],
+        id: "padding",
+        group: "Panel",
+        label: "Padding",
+        type: "size",
+        min: 0,
+        max: 60,
+        limits: [0, 200],
         about: "Space between the panel's edge and what's inside it",
-        vars: ["--padding"], read: style("#overlay", "paddingTop"),
+        vars: ["--padding"],
+        read: style("#overlay", "paddingTop"),
     },
     {
-        id: "titleSize", group: "Sizes", label: "Title size", type: "size", min: 10, max: 72, limits: [1, 200],
+        id: "titleSize",
+        group: "Sizes",
+        label: "Title size",
+        type: "size",
+        min: 10,
+        max: 72,
+        limits: [1, 200],
         about: "How big the song title is",
-        vars: ["--title-size"], read: style("#title", "fontSize"),
+        vars: ["--title-size"],
+        read: style("#title", "fontSize"),
     },
     {
-        id: "textSize", group: "Sizes", label: "Text size", type: "size", min: 8, max: 48, limits: [1, 120],
+        id: "textSize",
+        group: "Sizes",
+        label: "Text size",
+        type: "size",
+        min: 8,
+        max: 48,
+        limits: [1, 120],
         about: "How big the artist and album are",
-        vars: ["--text-size", "--artist-size", "--album-size"], read: style("#artist", "fontSize"),
+        vars: ["--text-size", "--artist-size", "--album-size"],
+        read: style("#artist", "fontSize"),
     },
     {
-        id: "cover", group: "Sizes", label: "Cover size", type: "size", min: 40, max: 300, limits: [10, 600],
+        id: "cover",
+        group: "Sizes",
+        label: "Cover size",
+        type: "size",
+        min: 40,
+        max: 300,
+        limits: [10, 600],
         about: "The width and height of the cover",
-        vars: ["--artwork-width", "--artwork-height"], read: style("#artwork", "width"),
+        vars: ["--artwork-width", "--artwork-height"],
+        read: style("#artwork", "width"),
     },
 ];
 
@@ -84,25 +151,49 @@ function themeColors(doc, text) {
         if (rule.selectorText !== ":root") continue;
         for (const name of rule.style) {
             const value = rule.style.getPropertyValue(name).trim();
-            if (!name.startsWith("--") || ours.has(name) || value.includes("var(") || !CSS.supports("color", value)) continue;
+            if (!name.startsWith("--") || ours.has(name) || value.includes("var(") || !CSS.supports("color", value))
+                continue;
             // "--grad-b2" -> "Grad b2"
-            const label = name.slice(2).replace(/[-_]+/g, " ").replace(/^./, c => c.toUpperCase());
+            const label = name
+                .slice(2)
+                .replace(/[-_]+/g, " ")
+                .replace(/^./, c => c.toUpperCase());
             // "--ink: #1e2a6b;   /* ballpoint pen color for the text */" -> "Ballpoint pen color for the text"
             const said = text.match(new RegExp(`${name}\\s*:[^;\\n]*;[ \\t]*/\\*\\s*(.*?)\\s*\\*/`))?.[1];
             const about = said ? said.replace(/^./, c => c.toUpperCase()) : "";
             found.set(name, {
-                id: "own" + name, group: "Theme colors", label, hint: about || name, about, type: "color", vars: [name],
+                id: "own" + name,
+                group: "Theme colors",
+                label,
+                hint: about || name,
+                about,
+                type: "color",
+                vars: [name],
                 read: d => d.defaultView.getComputedStyle(d.documentElement).getPropertyValue(name),
-                keepAlpha: readColor(value).alpha,  // a see-through color stays as see-through
+                keepAlpha: readColor(value).alpha, // a see-through color stays as see-through
             });
         }
     }
     return [...found.values()];
 }
-let controls = CONTROLS;    // this theme's: the standard ones and its own colors
+let controls = CONTROLS; // this theme's: the standard ones and its own colors
 
-const FONTS = ["sans-serif", "serif", "monospace", "Segoe UI", "Arial", "Verdana", "Trebuchet MS",
-    "Georgia", "Times New Roman", "Consolas", "Courier New", "Impact", "Comic Sans MS", "Segoe Print"];
+const FONTS = [
+    "sans-serif",
+    "serif",
+    "monospace",
+    "Segoe UI",
+    "Arial",
+    "Verdana",
+    "Trebuchet MS",
+    "Georgia",
+    "Times New Roman",
+    "Consolas",
+    "Courier New",
+    "Impact",
+    "Comic Sans MS",
+    "Segoe Print",
+];
 
 // Two different values per variable: if the preview looks different between them, the theme uses it
 const TRIALS = {
@@ -112,25 +203,33 @@ const TRIALS = {
 };
 
 // Shown when no song is playing
-const SAMPLE_COVER = "data:image/svg+xml," + encodeURIComponent(
-    "<svg xmlns='http://www.w3.org/2000/svg' width='300' height='300'><rect width='300' height='300' fill='#4d6aa8'/>" +
-    "<circle cx='150' cy='150' r='90' fill='#f5c542'/></svg>");
+const SAMPLE_COVER =
+    "data:image/svg+xml," +
+    encodeURIComponent(
+        "<svg xmlns='http://www.w3.org/2000/svg' width='300' height='300'><rect width='300' height='300' fill='#4d6aa8'/>" +
+            "<circle cx='150' cy='150' r='90' fill='#f5c542'/></svg>",
+    );
 const SAMPLE = {
-    title: "Sample Song Title", artist: "Sample Artist", album: "Sample Album", artwork: SAMPLE_COVER,
-    position: 75, duration: 210, playing: true,
+    title: "Sample Song Title",
+    artist: "Sample Artist",
+    album: "Sample Album",
+    artwork: SAMPLE_COVER,
+    position: 75,
+    duration: 210,
+    playing: true,
 };
 
 // ============================================================
 // State: the changes made, and the history for Undo and Redo
 // ============================================================
 let themes = [];
-let theme = "";     // the theme being edited
-let changes = {};   // control id -> value, only for what was changed
+let theme = ""; // the theme being edited
+let changes = {}; // control id -> value, only for what was changed
 let past = [];
 let future = [];
-let copied = true;  // false once there are changes that weren't copied or saved
+let copied = true; // false once there are changes that weren't copied or saved
 let frame = null;
-let shown = null;  // the preview on screen; frame is the newest, which may still be loading
+let shown = null; // the preview on screen; frame is the newest, which may still be loading
 const rows = new Map(); // control id -> its row on the page
 
 const $ = id => document.getElementById(id);
@@ -203,7 +302,7 @@ function saveTarget(name) {
 function cssValue(control, value) {
     if (control.type === "size") return value + "px";
     if (control.type === "font") return /^(sans-serif|serif|monospace)$/.test(value) ? value : `"${value}"`;
-    const alpha = control.alpha ? value.alpha : control.keepAlpha ?? 1;
+    const alpha = control.alpha ? value.alpha : (control.keepAlpha ?? 1);
     const hex = control.alpha ? value.color : value;
     if (alpha === 1) return hex;
     const n = parseInt(hex.slice(1), 16);
@@ -218,7 +317,10 @@ function readColor(css) {
     painter.fillStyle = css;
     painter.fillRect(0, 0, 1, 1);
     const [r, g, b, a] = painter.getImageData(0, 0, 1, 1).data;
-    return { color: "#" + [r, g, b].map(v => v.toString(16).padStart(2, "0")).join(""), alpha: Math.round(a / 2.55) / 100 };
+    return {
+        color: "#" + [r, g, b].map(v => v.toString(16).padStart(2, "0")).join(""),
+        alpha: Math.round(a / 2.55) / 100,
+    };
 }
 
 // What the theme itself uses, before any changes
@@ -246,14 +348,29 @@ function applyAll() {
 // ============================================================
 // Which controls does the theme respond to?
 // ============================================================
-const BOX = ["width", "height", "padding-top", "padding-left", "background-color", "background-image",
-    "border-top-left-radius", "box-shadow", "opacity", "fill", "stroke"];
+const BOX = [
+    "width",
+    "height",
+    "padding-top",
+    "padding-left",
+    "background-color",
+    "background-image",
+    "border-top-left-radius",
+    "box-shadow",
+    "opacity",
+    "fill",
+    "stroke",
+];
 const TEXT = ["color", "font-family", "font-size"];
 
 function snapshot(doc) {
     const out = [];
     for (const node of [doc.documentElement, doc.body, ...doc.body.querySelectorAll("*")]) {
-        if (node.tagName === "SCRIPT" || (node !== doc.documentElement && !node.checkVisibility({ visibilityProperty: true }))) continue;
+        if (
+            node.tagName === "SCRIPT" ||
+            (node !== doc.documentElement && !node.checkVisibility({ visibilityProperty: true }))
+        )
+            continue;
         const hasText = [...node.childNodes].some(n => n.nodeType === 3 && n.textContent.trim());
         for (const pseudo of [null, "::before", "::after"]) {
             const cs = doc.defaultView.getComputedStyle(node, pseudo);
@@ -268,16 +385,21 @@ function snapshot(doc) {
 function workingControls(doc, list) {
     const sheet = doc.styleSheets[0];
     // nothing may move or fade while comparing
-    const at = sheet.insertRule("*, *::before, *::after { animation: none !important; transition: none !important }", sheet.cssRules.length);
+    const at = sheet.insertRule(
+        "*, *::before, *::after { animation: none !important; transition: none !important }",
+        sheet.cssRules.length,
+    );
     const root = doc.documentElement;
-    const works = list.filter(control => control.vars.some(name => {
-        const [a, b] = TRIALS[control.type].map(value => {
-            root.style.setProperty(name, value);
-            return snapshot(doc);
-        });
-        root.style.removeProperty(name);
-        return a !== b;
-    }));
+    const works = list.filter(control =>
+        control.vars.some(name => {
+            const [a, b] = TRIALS[control.type].map(value => {
+                root.style.setProperty(name, value);
+                return snapshot(doc);
+            });
+            root.style.removeProperty(name);
+            return a !== b;
+        }),
+    );
     sheet.deleteRule(at);
     return works;
 }
@@ -302,7 +424,7 @@ function note(about, vars) {
 
 // A row: label, the field, its number, and ↺. The background gets a second row for its opacity
 function makeRow(control) {
-    let before = null;  // the changes when a drag or typing started, so it's all one step
+    let before = null; // the changes when a drag or typing started, so it's all one step
     const row = el("div", { className: "control" });
     row.dataset.id = control.id;
     const hint = el("small", {}, control.hint || "");
@@ -321,7 +443,10 @@ function makeRow(control) {
     // drag or pick: shows straight away, and becomes one Undo step when let go
     const listen = (input, onValue) => {
         input.addEventListener("input", () => onValue());
-        input.addEventListener("change", () => { onValue(); done(); });
+        input.addEventListener("change", () => {
+            onValue();
+            done();
+        });
     };
     const input = (type, label, props = {}) => {
         const node = el(type === "select" ? "select" : "input", type === "select" ? props : { type, ...props });
@@ -330,11 +455,19 @@ function makeRow(control) {
     };
     // a box being typed in keeps its own Ctrl+Z until the value is taken (Enter, or leaving it)
     const typing = box => {
-        box.addEventListener("input", () => { box.dataset.typing = "1"; });
-        box.addEventListener("change", () => { delete box.dataset.typing; });
+        box.addEventListener("input", () => {
+            box.dataset.typing = "1";
+        });
+        box.addEventListener("change", () => {
+            delete box.dataset.typing;
+        });
     };
     const resetButton = () => {
-        const button = el("button", { className: "reset-one", title: "Back to the theme's " + control.label.toLowerCase() }, "↺");
+        const button = el(
+            "button",
+            { className: "reset-one", title: "Back to the theme's " + control.label.toLowerCase() },
+            "↺",
+        );
         button.addEventListener("click", () => {
             const was = { ...changes };
             const { [control.id]: removed, ...rest } = changes;
@@ -350,19 +483,32 @@ function makeRow(control) {
     // A slider with a box to type the exact number in. Typing may go past the slider, up to "limits"
     const numberField = (label, unit, min, max, [low, high], onValue) => {
         const slider = input("range", label, { min, max, step: 1 });
-        const box = input("number", `${label} in ${unit === "%" ? "percent" : "pixels"}`, { min: low, max: high, step: 1 });
+        const box = input("number", `${label} in ${unit === "%" ? "percent" : "pixels"}`, {
+            min: low,
+            max: high,
+            step: 1,
+        });
         let last = 0;
-        const take = n => { last = n; onValue(n); };
+        const take = n => {
+            last = n;
+            onValue(n);
+        };
         typing(box);
-        listen(slider, () => { box.value = slider.value; take(Number(slider.value)); });
+        listen(slider, () => {
+            box.value = slider.value;
+            take(Number(slider.value));
+        });
         // while typing, only values that make sense are shown ("3" on the way to "38" is fine)
         box.addEventListener("input", () => {
             const n = Math.round(Number(box.value));
-            if (box.value !== "" && n >= low && n <= high) { slider.value = n; take(n); }
+            if (box.value !== "" && n >= low && n <= high) {
+                slider.value = n;
+                take(n);
+            }
         });
         box.addEventListener("change", () => {
             if (box.value === "") {
-                box.value = last;   // emptied: keep what it was
+                box.value = last; // emptied: keep what it was
             } else {
                 const n = Math.min(high, Math.max(low, Math.round(Number(box.value))));
                 box.value = slider.value = n;
@@ -373,7 +519,11 @@ function makeRow(control) {
         return {
             slider,
             side: el("span", { className: "number" }, box, unit),
-            show: n => { last = n; slider.value = n; box.value = n; },
+            show: n => {
+                last = n;
+                slider.value = n;
+                box.value = n;
+            },
         };
     };
 
@@ -400,12 +550,26 @@ function makeRow(control) {
         const current = () => (control.id in changes ? changes[control.id] : row.original);
         // the background's opacity has its own row, like the sizes
         const opacity = control.alpha
-            ? numberField("Background opacity", "%", 0, 100, [0, 100], n => set({ color: swatch.value, alpha: n / 100 }))
+            ? numberField("Background opacity", "%", 0, 100, [0, 100], n =>
+                  set({ color: swatch.value, alpha: n / 100 }),
+              )
             : null;
         if (opacity) {
-            row.extra = el("div", { className: "control" },
-                el("span", { className: "label", title: note("How see-through the background is: 0% is invisible, 100% is solid", control.vars) }, "Background opacity"),
-                opacity.slider, opacity.side, resetButton());
+            row.extra = el(
+                "div",
+                { className: "control" },
+                el(
+                    "span",
+                    {
+                        className: "label",
+                        title: note("How see-through the background is: 0% is invisible, 100% is solid", control.vars),
+                    },
+                    "Background opacity",
+                ),
+                opacity.slider,
+                opacity.side,
+                resetButton(),
+            );
             row.extra.dataset.id = "opacity";
         }
         const put = (color, a) => {
@@ -443,8 +607,12 @@ function makeRow(control) {
                 showMessage("That isn't a color. Try a code like #ffb86b.");
             }
         });
-        hex.addEventListener("input", () => { showMessage(""); });
-        hex.addEventListener("keydown", e => { if (e.key === "Enter") hex.select(); });
+        hex.addEventListener("input", () => {
+            showMessage("");
+        });
+        hex.addEventListener("keydown", e => {
+            if (e.key === "Enter") hex.select();
+        });
         field = el("span", { className: "color" }, swatch, hex);
         side = el("span");
         show = (value, changed) => {
@@ -460,7 +628,12 @@ function makeRow(control) {
     }
     side.classList.add("side");
 
-    row.append(el("span", { className: "label", title: note(control.about, control.vars) }, control.label, hint), field, side, resetButton());
+    row.append(
+        el("span", { className: "label", title: note(control.about, control.vars) }, control.label, hint),
+        field,
+        side,
+        resetButton(),
+    );
     row.show = show;
     row.original = null;
     return row;
@@ -480,7 +653,9 @@ function buildControls(text) {
     controls = workingControls(doc, all)
         .sort((a, b) => GROUPS.indexOf(a.group) - GROUPS.indexOf(b.group))
         // a see-through color, like the bar track's, stays as see-through when changed
-        .map(c => c.type !== "color" || c.alpha ? c : { ...c, keepAlpha: c.keepAlpha ?? (readColor(c.read(doc)).alpha || 1) });
+        .map(c =>
+            c.type !== "color" || c.alpha ? c : { ...c, keepAlpha: c.keepAlpha ?? (readColor(c.read(doc)).alpha || 1) },
+        );
     let group = "";
     for (const control of controls) {
         if (control.group !== group) {
@@ -490,7 +665,7 @@ function buildControls(text) {
         const row = makeRow(control);
         row.original = themeValue(control);
         if (control.id === "background") {
-            // a gradient: start from its main color. The last layer is the base (earlier ones are 
+            // a gradient: start from its main color. The last layer is the base (earlier ones are
             // highlights and textures on top), and its first fairly solid color is the main one
             const image = doc.defaultView.getComputedStyle(doc.getElementById("overlay")).backgroundImage;
             if (image.includes("gradient")) {
@@ -552,35 +727,43 @@ function openTheme(name) {
         .catch(() => "");
 
     if (frame && frame !== shown) frame.remove();
-    const mine = frame = el("iframe", { src: `overlay.html?theme=${encodeURIComponent(name)}&bg=transparent&preview=1` });
+    const mine = (frame = el("iframe", {
+        src: `overlay.html?theme=${encodeURIComponent(name)}&bg=transparent&preview=1`,
+    }));
     mine.style.visibility = "hidden";
-    mine.addEventListener("load", () => {
-        const win = mine.contentWindow;
-        const ready = () => {
-            // nothing playing: show the sample instead of an empty overlay. Watching the title
-            // also catches a "nothing playing" answer that was already on its way
-            const title = win.document.getElementById("title");
-            const fill = () => { if (!title.textContent) win.applyNowPlaying(SAMPLE); };
-            new MutationObserver(fill).observe(title, { childList: true, subtree: true, characterData: true });
-            fill();
-            // give the cover and fonts a moment, then see what the theme responds to
-            setTimeout(async () => {
-                const text = await cssText;
-                if (frame !== mine) return; // another theme was picked meanwhile
-                // check against the full sample, as a live stream has no progress bar to find
-                // Your own song comes back with the next update
-                win.applyNowPlaying(SAMPLE);
-                buildControls(text);
-                shown?.remove();
-                shown = mine;
-                mine.style.visibility = "";
-                new win.ResizeObserver(fit).observe(win.document.getElementById("overlay"));
-                fit();
-            }, 500);
-        };
-        if (win.overlayReady) ready();
-        else win.addEventListener("overlay-ready", ready, { once: true });
-    }, { once: true });
+    mine.addEventListener(
+        "load",
+        () => {
+            const win = mine.contentWindow;
+            const ready = () => {
+                // nothing playing: show the sample instead of an empty overlay. Watching the title
+                // also catches a "nothing playing" answer that was already on its way
+                const title = win.document.getElementById("title");
+                const fill = () => {
+                    if (!title.textContent) win.applyNowPlaying(SAMPLE);
+                };
+                new MutationObserver(fill).observe(title, { childList: true, subtree: true, characterData: true });
+                fill();
+                // give the cover and fonts a moment, then see what the theme responds to
+                setTimeout(async () => {
+                    const text = await cssText;
+                    if (frame !== mine) return; // another theme was picked meanwhile
+                    // check against the full sample, as a live stream has no progress bar to find
+                    // Your own song comes back with the next update
+                    win.applyNowPlaying(SAMPLE);
+                    buildControls(text);
+                    shown?.remove();
+                    shown = mine;
+                    mine.style.visibility = "";
+                    new win.ResizeObserver(fit).observe(win.document.getElementById("overlay"));
+                    fit();
+                }, 500);
+            };
+            if (win.overlayReady) ready();
+            else win.addEventListener("overlay-ready", ready, { once: true });
+        },
+        { once: true },
+    );
     $("stage").append(mine);
 }
 
@@ -624,13 +807,11 @@ async function copyCss() {
         await navigator.clipboard.writeText(text);
         worked = true;
     } catch (e) {
-        box.select();   // another device over plain http has no clipboard API
+        box.select(); // another device over plain http has no clipboard API
         worked = document.execCommand("copy");
     }
     if (worked) copied = true;
-    showMessage(worked
-        ? "Copied to the clipboard."
-        : "Couldn't copy. Select the text below and press Ctrl+C.");
+    showMessage(worked ? "Copied to the clipboard." : "Couldn't copy. Select the text below and press Ctrl+C.");
 }
 
 function suggestName(name) {
@@ -672,9 +853,11 @@ async function saveTheme(name, overwrite) {
             showMessage(`Couldn't save the theme. ${message}`);
         }
     } catch {
-        showMessage(saved
-            ? "Saved, but the theme list couldn't be reloaded. Refresh the page."
-            : "Couldn't reach Now Playing. Is it running?");
+        showMessage(
+            saved
+                ? "Saved, but the theme list couldn't be reloaded. Refresh the page."
+                : "Couldn't reach Now Playing. Is it running?",
+        );
     }
     return saved;
 }
@@ -698,7 +881,8 @@ async function save() {
 // ============================================================
 async function deleteTheme() {
     const name = theme;
-    if (!confirm(`Delete the theme "${name}"? This can't be undone. OBS sources using it will show the plain style.`)) return;
+    if (!confirm(`Delete the theme "${name}"? This can't be undone. OBS sources using it will show the plain style.`))
+        return;
     let deleted = false;
     try {
         const res = await fetch("/themes/custom/" + encodeURIComponent(name) + "/delete", { method: "POST" });
@@ -713,9 +897,11 @@ async function deleteTheme() {
             showMessage(`Couldn't delete the theme. ${message}`);
         }
     } catch {
-        showMessage(deleted
-            ? "Deleted, but the theme list couldn't be reloaded. Refresh the page."
-            : "Couldn't reach Now Playing. Is it running?");
+        showMessage(
+            deleted
+                ? "Deleted, but the theme list couldn't be reloaded. Refresh the page."
+                : "Couldn't reach Now Playing. Is it running?",
+        );
     }
 }
 
@@ -738,13 +924,15 @@ async function renameTheme() {
         const res = await fetch("/themes/custom/" + encodeURIComponent(oldName) + "/rename", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ new_name: newName, }),
+            body: JSON.stringify({ new_name: newName }),
         });
         if (res.ok) {
             renamed = true;
-            showMessage(hadChanges
-                ? `Saved your changes and renamed ${oldName} to ${newName}.`
-                : `Renamed ${oldName} to ${newName}.`);
+            showMessage(
+                hadChanges
+                    ? `Saved your changes and renamed ${oldName} to ${newName}.`
+                    : `Renamed ${oldName} to ${newName}.`,
+            );
             await loadThemes();
             openTheme(newName);
         } else {
@@ -752,9 +940,11 @@ async function renameTheme() {
             showMessage(`Couldn't rename the theme. ${message}`);
         }
     } catch {
-        showMessage(renamed
-            ? "Renamed, but the theme list couldn't be reloaded. Refresh the page."
-            : "Couldn't reach Now Playing. Is it running?");
+        showMessage(
+            renamed
+                ? "Renamed, but the theme list couldn't be reloaded. Refresh the page."
+                : "Couldn't reach Now Playing. Is it running?",
+        );
     }
 }
 
@@ -766,8 +956,9 @@ async function loadThemes() {
     themes = await res.json();
     $("theme").replaceChildren();
     for (const folder of themes) {
-        $("theme").append(el("optgroup", { label: folder.name },
-            ...folder.themes.map(t => el("option", { value: t }, t))));
+        $("theme").append(
+            el("optgroup", { label: folder.name }, ...folder.themes.map(t => el("option", { value: t }, t))),
+        );
     }
 }
 
@@ -792,7 +983,7 @@ $("rename").addEventListener("click", renameTheme);
 
 document.addEventListener("keydown", e => {
     if (!e.ctrlKey && !e.metaKey) return;
-    if (e.target.dataset?.typing) return;   // a box being typed in undoes its own typing
+    if (e.target.dataset?.typing) return; // a box being typed in undoes its own typing
     const key = e.key.toLowerCase();
     if (key === "z" && !e.shiftKey) undo();
     else if (key === "y" || (key === "z" && e.shiftKey)) redo();
@@ -818,11 +1009,15 @@ const BG_KEY = "nowplaying-gallery-bg";
 function setPreviewBg(name) {
     document.body.dataset.bg = name;
     document.querySelectorAll(".sw").forEach(c => c.classList.toggle("on", c.dataset.bg === name));
-    try { localStorage.setItem(BG_KEY, name); } catch (e) { }
+    try {
+        localStorage.setItem(BG_KEY, name);
+    } catch (e) {}
 }
 document.querySelectorAll(".sw").forEach(sw => sw.addEventListener("click", () => setPreviewBg(sw.dataset.bg)));
 let savedBg = "dark";
-try { savedBg = localStorage.getItem(BG_KEY) || "dark"; } catch (e) { }
+try {
+    savedBg = localStorage.getItem(BG_KEY) || "dark";
+} catch (e) {}
 setPreviewBg(savedBg);
 
 window.addEventListener("resize", fit);
@@ -833,7 +1028,9 @@ loadThemes()
         const asked = decodeURIComponent(location.hash.slice(1)).toLowerCase(); // editor.html#name
         openTheme(all.find(t => t.toLowerCase() === asked) || all.find(t => t === "default") || all[0]);
     })
-    .catch(() => { showMessage("Couldn't load the theme list. Is Now Playing running?"); });
+    .catch(() => {
+        showMessage("Couldn't load the theme list. Is Now Playing running?");
+    });
 
 // =================================
 // Settings Link

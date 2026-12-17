@@ -47,9 +47,12 @@ async function load() {
 // Notices at the top: a broken config.toml, unknown setting names, a Restart waiting
 function showState(state) {
     const notes = [];
-    if (state.error) notes.push("config.toml has an error, so changes can't be saved until it's fixed:\n" + state.error);
-    if (state.unknown && state.unknown.length) notes.push("config.toml has settings the app doesn't know (check their spelling): " + state.unknown.join(", "));
-    if (state.problems && state.problems.length) notes.push("config.toml has values that may not work:\n" + state.problems.join("\n"));
+    if (state.error)
+        notes.push("config.toml has an error, so changes can't be saved until it's fixed:\n" + state.error);
+    if (state.unknown && state.unknown.length)
+        notes.push("config.toml has settings the app doesn't know (check their spelling): " + state.unknown.join(", "));
+    if (state.problems && state.problems.length)
+        notes.push("config.toml has values that may not work:\n" + state.problems.join("\n"));
     notice.textContent = notes.join("\n\n");
     notice.hidden = notes.length === 0;
     showNetworkState(state);
@@ -65,7 +68,9 @@ function setStatus(target, text, bad = false) {
     target.classList.toggle("bad", bad);
     // "Saved" goes away by itself; errors stay until the next change, so they can be read
     if (text === "Saved") {
-        target.clearTimer = setTimeout(() => { target.textContent = ""; }, 2000);
+        target.clearTimer = setTimeout(() => {
+            target.textContent = "";
+        }, 2000);
     }
 }
 
@@ -84,7 +89,9 @@ async function save(changes, statusEl) {
         return null;
     }
     let reply;
-    try { reply = JSON.parse(text); } catch {
+    try {
+        reply = JSON.parse(text);
+    } catch {
         // not JSON: a refusal from the guard, e.g. "Changes can only be made on the PC running Now Playing"
         setStatus(statusEl, text, true);
         return null;
@@ -131,7 +138,9 @@ async function saveEq(changes) {
         Object.keys(changes).forEach(name => {
             if (!(name in eqPending)) setSlider(name, state.settings[name]);
         });
-    } catch { /* not running right now */ }
+    } catch {
+        /* not running right now */
+    }
 }
 
 // Save once the slider has rested for a moment, not on every pixel of a drag
@@ -165,7 +174,7 @@ for (let i = 0; i < 8; i++) bars.appendChild(el("span"));
 
 function showLevels(levels) {
     levels.forEach((level, i) => {
-        if (bars.children[i]) bars.children[i].style.height = (level * 100) + "%";
+        if (bars.children[i]) bars.children[i].style.height = level * 100 + "%";
     });
 }
 
@@ -178,7 +187,9 @@ function connectBars() {
     if (barsSocket) barsSocket.close();
     const socket = new WebSocket(`ws://${location.host}/ws?spectrum=1`);
     barsSocket = socket;
-    socket.onopen = () => { barsOpen = true; };
+    socket.onopen = () => {
+        barsOpen = true;
+    };
     socket.onmessage = event => {
         const msg = JSON.parse(event.data);
         if (msg.type === "spectrum") showLevels(msg.levels);
@@ -197,7 +208,9 @@ setInterval(async () => {
     try {
         const res = await fetch("/spectrum", { cache: "no-store" });
         showLevels((await res.json()).levels);
-    } catch { /* not running right now */ }
+    } catch {
+        /* not running right now */
+    }
 }, 150);
 
 // ==============================
@@ -206,7 +219,10 @@ setInterval(async () => {
 
 // "a, b" -> ["a", "b"], keeping the original spelling
 function listOf(text) {
-    return (text || "").split(",").map(s => s.trim()).filter(Boolean);
+    return (text || "")
+        .split(",")
+        .map(s => s.trim())
+        .filter(Boolean);
 }
 
 function renderPlayers(settings) {
@@ -223,7 +239,10 @@ function addPlayerRow(id = "", process = "") {
     const row = el("div", { className: "player" }, idBox, processBox, remove);
     idBox.addEventListener("input", queuePlayersSave);
     processBox.addEventListener("input", queuePlayersSave);
-    remove.addEventListener("click", () => { row.remove(); queuePlayersSave(); });
+    remove.addEventListener("click", () => {
+        row.remove();
+        queuePlayersSave();
+    });
     playersEl.appendChild(row);
     return row;
 }
@@ -284,23 +303,33 @@ async function loadDetected() {
     if (key === lastDetected) return;
     lastDetected = key;
     if (sessions.length === 0) {
-        detectedEl.replaceChildren(el("li", { className: "empty" }, "No media apps right now. Start playing something."));
+        detectedEl.replaceChildren(
+            el("li", { className: "empty" }, "No media apps right now. Start playing something."),
+        );
         return;
     }
-    detectedEl.replaceChildren(...sessions.map(session => {
-        const li = el("li", {},
-            el("code", {}, session.id),
-            el("span", { className: "badge" + (session.playing ? " on" : "") }, session.playing ? "Playing" : "Paused"),
-        );
-        if (session.known) {
-            li.append(el("span", { className: "badge on" }, "✓ In your list"));
-        } else {
-            const add = el("button", { className: "chip" }, "Add");
-            add.addEventListener("click", () => addDetected(session.id));
-            li.append(add);
-        }
-        return li;
-    }));
+    detectedEl.replaceChildren(
+        ...sessions.map(session => {
+            const li = el(
+                "li",
+                {},
+                el("code", {}, session.id),
+                el(
+                    "span",
+                    { className: "badge" + (session.playing ? " on" : "") },
+                    session.playing ? "Playing" : "Paused",
+                ),
+            );
+            if (session.known) {
+                li.append(el("span", { className: "badge on" }, "✓ In your list"));
+            } else {
+                const add = el("button", { className: "chip" }, "Add");
+                add.addEventListener("click", () => addDetected(session.id));
+                li.append(add);
+            }
+            return li;
+        }),
+    );
 }
 
 // Apps that report their exe name (like Spotify.exe) fill in both boxes; others need the process typed in
@@ -352,7 +381,9 @@ async function refreshState() {
         showState(state);
         // don't replace a port someone is still typing
         if (document.activeElement !== portBox) setNetworkInputs(state.settings);
-    } catch { /* not running right now */ }
+    } catch {
+        /* not running right now */
+    }
 }
 
 // Not saved: put the choice and port back to what's in config.toml (half-typed names stay)
@@ -384,7 +415,10 @@ function addHostRow(name = "") {
     const remove = el("button", { className: "close", title: "Remove this name" }, "×");
     const row = el("div", { className: "host" }, box, remove);
     box.addEventListener("input", queueHostsSave);
-    remove.addEventListener("click", () => { row.remove(); queueHostsSave(); });
+    remove.addEventListener("click", () => {
+        row.remove();
+        queueHostsSave();
+    });
     hostsEl.appendChild(row);
     return row;
 }
@@ -420,7 +454,11 @@ document.getElementById("restart").addEventListener("click", async event => {
         // This copy closes within ~2 seconds; wait until it stops answering...
         for (let i = 0; i < 20; i++) {
             await wait(250);
-            try { await fetch("/version", { cache: "no-store" }); } catch { break; }
+            try {
+                await fetch("/version", { cache: "no-store" });
+            } catch {
+                break;
+            }
         }
         // ...then for the new copy. ("no-cors": it may be on another port; we only need to know it answers)
         const base = `${location.protocol}//${location.hostname}:${port}`;
@@ -430,7 +468,9 @@ document.getElementById("restart").addEventListener("click", async event => {
                 await fetch(base + "/version", { mode: "no-cors", cache: "no-store" });
                 location.href = base + "/settings.html";
                 return;
-            } catch { /* not up yet */ }
+            } catch {
+                /* not up yet */
+            }
         }
         setStatus(netStatus, "Now Playing didn't start again. Check for its tray icon, and nowplaying.log.", true);
     } catch (err) {
@@ -455,7 +495,8 @@ function showStartup(startup) {
     let note = "";
     if (!startup.can_enable) note = "Not available in a development build. It works from the packaged app.";
     else if (startup.blocked) note = "Windows has this turned off. Turn it back on in Settings > Apps > Startup.";
-    else if (startup.other_copy) note = "Another copy of Now Playing is set to start with Windows. Turning this on switches it to this copy.";
+    else if (startup.other_copy)
+        note = "Another copy of Now Playing is set to start with Windows. Turning this on switches it to this copy.";
     startupNote.textContent = note;
     startupNote.hidden = !note;
 }
@@ -474,8 +515,12 @@ startupBox.addEventListener("change", async () => {
         });
         const text = await res.text();
         if (!res.ok) {
-            let message = text;     // a refusal from the guard is plain text
-            try { message = JSON.parse(text).error; } catch { /* keep the text */ }
+            let message = text; // a refusal from the guard is plain text
+            try {
+                message = JSON.parse(text).error;
+            } catch {
+                /* keep the text */
+            }
             setStatus(startupStatus, message, true);
             await loadStartup();
             return;
@@ -494,7 +539,7 @@ startupBox.addEventListener("change", async () => {
 load().catch(error => {
     if (error.refused) {
         // nothing on this page works from here, so show only why
-        document.querySelectorAll(".panel").forEach(panel => panel.hidden = true);
+        document.querySelectorAll(".panel").forEach(panel => (panel.hidden = true));
         notice.textContent = `${error.message}. Open http://localhost:${location.port}/settings.html on that PC.`;
     } else {
         notice.textContent = "Couldn't load the settings. Is Now Playing running?";
@@ -503,7 +548,7 @@ load().catch(error => {
 });
 connectBars();
 loadDetected();
-loadStartup().catch(() => { });
+loadStartup().catch(() => {});
 document.addEventListener("visibilitychange", () => {
     if (document.hidden) {
         barsSocket.close();

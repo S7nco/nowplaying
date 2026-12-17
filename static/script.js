@@ -25,19 +25,19 @@ const PREVIEW = params.get("preview") === "1";
 // How often things update, in milliseconds
 const NOWPLAYING_POLL_MS = 5000;
 const PROGRESS_TICK_MS = 200;
-const SPECTRUM_POLL_MS = 70;    // about 14 updates per second
+const SPECTRUM_POLL_MS = 70; // about 14 updates per second
 
 // Progress bar: seconds of disagreement before we trust the server's position
 const RESYNC_THRESHOLD = 2.5;
 
 // Scrolling text
-const MARQUEE_SPEED = 40;   // default pixels per second
-const MARQUEE_PAUSE = 2;    // default seconds to wait before each scroll
+const MARQUEE_SPEED = 40; // default pixels per second
+const MARQUEE_PAUSE = 2; // default seconds to wait before each scroll
 const MARQUEE_GAP = "\u00A0\u00A0\u00A0\u2022\u00A0\u00A0\u00A0"; // " • " between the two copies
 
 // Equalizer
-const SEGMENTS = 16;        // must match the segment count in the theme's CSS
-const EQ_FALL = 0.85;       // how slowly bars fall (closer to 1 = slower)
+const SEGMENTS = 16; // must match the segment count in the theme's CSS
+const EQ_FALL = 0.85; // how slowly bars fall (closer to 1 = slower)
 
 // ============================================================
 // Page Elements
@@ -50,8 +50,8 @@ const stationEl = document.getElementById("station");
 const eqEl = document.getElementById("eq");
 const eqBars = document.querySelectorAll("#eq span");
 const progressEl = document.getElementById("progress-bar");
-const elapsedEl = document.getElementById("time-elapsed");  // may not exist in every theme
-const totalEl = document.getElementById("time-total");      // may not exist in every theme
+const elapsedEl = document.getElementById("time-elapsed"); // may not exist in every theme
+const totalEl = document.getElementById("time-total"); // may not exist in every theme
 
 // ============================================================
 // State
@@ -94,13 +94,14 @@ window.replayPopup = () => {
     if (!popupConfig().enabled || !lastData) return;
     popupTimers.forEach(clearTimeout);
     popupTimers = [];
-    overlayEl.dataset.phase = "hidden";     // start hidden, so the entrance animation plays
-    popupTimers.push(setTimeout(() =>
-        showPopup(cardTextFor(cleanAlbum(lastData.album), lastData.title, lastData.album)), 600));
+    overlayEl.dataset.phase = "hidden"; // start hidden, so the entrance animation plays
+    popupTimers.push(
+        setTimeout(() => showPopup(cardTextFor(cleanAlbum(lastData.album), lastData.title, lastData.album)), 600),
+    );
 };
 
 // The gallery's Play/Pause button calls this
-window.setPreviewPaused = (paused) => {
+window.setPreviewPaused = paused => {
     window.__previewPaused = paused;
     overlayEl.dataset.playing = playingAttr();
 };
@@ -116,7 +117,7 @@ async function fetchThemeFolders() {
         try {
             const res = await fetch(`${API}/themes.json`, { cache: "no-store" });
             if (res.ok) return await res.json();
-        } catch (e) { }
+        } catch (e) {}
         await new Promise(resolve => setTimeout(resolve, delay));
         delay = Math.min(delay + 1000, 5000);
     }
@@ -128,16 +129,24 @@ async function loadTheme(name) {
     // the exact spelling first, then any capitalization (?theme=halloween finds Halloween.css)
     const lower = name.toLowerCase();
     const found = all.find(t => t.theme === name) || all.find(t => t.theme.toLowerCase() === lower);
-    if (!found) { start(); return; }    // not found: a bad theme name still starts the page
+    if (!found) {
+        start();
+        return;
+    } // not found: a bad theme name still starts the page
 
     const href = `themes/${found.folder}/${found.theme}.css`;
     let tries = 0;
     themeLink.addEventListener("load", start, { once: true });
     themeLink.addEventListener("error", () => {
         tries++;
-        if (tries >= 5) { start(); return; }    // the file really can't be loaded: use the base style
+        if (tries >= 5) {
+            start();
+            return;
+        } // the file really can't be loaded: use the base style
         // a new address, because setting the same one again wouldn't load it again
-        setTimeout(() => { themeLink.href = `${href}?retry=${tries}`; }, 1000);
+        setTimeout(() => {
+            themeLink.href = `${href}?retry=${tries}`;
+        }, 1000);
     });
     themeLink.href = href;
 }
@@ -196,9 +205,10 @@ function themeReads(name) {
     if (!themeLink.sheet) return false; // no theme loaded
     const use = new RegExp(`var\\(\\s*${name}(?![\\w-])`);
     try {
-        return [...themeLink.sheet.cssRules].some(rule =>
-            rule instanceof CSSImportRule || use.test(rule.cssText));
-    } catch (e) { return true; }
+        return [...themeLink.sheet.cssRules].some(rule => rule instanceof CSSImportRule || use.test(rule.cssText));
+    } catch (e) {
+        return true;
+    }
 }
 
 // Sets a CSS variable / text only when it changed, so the browser skips needless work
@@ -346,19 +356,23 @@ function setMarquee(id, text) {
     el.classList.remove("scrolling");
     span.textContent = text;
 
-    if (span.offsetWidth > el.clientWidth) {                        // Too long for the box
+    if (span.offsetWidth > el.clientWidth) {
+        // Too long for the box
         span.textContent = text + MARQUEE_GAP + text + MARQUEE_GAP;
 
         // Theme settings: use them only if they're sensible numbers, otherwise the defaults
         const speed = cssNumber("--marquee-speed", MARQUEE_SPEED, 0.1, 10000);
         const pause = cssNumber("--marquee-pause", MARQUEE_PAUSE, 0, 600);
-        const scroll = (span.offsetWidth / 2) / speed;
+        const scroll = span.offsetWidth / 2 / speed;
         const total = scroll + pause;
-        span.animate([
-            { transform: "translateX(0)" },
-            { transform: "translateX(0)", offset: pause / total },
-            { transform: "translateX(-50%)" }
-        ], { duration: total * 1000, iterations: Infinity });
+        span.animate(
+            [
+                { transform: "translateX(0)" },
+                { transform: "translateX(0)", offset: pause / total },
+                { transform: "translateX(-50%)" },
+            ],
+            { duration: total * 1000, iterations: Infinity },
+        );
 
         el.classList.add("scrolling");
     }
@@ -378,7 +392,9 @@ function remeasureMarquees() {
 // Restarts the scroll animation from the beginning
 function restartMarquees() {
     document.querySelectorAll(".marquee.scrolling").forEach(el => {
-        el.firstElementChild.getAnimations().forEach(a => { a.currentTime = 0; });
+        el.firstElementChild.getAnimations().forEach(a => {
+            a.currentTime = 0;
+        });
     });
 }
 
@@ -389,9 +405,7 @@ function restartMarquees() {
 function applySpectrum(levels) {
     levels.forEach((target, i) => {
         // rise instantly, fall gradually, so bars don't flicker
-        eqLevels[i] = target > eqLevels[i]
-            ? target
-            : eqLevels[i] * EQ_FALL + target * (1 - EQ_FALL);
+        eqLevels[i] = target > eqLevels[i] ? target : eqLevels[i] * EQ_FALL + target * (1 - EQ_FALL);
         //snap to whole segments for the blocky led look
         const snapped = Math.round(eqLevels[i] * SEGMENTS) / SEGMENTS;
         setVar(eqBars[i], "--level", snapped);
@@ -413,7 +427,7 @@ function updateSpectrum() {
     fetch(`${API}/spectrum`)
         .then(response => response.json())
         .then(data => applySpectrum(data.levels))
-        .catch(() => { });   // ignore errors while the server restarts
+        .catch(() => {}); // ignore errors while the server restarts
 }
 
 let socket = null;
@@ -422,8 +436,10 @@ let socketOpen = false;
 function connectSocket() {
     const url = API.replace(/^http/, "ws") + "/ws" + (useSpectrum ? "?spectrum=1" : "");
     socket = new WebSocket(url);
-    socket.onopen = () => { socketOpen = true; };
-    socket.onmessage = (event) => {
+    socket.onopen = () => {
+        socketOpen = true;
+    };
+    socket.onmessage = event => {
         const msg = JSON.parse(event.data);
         if (msg.type === "nowplaying") {
             applyNowPlaying(msg.data);
@@ -450,7 +466,7 @@ function buildRing() {
     ring.id = "ring";
     for (let i = 0; i < n; i++) {
         const bar = document.createElement("i");
-        bar.style.setProperty("--a", (360 / n * i) + "deg");
+        bar.style.setProperty("--a", (360 / n) * i + "deg");
         ring.appendChild(bar);
         ringBars.push(bar);
     }
@@ -466,7 +482,7 @@ function updateRing() {
         const hi = Math.min(lo + 1, eqLevels.length - 1);
         const v = eqLevels[lo] + (eqLevels[hi] - eqLevels[lo]) * (pos - lo);
         setVar(bar, "--v", v.toFixed(2));
-    })
+    });
 }
 
 // ============================================================
@@ -478,8 +494,8 @@ function popupConfig() {
         enabled: cssSetting("--popup") === "1",
         card: cssSetting("--popup-card") || "album",
         cardMs: cssNumber("--popup-card-time", 2.5, 0.1, 600) * 1000,
-        showMs: cssNumber("--popup-show-time", 7, 0.1, 600) * 1000
-    }
+        showMs: cssNumber("--popup-show-time", 7, 0.1, 600) * 1000,
+    };
 }
 
 // Phases: "station" (album card) -> "track" (song info) -> "hidden"
@@ -490,24 +506,34 @@ function showPopup(albumText) {
 
     let cardText = "";
     if (cfg.card === "album") cardText = albumText || "";
-    else if (cfg.card !== "none") cardText = cfg.card.replace(/^["']|["']$/g, "");      // strip quotes
-    stationEl.textContent = cardText;                                                   // textContent, not innerHTML
+    else if (cfg.card !== "none") cardText = cfg.card.replace(/^["']|["']$/g, ""); // strip quotes
+    stationEl.textContent = cardText; // textContent, not innerHTML
 
     const cardMs = cardText ? cfg.cardMs : 0;
     overlayEl.dataset.phase = cardText ? "station" : "track";
 
-    popupTimers.push(setTimeout(() => {
-        overlayEl.dataset.phase = "track";
-        restartMarquees();
-    }, cardMs));
-    popupTimers.push(setTimeout(() => {
-        overlayEl.dataset.phase = "hidden";
-    }, cardMs + cfg.showMs));
+    popupTimers.push(
+        setTimeout(() => {
+            overlayEl.dataset.phase = "track";
+            restartMarquees();
+        }, cardMs),
+    );
+    popupTimers.push(
+        setTimeout(() => {
+            overlayEl.dataset.phase = "hidden";
+        }, cardMs + cfg.showMs),
+    );
 
     // a gallery preview comes back after the popup ends, so it doesn't stay blank
-    if (PREVIEW) popupTimers.push(setTimeout(() => {
-        overlayEl.dataset.phase = "track";
-    }, cardMs + cfg.showMs + 1200));
+    if (PREVIEW)
+        popupTimers.push(
+            setTimeout(
+                () => {
+                    overlayEl.dataset.phase = "track";
+                },
+                cardMs + cfg.showMs + 1200,
+            ),
+        );
 }
 
 // ============================================================
@@ -519,7 +545,7 @@ function start() {
     useSpectrum = getComputedStyle(eqEl).display !== "none" || cssSetting("--spectrum") === "1";
     if (useSpectrum) buildRing();
     useProgress = themeReads("--progress");
-    overlayEl.dataset.phase = PREVIEW ? "track" : (popupConfig().enabled ? "hidden" : "visible");     // always set a phase
+    overlayEl.dataset.phase = PREVIEW ? "track" : popupConfig().enabled ? "hidden" : "visible"; // always set a phase
     setInterval(updateNowPlaying, NOWPLAYING_POLL_MS);
     setInterval(tickProgressBar, PROGRESS_TICK_MS);
     setInterval(updateSpectrum, SPECTRUM_POLL_MS);

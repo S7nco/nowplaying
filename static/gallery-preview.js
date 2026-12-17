@@ -2,7 +2,7 @@
 // Loaded before gallery.js, which holds the cards, favorites, filters and start-up
 
 // Preview settings
-const PAD = 12;     // space around the overlay inside its card, in pixels
+const PAD = 12; // space around the overlay inside its card, in pixels
 const CARD_H = 220; // the height of every preview in the gallery's grid, in pixels
 const MARGIN = 200; // previews start loading this far before they scroll into view, and unload this far after
 const LOAD_GAP = 120; // milliseconds before starting one preview and the next
@@ -15,7 +15,7 @@ let playing = true;
 function applyPlaying(frame) {
     try {
         frame.contentWindow.setPreviewPaused?.(!playing);
-    } catch (e) { }
+    } catch (e) {}
 }
 
 function applyPlayingAll() {
@@ -37,7 +37,11 @@ function pump() {
     pumping = true;
     const timer = setInterval(() => {
         const view = loadQueue.shift();
-        if (!view) { clearInterval(timer); pumping = false; return; }
+        if (!view) {
+            clearInterval(timer);
+            pumping = false;
+            return;
+        }
         if (view.isConnected) loadView(view);
     }, LOAD_GAP);
 }
@@ -66,19 +70,22 @@ function unloadView(view) {
     }
 }
 
-const observer = new IntersectionObserver((entries) => {
-    entries.forEach(entry => {
-        const view = entry.target;
-        if (entry.isIntersecting) {
-            if (!view.querySelector("iframe") && !loadQueue.includes(view)) {
-                loadQueue.push(view);
-                pump();
+const observer = new IntersectionObserver(
+    entries => {
+        entries.forEach(entry => {
+            const view = entry.target;
+            if (entry.isIntersecting) {
+                if (!view.querySelector("iframe") && !loadQueue.includes(view)) {
+                    loadQueue.push(view);
+                    pump();
+                }
+            } else {
+                unloadView(view);
             }
-        } else {
-            unloadView(view);
-        }
-    });
-}, { rootMargin: `${MARGIN}px` });
+        });
+    },
+    { rootMargin: `${MARGIN}px` },
+);
 
 // Removes everything in a container and stops watching its previews
 function clearViews(container) {
@@ -92,20 +99,24 @@ function clearViews(container) {
 // Waits for the overlay inside the frame to start, then sizes the card around it
 // and re-sizes it whenever the overlay's size changes (fonts loading, a new song's text)
 function whenReady(frame, view) {
-    frame.addEventListener("load", () => {
-        const win = frame.contentWindow;
-        const ready = () => {
-            if (!frame.isConnected) return;
-            applyPlaying(frame);
-            const overlay = win.document.getElementById("overlay");
-            if (overlay) new win.ResizeObserver(() => layout(view)).observe(overlay);
-            layout(view);
-            showTags(frame, view);
-            view.dispatchEvent(new CustomEvent("preview-ready", { detail: frame }));
-        };
-        if (win.overlayReady) ready();
-        else win.addEventListener("overlay-ready", ready, { once: true });
-    }, { once: true });
+    frame.addEventListener(
+        "load",
+        () => {
+            const win = frame.contentWindow;
+            const ready = () => {
+                if (!frame.isConnected) return;
+                applyPlaying(frame);
+                const overlay = win.document.getElementById("overlay");
+                if (overlay) new win.ResizeObserver(() => layout(view)).observe(overlay);
+                layout(view);
+                showTags(frame, view);
+                view.dispatchEvent(new CustomEvent("preview-ready", { detail: frame }));
+            };
+            if (win.overlayReady) ready();
+            else win.addEventListener("overlay-ready", ready, { once: true });
+        },
+        { once: true },
+    );
 }
 
 // Works out what a theme includes by asking the page inside the frame, so the list never goes stale
@@ -139,8 +150,7 @@ function readTags(frame) {
 function showTags(frame, view) {
     if (!frame.isConnected) return;
     const box = view.parentElement.querySelector(".tags");
-    box.replaceChildren(box.querySelector(".size"), ...readTags(frame).map(t =>
-        el("span", { className: "tag" }, t)));
+    box.replaceChildren(box.querySelector(".size"), ...readTags(frame).map(t => el("span", { className: "tag" }, t)));
 }
 
 // Measures the overlay and scales the frame so the overlay fits the card, centered
@@ -162,7 +172,7 @@ function layout(view) {
 
     const inGrid = !view.dataset.maxH;
     const cardW = view.clientWidth;
-    const maxH = inGrid ? CARD_H : Number(view.dataset.maxH);    // the enlarged view sets its own limits
+    const maxH = inGrid ? CARD_H : Number(view.dataset.maxH); // the enlarged view sets its own limits
     const maxScale = Number(view.dataset.maxScale) || Infinity;
     const scale = Math.min((cardW - PAD * 2) / r.width, (maxH - PAD * 2) / r.height, maxScale);
     const h = inGrid ? CARD_H : Math.round(r.height * scale + PAD * 2);
@@ -185,14 +195,14 @@ window.addEventListener("resize", () => {
 // Enlarged view: Click a preview to see that theme bigger
 // ====================================================
 
-const BIG_MAX_H = 520;  // tallest the enlarged preview gets, in pixels
-let bigDialog = null;   // the open enlarged view, if any
+const BIG_MAX_H = 520; // tallest the enlarged preview gets, in pixels
+let bigDialog = null; // the open enlarged view, if any
 
 function openBig(name, fromHistory = false) {
     const view = el("div", { className: "view" });
     view.dataset.theme = name;
     view.dataset.maxH = BIG_MAX_H;
-    view.dataset.maxScale = 1;  // never larger than real size
+    view.dataset.maxScale = 1; // never larger than real size
 
     // favorites star, kept in step with the card's
     const star = el("button", { className: "fav" });
@@ -202,12 +212,17 @@ function openBig(name, fromHistory = false) {
 
     // Replay popup: only shown for popup themes, once the preview has loaded
     const replayBtn = el("button", { className: "chip", hidden: true }, "↻ Replay popup");
-    view.addEventListener("preview-ready", e => {
-        const win = e.detail.contentWindow;
-        const isPopup = win.getComputedStyle(win.document.documentElement).getPropertyValue("--popup").trim() === "1";
-        replayBtn.hidden = !isPopup;
-        replayBtn.onclick = () => win.replayPopup?.();
-    }, { once: true });
+    view.addEventListener(
+        "preview-ready",
+        e => {
+            const win = e.detail.contentWindow;
+            const isPopup =
+                win.getComputedStyle(win.document.documentElement).getPropertyValue("--popup").trim() === "1";
+            replayBtn.hidden = !isPopup;
+            replayBtn.onclick = () => win.replayPopup?.();
+        },
+        { once: true },
+    );
 
     // the URL to paste into OBS; click the box to select it all
     let scale = 1;
@@ -233,20 +248,30 @@ function openBig(name, fromHistory = false) {
 
     // background swatches: a copy of the page's, sharing the same setting
     const swatches = document.querySelector(".toolbar .swatches").cloneNode(true);
-    swatches.querySelectorAll(".sw").forEach(sw =>
-        sw.addEventListener("click", () => setPreviewBg(sw.dataset.bg)));
+    swatches.querySelectorAll(".sw").forEach(sw => sw.addEventListener("click", () => setPreviewBg(sw.dataset.bg)));
 
     const closeBtn = el("button", { className: "close", title: "Close (Esc)", autofocus: true }, "×");
-    const dialog = el("dialog", { className: "big" },
-        el("div", { className: "big-body" },
-            el("div", { className: "big-head" },
+    const dialog = el(
+        "dialog",
+        { className: "big" },
+        el(
+            "div",
+            { className: "big-body" },
+            el(
+                "div",
+                { className: "big-head" },
                 el("h2", {}, themeLabel(name)),
                 el("div", { className: "action" }, replayBtn, star, closeBtn),
             ),
             view,
-            el("div", { className: "tags" },
-                el("span", { className: "tag size", title: "Width × Height for the OBS browser source" })),
-            el("div", { className: "big-foot" },
+            el(
+                "div",
+                { className: "tags" },
+                el("span", { className: "tag size", title: "Width × Height for the OBS browser source" }),
+            ),
+            el(
+                "div",
+                { className: "big-foot" },
                 urlBox,
                 openLink,
                 copyBtn,
@@ -259,7 +284,9 @@ function openBig(name, fromHistory = false) {
 
     closeBtn.addEventListener("click", () => dialog.close());
     // a click on the dimmed area around the box lands on the dialog itself
-    dialog.addEventListener("click", e => { if (e.target === dialog) dialog.close(); });
+    dialog.addEventListener("click", e => {
+        if (e.target === dialog) dialog.close();
+    });
     // closing (Esc, ×, outside) removes it, which also stops its preview
     dialog.addEventListener("close", () => {
         dialog.remove();
@@ -302,7 +329,7 @@ function openFromHash() {
 
 // The #name was changed while the gallery is open
 window.addEventListener("hashchange", () => {
-    if (history.state?.big) return;     // Back or Forward to an enlarged view: popstate handles it
+    if (history.state?.big) return; // Back or Forward to an enlarged view: popstate handles it
     if (bigDialog) {
         // wait for the open view to finish closing, so it can't close the new one
         bigDialog.addEventListener("close", openFromHash, { once: true });

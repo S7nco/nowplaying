@@ -7,8 +7,10 @@
     window.confirm = () => true;
 
     const el = id => document.getElementById(id);
-    const until = async test => { for (let i = 0; i < 200 && !test(); i++) await sleep(50); };
-    const message = () => el("statusUpdate").hidden ? "(hidden)" : el("statusUpdate").textContent;
+    const until = async test => {
+        for (let i = 0; i < 200 && !test(); i++) await sleep(50);
+    };
+    const message = () => (el("statusUpdate").hidden ? "(hidden)" : el("statusUpdate").textContent);
     const titleBox = () => document.querySelector('.control[data-id="titleSize"] input[type=number]');
     const leaving = () => !window.dispatchEvent(new Event("beforeunload", { cancelable: true }));
     const setTitle = size => {
@@ -17,7 +19,10 @@
         titleBox().dispatchEvent(new Event("change"));
     };
     // (the old controls stay on screen while a theme loads, so wait until they can be used again)
-    const opened = async name => { await until(() => el("theme").value === name && !el("controls").inert && titleBox()); await sleep(300); };
+    const opened = async name => {
+        await until(() => el("theme").value === name && !el("controls").inert && titleBox());
+        await sleep(300);
+    };
     const previews = () => [...document.querySelectorAll("#stage iframe")];
     const visible = () => previews().filter(f => f.style.visibility !== "hidden").length;
 
@@ -39,7 +44,8 @@
         if (options?.method === "POST" && url.endsWith("/delete")) {
             deletes.push(url);
             // as if another tab deleted it first
-            if (alreadyGone) return Promise.resolve(new Response("No custom theme called that exists", { status: 404 }));
+            if (alreadyGone)
+                return Promise.resolve(new Response("No custom theme called that exists", { status: 404 }));
             return realFetch(url, options);
         }
         if (options?.method !== "PUT") return realFetch(url, options);
@@ -77,7 +83,11 @@
     // the preview really loads the saved theme's own file (0.5.0's first delete route answered 405 for it)
     const themeLink = document.querySelector("#stage iframe").contentDocument.getElementById("theme-link");
     r.customCssLoaded = (themeLink.sheet?.cssRules.length ? "" : "no rules from ") + themeLink.getAttribute("href");
-    r.afterSaveAs = [el("theme").value, el("save").hidden ? "(hidden)" : el("save").textContent, el("newThemeName").value].join(" / ");
+    r.afterSaveAs = [
+        el("theme").value,
+        el("save").hidden ? "(hidden)" : el("save").textContent,
+        el("newThemeName").value,
+    ].join(" / ");
     r.warnsAfterSaving = leaving();
 
     // Save As again with the same name is refused; Save is what updates it
@@ -93,7 +103,8 @@
     el("theme").value = "default";
     el("theme").dispatchEvent(new Event("change"));
     await opened("default");
-    r.includedWithSavedVersion = (el("save").hidden ? "(hidden)" : el("save").textContent) + " / " + el("newThemeName").value;
+    r.includedWithSavedVersion =
+        (el("save").hidden ? "(hidden)" : el("save").textContent) + " / " + el("newThemeName").value;
 
     // the theme is saved, but the app stops before the list can be reloaded
     listFails = true;
@@ -160,7 +171,12 @@
 
     // Rename: only on custom themes
     let offered = null;
-    const answer = text => { window.prompt = (question, start) => { offered = start; return text; }; };
+    const answer = text => {
+        window.prompt = (question, start) => {
+            offered = start;
+            return text;
+        };
+    };
     await pick("default");
     r.renameHiddenOnIncluded = el("rename").hidden;
     await press("saveAs", "taken-name");
@@ -184,7 +200,7 @@
 
     // a name that's taken: refused, and the theme stays open
     answer("taken-name");
-    r.renameTaken = await press("rename") + " / " + el("theme").value;
+    r.renameTaken = (await press("rename")) + " / " + el("theme").value;
 
     // the changes can't be saved first: nothing is renamed, and they're kept
     setTitle(44);
@@ -195,7 +211,7 @@
     offline = false;
 
     // Copy CSS stops the leaving warning, but the changes still aren't in the file (0.5.0's first rename skipped the save then)
-    navigator.clipboard.writeText = async () => { };
+    navigator.clipboard.writeText = async () => {};
     await press("copyCss");
     r.warnsAfterCopy = leaving();
 
