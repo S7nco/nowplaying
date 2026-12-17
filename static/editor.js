@@ -714,6 +714,7 @@ function openTheme(name) {
     $("output").hidden = true;
     $("theme").value = name;
     $("themeName").textContent = name;
+    $("themeKind").textContent = target === name ? "custom" : "included";
     $("newThemeName").value = suggestName(name);
     $("save").hidden = !target;
     $("save").textContent = target === name ? "Save" : `Replace ${target}`;

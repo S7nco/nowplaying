@@ -323,7 +323,7 @@ Test-Check "Reset All can be undone" ($edit.resetAll -eq $true -and $edit.resetA
 Test-Check "the menus open under their buttons, also when the page is scrolled" ($edit.menusUnder -eq "fileMenu at 0: under, editMenu at 0: under, previewMenu at 0: under, fileMenu at 60: under, editMenu at 60: under, previewMenu at 60: under") $edit.menusUnder
 Test-Check "picking a menu item closes the menu, but a background dot keeps it open" ($edit.menuItem -eq $true -and $edit.menuDot -eq "open / white / white") "item: $($edit.menuItem) | dot: $($edit.menuDot)"
 Test-Check "File > Open lists the themes beside the menu, and picking one closes both" ($edit.openMenu -eq "open open / beside / themes" -and $edit.openPicked -eq "closed closed / asks") "$($edit.openMenu) | $($edit.openPicked)"
-Test-Check "the bar shows which theme is being edited" ($edit.themeName -eq "default") $edit.themeName
+Test-Check "the bar shows which theme is being edited" ($edit.themeName -eq "default / included") $edit.themeName
 
 $save = $now.saving
 Test-Check "Save As suggests a free name" ($save.suggested -eq "custom-default" -and $save.afterSaveAs -like "*/ custom-default-1" -and $save.includedWithSavedVersion -like "*/ custom-default-1") "$($save.suggested) | $($save.afterSaveAs) | $($save.includedWithSavedVersion)"

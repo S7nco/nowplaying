@@ -313,3 +313,25 @@
     border: 0;
     background: transparent;
 }
+
+/* the theme being edited, like an open file's tab in a code editor */
+.theme-tab {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 8px;
+    padding: 4px 12px;
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    border-top: 2px solid var(--accent);
+}
+
+#themeName {
+    font-size: 15px;
+    font-weight: 600;
+}
+
+#themeKind {
+    font-size: 11px;
+    color: var(--muted);
+}

@@ -121,7 +121,8 @@
         r.openMenu = [both(), beside ? "beside" : "not beside", list.options.length > 30 ? "themes" : "no themes"].join(
             " / ",
         );
-        r.themeName = document.getElementById("themeName").textContent;
+        r.themeName =
+            document.getElementById("themeName").textContent + " / " + document.getElementById("themeKind").textContent;
         list.value = "neon";
         list.dispatchEvent(new Event("change", { bubbles: true }));
         list.selectedOptions[0]?.click();
