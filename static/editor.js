@@ -715,11 +715,10 @@ function openTheme(name) {
     $("theme").value = name;
     $("themeName").textContent = name;
     $("themeKind").textContent = target === name ? "custom" : "included";
-    $("newThemeName").value = suggestName(name);
     $("save").hidden = !target;
     $("save").textContent = target === name ? "Save" : `Replace ${target}`;
-    $("delete").hidden = !themes.find(t => t.name === "custom")?.themes.includes(name);
-    $("rename").hidden = !themes.find(t => t.name === "custom")?.themes.includes(name);
+    $("delete").disabled = target !== name;
+    $("rename").disabled = target !== name;
     history.replaceState(null, "", "#" + name);
     updateButtons();
 
@@ -865,7 +864,8 @@ async function saveTheme(name, overwrite) {
 }
 
 async function saveAs() {
-    const name = $("newThemeName").value.trim();
+    if (!(await ask("Save as a new theme named:", "Save", suggestName(theme)))) return;
+    const name = $("askName").value.trim();
     if (!name) {
         showMessage("Enter a name for the new theme.");
         return;
@@ -1033,6 +1033,14 @@ document.querySelectorAll(".menu").forEach(menu => {
 });
 
 document.addEventListener("keydown", e => {
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") {
+        e.preventDefault();
+        if ($("ask").open || e.repeat) return;
+        document.activeElement.blur();
+        if (saveTarget(theme) === theme && !e.shiftKey) save();
+        else saveAs();
+        return;
+    }
     if ($("ask").open) return;
     if (!e.ctrlKey && !e.metaKey) return;
     if (e.target.dataset?.typing) return; // a box being typed in undoes its own typing

@@ -326,23 +326,24 @@ Test-Check "File > Open lists the themes beside the menu, and picking one closes
 Test-Check "the bar shows which theme is being edited" ($edit.themeName -eq "default / included") $edit.themeName
 
 $save = $now.saving
+Test-Check "Save As asks for the name in the page's own dialog, and Cancel saves nothing" ($save.saveAsAsks -eq "Save as a new theme named: / Save / askName" -and $save.saveAsCancelled -eq "0 / default") "$($save.saveAsAsks) | $($save.saveAsCancelled)"
 Test-Check "Save As suggests a free name" ($save.suggested -eq "custom-default" -and $save.afterSaveAs -like "*/ custom-default-1" -and $save.includedWithSavedVersion -like "*/ custom-default-1") "$($save.suggested) | $($save.afterSaveAs) | $($save.includedWithSavedVersion)"
 Test-Check "Save As sends the changes, then opens the new theme" ($save.sentBySaveAs -eq '[{"base":"default","new_name":"custom-default","overwrite":false,"changes":{"--title-size":"40px"}}]' -and $save.savedAs -match "custom-default" -and $save.afterSaveAs -like "custom-default / *") "$($save.sentBySaveAs) | $($save.savedAs) | $($save.afterSaveAs)"
 Test-Check "a saved theme's own file loads in the preview (0.5.0's first delete route blocked it)" ($save.customCssLoaded -eq "themes/custom/custom-default.css") $save.customCssLoaded
 Test-Check "Save As with a taken name is refused" ($save.nameTaken -match "already exists") $save.nameTaken
-Test-Check "Save updates the theme being edited, whatever the name box says" ($save.sentBySave -eq '[{"base":"custom-default","new_name":"custom-default","overwrite":true,"changes":{"--title-size":"50px"}}]') $save.sentBySave
+Test-Check "Save updates the theme being edited" ($save.sentBySave -eq '[{"base":"custom-default","new_name":"custom-default","overwrite":true,"changes":{"--title-size":"50px"}}]') $save.sentBySave
 Test-Check "the Save button only shows when there's a theme to save over, and names it" ($save.saveHiddenAtFirst -eq $true -and $save.afterSaveAs -like "* / Save / *" -and $save.includedWithSavedVersion -like "Replace custom-default / *") "$($save.saveHiddenAtFirst) | $($save.afterSaveAs) | $($save.includedWithSavedVersion)"
 Test-Check "a save that can't go ahead says why and keeps the changes" ($save.emptyName -match "enter a name" -and $save.sentForEmptyName -eq 0 -and $save.includedName -match "included theme" -and $save.offline -match "Couldn't reach" -and $save.changeKept -eq "default 40 true") "$($save.emptyName) | $($save.includedName) | $($save.offline) | $($save.changeKept)"
 Test-Check "no warning about leaving after a save" ($save.warnsAfterSaving -eq $false) $save.warnsAfterSaving
 Test-Check "a save isn't called a failure when only the theme list can't be reloaded (0.4.0 did)" ($save.savedButNoList -like "Saved, but*") $save.savedButNoList
 Test-Check "switching themes keeps the old view until the new one is ready (0.5.0's editor went blank)" ($save.switching -eq "true / true / 2 / 1 | false / 1 / 1") $save.switching
 Test-Check "a theme picked before the last one is ready leaves one preview" ($save.quickSwitch -eq "1 / 1") $save.quickSwitch
-Test-Check "Delete only shows on custom themes" ($save.deleteHiddenOnIncluded -eq $true -and $save.deleteShownOnCustom -eq $true) "included hidden: $($save.deleteHiddenOnIncluded), custom shown: $($save.deleteShownOnCustom)"
+Test-Check "Delete is greyed out on included themes" ($save.deleteHiddenOnIncluded -eq $true -and $save.deleteShownOnCustom -eq $true) "included hidden: $($save.deleteHiddenOnIncluded), custom shown: $($save.deleteShownOnCustom)"
 Test-Check "Cancel in Delete's question deletes nothing" ($save.deleteCancelled -eq "custom-default / 0") $save.deleteCancelled
 Test-Check "Delete removes the theme and opens default" ($save.deleted -eq "Deleted custom-default." -and $save.afterDelete -eq "default / gone / /themes/custom/custom-default/delete") "$($save.deleted) | $($save.afterDelete)"
 Test-Check "a theme that's already gone counts as deleted" ($save.alreadyGone -like "Deleted custom-default.* / default") $save.alreadyGone
 Test-Check "a delete isn't called a failure when only the theme list can't be reloaded" ($save.deletedButNoList -like "Deleted, but*") $save.deletedButNoList
-Test-Check "Rename only shows on custom themes" ($save.renameHiddenOnIncluded -eq $true -and $save.renameShownOnCustom -eq $true) "included hidden: $($save.renameHiddenOnIncluded), custom shown: $($save.renameShownOnCustom)"
+Test-Check "Rename is greyed out on included themes" ($save.renameHiddenOnIncluded -eq $true -and $save.renameShownOnCustom -eq $true) "included hidden: $($save.renameHiddenOnIncluded), custom shown: $($save.renameShownOnCustom)"
 Test-Check "Rename offers the current name, and Cancel, an empty name or the same name sends nothing" ($save.renameCancelled -eq "rename-me / rename-me / 0") $save.renameCancelled
 Test-Check "a rename that only changes capitals says why and sends nothing" ($save.renameCapitals -like "Only the capitals changed* / 0 / rename-me") $save.renameCapitals
 Test-Check "Rename to a taken name is refused and the theme stays open" ($save.renameTaken -like "Couldn't rename*already exists* / rename-me") $save.renameTaken
@@ -353,6 +354,10 @@ Test-Check "leaving a theme with unsaved changes asks first: Cancel keeps them, 
 Test-Check "Delete's question names the theme, has a red button, and starts on Cancel" ($save.deleteAsks -eq "true / Delete (danger) / no box / askCancel") $save.deleteAsks
 Test-Check "Rename's question starts in the name box, without the red button" ($save.renameAsks -eq "Rename / askName") $save.renameAsks
 Test-Check "Ctrl+Z in a question doesn't undo the theme changes behind it" ($save.undoInDialog -eq "44") $save.undoInDialog
+Test-Check "Ctrl+S saves your own theme, taking a half-typed value first, without asking" ($save.ctrlSOwn -eq '[{"base":"custom-default","new_name":"custom-default","overwrite":true,"changes":{"--title-size":"52px"}}] / no question' -and $save.ctrlSStopsBrowser -eq $true) "$($save.ctrlSOwn) | stops the browser's own Save: $($save.ctrlSStopsBrowser)"
+Test-Check "Ctrl+S on an included theme is Save As, never Replace" ($save.ctrlSIncluded -eq "Save as a new theme named: / 0") $save.ctrlSIncluded
+Test-Check "Ctrl+Shift+S is Save As" ($save.ctrlShiftS -eq "Save as a new theme named: / 0") $save.ctrlShiftS
+Test-Check "holding Ctrl+S, or pressing it in a question, saves nothing more" ($save.ctrlSRepeatOrDialog -eq 0 -and $save.ctrlSInDialogStopsBrowser -eq $true) "saved: $($save.ctrlSRepeatOrDialog) | stops the browser's own Save: $($save.ctrlSInDialogStopsBrowser)"
 Test-Check "no script errors while saving, deleting or renaming" (-not $save.errors) $save.errors
 Test-Check "no script errors or blocked content in the editor" (-not $edit.errors -and -not $edit.blocked) "$($edit.errors) $($edit.blocked)"
 

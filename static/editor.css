@@ -27,7 +27,6 @@
 
 #askName,
 .editor-bar select,
-.editor-bar input[type=text],
 .control select {
     padding: 5px 8px;
     border-radius: 8px;
@@ -198,11 +197,7 @@
     resize: vertical;   /* taller or shorter only, so it stays lined up with the preview */
 }
 
-#newThemeName {
-    width: 220px;
-}
-
-/* Dialog box for rename */
+/* The page's own dialog: Save As, Rename, Delete and Leave */
 #ask {
     padding: 20px;
     width: min(420px, calc(100vw - 32px));

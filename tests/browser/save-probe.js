@@ -76,21 +76,60 @@
         log.push("save " + JSON.parse(options.body).new_name);
         return realFetch(url, options);
     };
+    // the answer for the next dialog: a name to type and OK, or null for Cancel
+    const answer = text => {
+        reply = () => {
+            if (text === null) return pressCancel();
+            el("askName").value = text;
+            pressOk();
+        };
+    };
+    // presses a button; Save As and Rename get "name" typed into their dialog
     const press = async (button, name) => {
-        if (name !== undefined) el("newThemeName").value = name;
+        if (name !== undefined) answer(name);
         el("statusUpdate").textContent = "";
         el(button).click();
         await until(() => el("statusUpdate").textContent);
+        reply = pressOk;
         return message();
+    };
+    // the name Save As would suggest, without saving
+    const suggestion = async () => {
+        reply = pressCancel;
+        looked = null;
+        el("saveAs").click();
+        await sleep(300);
+        reply = pressOk;
+        return looked?.box;
+    };
+    // Ctrl+S, as a person would press it, on "target" (the page, or the box being typed in)
+    const ctrlS = (options = {}, target = document.body) => {
+        const e = new KeyboardEvent("keydown", {
+            key: "s",
+            ctrlKey: true,
+            bubbles: true,
+            cancelable: true,
+            ...options,
+        });
+        target.dispatchEvent(e);
+        return e.defaultPrevented;
     };
 
     await opened("default");
-    const r = { suggested: el("newThemeName").value, saveHiddenAtFirst: el("save").hidden };
+    const r = { saveHiddenAtFirst: el("save").hidden };
     setTitle(40);
 
     // these three must not save anything, or lose the change
     r.emptyName = await press("saveAs", "   ");
     r.sentForEmptyName = sent.length;
+    // Save As asks in the page's own dialog, starting with a free name
+    r.suggested = looked?.box;
+    r.saveAsAsks = [looked?.question, looked?.button, looked?.focus].join(" / ");
+    reply = pressCancel;
+    el("saveAs").click();
+    await sleep(300);
+    reply = pressOk;
+    r.saveAsCancelled = sent.length + " / " + el("theme").value;
     r.includedName = await press("saveAs", "neon");
     offline = true;
     r.offline = await press("saveAs", "custom-default");
@@ -108,7 +147,7 @@
     r.afterSaveAs = [
         el("theme").value,
         el("save").hidden ? "(hidden)" : el("save").textContent,
-        el("newThemeName").value,
+        await suggestion(),
     ].join(" / ");
     r.warnsAfterSaving = leaving();
 
@@ -116,17 +155,54 @@
     setTitle(50);
     r.nameTaken = await press("saveAs", "custom-default");
     sent.length = 0;
-    // Save must ignore the name box
-    r.saved = await press("save", "some-other-name");
+    r.saved = await press("save");
     await opened("custom-default");
     r.sentBySave = JSON.stringify(sent);
+
+    // Ctrl+S on your own theme saves it, with a half-typed value taken first, and no question
+    sent.length = 0;
+    looked = null;
+    titleBox().focus();
+    titleBox().value = 52;
+    titleBox().dispatchEvent(new Event("input"));
+    el("statusUpdate").textContent = "";
+    r.ctrlSStopsBrowser = ctrlS({}, titleBox());
+    await until(() => el("statusUpdate").textContent);
+    await opened("custom-default");
+    r.ctrlSOwn = JSON.stringify(sent) + " / " + (looked ? "asked" : "no question");
+    // held down, or with a question open: nothing more is saved
+    sent.length = 0;
+    ctrlS({ repeat: true });
+    reply = () => {
+        r.ctrlSInDialogStopsBrowser = ctrlS({}, el("askName"));
+        pressCancel();
+    };
+    el("rename").click();
+    await sleep(500);
+    reply = pressOk;
+    r.ctrlSRepeatOrDialog = sent.length;
+    // Ctrl+Shift+S is Save As
+    reply = pressCancel;
+    looked = null;
+    ctrlS({ shiftKey: true });
+    await sleep(300);
+    reply = pressOk;
+    r.ctrlShiftS = (looked?.question || "no question") + " / " + sent.length;
 
     // back on the included theme, the button says what it would replace
     el("theme").value = "default";
     el("theme").dispatchEvent(new Event("change"));
     await opened("default");
     r.includedWithSavedVersion =
-        (el("save").hidden ? "(hidden)" : el("save").textContent) + " / " + el("newThemeName").value;
+        (el("save").hidden ? "(hidden)" : el("save").textContent) + " / " + (await suggestion());
+    // Ctrl+S on an included theme is Save As, never "Replace custom-default"
+    sent.length = 0;
+    reply = pressCancel;
+    looked = null;
+    ctrlS();
+    await sleep(300);
+    reply = pressOk;
+    r.ctrlSIncluded = (looked?.question || "no question") + " / " + sent.length;
 
     // the theme is saved, but the app stops before the list can be reloaded
     listFails = true;
@@ -159,9 +235,9 @@
         await opened(name);
     };
     await pick("default");
-    r.deleteHiddenOnIncluded = el("delete").hidden;
+    r.deleteHiddenOnIncluded = el("delete").disabled && !el("delete").hidden;
     await pick("custom-default");
-    r.deleteShownOnCustom = !el("delete").hidden;
+    r.deleteShownOnCustom = !el("delete").disabled;
 
     // Leaving with unsaved changes asks first. Cancel stays on the theme and keeps them, OK leaves
     setTitle(46);
@@ -207,20 +283,13 @@
     listFails = false;
 
     // Rename: only on custom themes
-    const answer = text => {
-        reply = () => {
-            if (text === null) return pressCancel();
-            el("askName").value = text;
-            pressOk();
-        };
-    };
     await pick("default");
-    r.renameHiddenOnIncluded = el("rename").hidden;
+    r.renameHiddenOnIncluded = el("rename").disabled && !el("rename").hidden;
     await press("saveAs", "taken-name");
     await opened("taken-name");
     await press("saveAs", "rename-me");
     await opened("rename-me");
-    r.renameShownOnCustom = !el("rename").hidden;
+    r.renameShownOnCustom = !el("rename").disabled;
 
     // Cancel, an empty name or the same name: nothing is sent
     log.length = 0;
@@ -233,12 +302,10 @@
     r.renameAsks = [looked?.button, looked?.focus].join(" / ");
 
     // only the capitals changed: Windows sees the same file name, so nothing is sent (0.5.0's first rename said "already exists")
-    answer("Rename-Me");
-    r.renameCapitals = [await press("rename"), log.length, el("theme").value].join(" / ");
+    r.renameCapitals = [await press("rename", "Rename-Me"), log.length, el("theme").value].join(" / ");
 
     // a name that's taken: refused, and the theme stays open
-    answer("taken-name");
-    r.renameTaken = (await press("rename")) + " / " + el("theme").value;
+    r.renameTaken = (await press("rename", "taken-name")) + " / " + el("theme").value;
 
     // the changes can't be saved first: nothing is renamed, and they're kept
     setTitle(44);
@@ -252,8 +319,7 @@
     r.undoInDialog = titleBox().value;
     log.length = 0;
     offline = true;
-    answer("renamed");
-    r.renameSaveFailed = [await press("rename"), log.length, el("theme").value, leaving()].join(" / ");
+    r.renameSaveFailed = [await press("rename", "renamed"), log.length, el("theme").value, leaving()].join(" / ");
     offline = false;
 
     // Copy CSS stops the leaving warning, but the changes still aren't in the file (0.5.0's first rename skipped the save then)
@@ -264,6 +330,7 @@
     // the changes are saved first, then the theme moves and opens under its new name
     log.length = 0;
     el("statusUpdate").textContent = "";
+    answer("renamed");
     el("rename").click();
     // "enamed", not "Renamed": the message may start with "Saved your changes and renamed"
     await until(() => message().includes("enamed"));
