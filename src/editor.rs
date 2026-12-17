@@ -21,7 +21,7 @@ pub async fn save_theme(Json(update): Json<ThemeUpdate>) -> Response {
         return (
             StatusCode::BAD_REQUEST,
             format!(
-                "\"{}\" is an included theme. Pick another name",
+                "\"{}\" is an included theme. Pick another name.",
                 update.new_name
             ),
         )
@@ -31,14 +31,21 @@ pub async fn save_theme(Json(update): Json<ThemeUpdate>) -> Response {
         return (
             StatusCode::BAD_REQUEST,
             format!(
-                "\"{}\" is a reserved device name. Pick another name",
+                "\"{}\" is a reserved device name. Pick another name.",
                 update.new_name
             ),
         )
             .into_response();
     }
     if !update.overwrite && theme_exists(&update.new_name) {
-        return (StatusCode::CONFLICT, "Theme already exists").into_response();
+        return (
+            StatusCode::CONFLICT,
+            format!(
+                "A custom theme called \"{}\" already exists.",
+                update.new_name
+            ),
+        )
+            .into_response();
     }
     match theme_write(&update.base, &update.new_name, &update.changes) {
         Ok(()) => Json(json!({ "saved": update.new_name })).into_response(),
@@ -46,29 +53,12 @@ pub async fn save_theme(Json(update): Json<ThemeUpdate>) -> Response {
     }
 }
 
-/// DELETE /themes/custom/{theme_name}
+/// POST /themes/custom/{theme_name}/delete
 pub async fn delete_theme(
     axum::extract::Path(theme_name): axum::extract::Path<String>,
 ) -> Response {
-    if !themes::valid_name(&theme_name) {
-        return (StatusCode::BAD_REQUEST, "Invalid theme name").into_response();
-    }
-    if included_theme(&theme_name) {
-        return (
-            StatusCode::BAD_REQUEST,
-            format!(
-                "\"{}\" is an included theme. You can't delete it",
-                theme_name
-            ),
-        )
-            .into_response();
-    }
-    if !theme_exists(&theme_name) {
-        return (
-            StatusCode::NOT_FOUND,
-            format!("No custom theme called \"{}\" exists", theme_name),
-        )
-            .into_response();
+    if let Some(refusal) = check_own_theme(&theme_name, "delete") {
+        return refusal;
     }
     match theme_delete(&theme_name) {
         Ok(()) => {
@@ -89,27 +79,13 @@ pub async fn rename_theme(
     axum::extract::Path(theme_name): axum::extract::Path<String>,
     Json(rename): Json<RenameRequest>,
 ) -> Response {
-    if !themes::valid_name(&theme_name) {
-        return (
-            StatusCode::BAD_REQUEST,
-            format!("\"{theme_name}\" is not a valid theme name."),
-        )
-            .into_response();
+    if let Some(refusal) = check_own_theme(&theme_name, "rename") {
+        return refusal;
     }
     if !themes::valid_name(&rename.new_name) {
         return (
             StatusCode::BAD_REQUEST,
             format!("\"{}\" is not a valid theme name.", rename.new_name),
-        )
-            .into_response();
-    }
-    if included_theme(&theme_name) {
-        return (
-            StatusCode::BAD_REQUEST,
-            format!(
-                "\"{}\" is an included theme. You can't rename it.",
-                theme_name
-            ),
         )
             .into_response();
     }
@@ -120,13 +96,6 @@ pub async fn rename_theme(
                 "\"{}\" is the name of an included theme. Pick another name.",
                 rename.new_name
             ),
-        )
-            .into_response();
-    }
-    if !theme_exists(&theme_name) {
-        return (
-            StatusCode::NOT_FOUND,
-            format!("No custom theme called \"{}\" exists.", theme_name),
         )
             .into_response();
     }
@@ -163,6 +132,7 @@ pub async fn rename_theme(
     }
 }
 
+/// Is this the name of a theme that comes with the app? Capitals don't matter
 fn included_theme(theme_name: &str) -> bool {
     for folder in themes::folders() {
         if folder == "custom" {
@@ -176,6 +146,39 @@ fn included_theme(theme_name: &str) -> bool {
         }
     }
     false
+}
+
+/// Why this custom theme can't be deleted or renamed, as the answer to send back.
+/// None if it can. `action` is "delete" or "rename", for the message
+fn check_own_theme(name: &str, action: &str) -> Option<Response> {
+    if !themes::valid_name(name) {
+        return Some(
+            (
+                StatusCode::BAD_REQUEST,
+                format!("\"{name}\" is not a valid theme name."),
+            )
+                .into_response(),
+        );
+    }
+    if included_theme(name) {
+        return Some(
+            (
+                StatusCode::BAD_REQUEST,
+                format!("\"{}\" is an included theme. You can't {action} it.", name),
+            )
+                .into_response(),
+        );
+    }
+    if !theme_exists(name) {
+        return Some(
+            (
+                StatusCode::NOT_FOUND,
+                format!("No custom theme called \"{}\" exists.", name),
+            )
+                .into_response(),
+        );
+    }
+    None
 }
 
 #[cfg(test)]
@@ -307,5 +310,81 @@ mod tests {
         assert_eq!(a_text.unwrap(), "/* a */");
         assert_eq!(b_text.unwrap(), "/* b */");
         assert!(!c_made && !con_made);
+    }
+
+    // The editor shows these messages as they are, so every refusal says which
+    // theme it's about and ends with a period, whichever action was refused
+    #[test]
+    fn refusals_name_the_theme_and_end_with_a_period() {
+        use axum::extract::Path;
+        let mine = "static/themes/custom/zz-test-refusal.css";
+        std::fs::write(mine, "/* mine */").unwrap();
+        let rename = |old: &str, new: &str| {
+            let request = RenameRequest {
+                new_name: new.to_string(),
+            };
+            rename_theme(Path(old.to_string()), Json(request))
+        };
+        // only names that are refused, so Save never writes a file
+        let save_as = |new: &str| {
+            save_theme(Json(ThemeUpdate {
+                base: "default".into(),
+                new_name: new.into(),
+                changes: Map::new(),
+                overwrite: false,
+            }))
+        };
+
+        let answers = tokio::runtime::Builder::new_current_thread()
+            .build()
+            .unwrap()
+            .block_on(async {
+                let responses = [
+                    (
+                        "../../config",
+                        delete_theme(Path("../../config".into())).await,
+                    ),
+                    ("NEON", delete_theme(Path("NEON".into())).await),
+                    (
+                        "no-such-theme",
+                        delete_theme(Path("no-such-theme".into())).await,
+                    ),
+                    ("../../config", rename("../../config", "zz-test-x").await),
+                    ("NEON", rename("NEON", "zz-test-x").await),
+                    ("no-such-theme", rename("no-such-theme", "zz-test-x").await),
+                    (
+                        "../zz-escape",
+                        rename("zz-test-refusal", "../zz-escape").await,
+                    ),
+                    ("Neon", rename("zz-test-refusal", "Neon").await),
+                    ("CON", rename("zz-test-refusal", "CON").await),
+                    (
+                        "zz-test-refusal",
+                        rename("zz-test-refusal", "zz-test-refusal").await,
+                    ),
+                    ("Neon", save_as("Neon").await),
+                    ("CON", save_as("CON").await),
+                    ("zz-test-refusal", save_as("zz-test-refusal").await),
+                ];
+                let mut answers = Vec::new();
+                for (name, response) in responses {
+                    let status = response.status();
+                    let body = axum::body::to_bytes(response.into_body(), 1000).await;
+                    answers.push((
+                        name,
+                        status,
+                        String::from_utf8(body.unwrap().to_vec()).unwrap(),
+                    ));
+                }
+                answers
+            });
+        // clean up before checking
+        let _ = std::fs::remove_file(mine);
+
+        for (name, status, body) in answers {
+            assert!(status.is_client_error(), "{name}: {status} {body}");
+            assert!(body.contains(&format!("\"{name}\"")), "{name}: {body}");
+            assert!(body.ends_with('.'), "{name}: {body}");
+        }
     }
 }
