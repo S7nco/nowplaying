@@ -280,6 +280,13 @@ $bad = @($themeRows | Where-Object {
         $_.Value."s1 normal".progressVar -ne $expected
     } | ForEach-Object Name)
 Test-Check "--progress is set only for themes that use it (0.3.6 made blurred flicker in Firefox)" ($bad.Count -eq 0) ($bad -join ", ")
+# The same for --energy: without it, the glow in themes like neon would stop following the music
+$bad = @($now.overlay.energyVars.PSObject.Properties | Where-Object {
+        $css = Get-ChildItem "$repo\static\themes" -Recurse -Filter "$($_.Name).css" | Select-Object -First 1
+        $expected = if ($css -and (Get-Content -LiteralPath $css.FullName -Raw) -match 'var\(\s*--energy(?![\w-])') { "set" } else { "unset" }
+        $_.Value -ne $expected
+    } | ForEach-Object { "$($_.Name) $($_.Value)" })
+Test-Check "--energy follows the music, and is set only for themes that use it" ($bad.Count -eq 0 -and @($now.overlay.energyVars.PSObject.Properties).Count -eq $themeRows.Count) ($bad -join ", ")
 $names = $now.overlay.themeNames
 Test-Check "theme names work in any capitalization (0.3.0 needed the exact case)" ($names.'upper NEON'.theme -like "*neon.css" -and $names.'lower halloween'.theme -like "*Halloween.css") "NEON -> $($names.'upper NEON'.theme), halloween -> $($names.'lower halloween'.theme)"
 Test-Check "an unknown theme still starts with the base style" ($names.unknown.started -and $names.unknown.theme -eq "(none)") ($names.unknown | ConvertTo-Json -Compress)

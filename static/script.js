@@ -76,6 +76,7 @@ let energy = 0;
 
 // Does this theme read --progress? (decided once the theme has loaded)
 let useProgress = false;
+let useEnergy = false;
 
 // Pending popup timers
 let popupTimers = [];
@@ -414,7 +415,8 @@ function applySpectrum(levels) {
     const raw = Math.max(levels[0], levels[1], levels[2]);
     const punch = Math.pow(raw, 1.8);
     energy = punch > energy ? punch : energy * 0.55 + punch * 0.45;
-    setVar(overlayEl, "--energy", energy.toFixed(2));
+    // only for themes that read it, so the browser skips needless work
+    if (useEnergy) setVar(overlayEl, "--energy", energy.toFixed(2));
     updateRing();
 }
 
@@ -545,6 +547,7 @@ function start() {
     useSpectrum = getComputedStyle(eqEl).display !== "none" || cssSetting("--spectrum") === "1";
     if (useSpectrum) buildRing();
     useProgress = themeReads("--progress");
+    useEnergy = themeReads("--energy");
     overlayEl.dataset.phase = PREVIEW ? "track" : popupConfig().enabled ? "hidden" : "visible"; // always set a phase
     setInterval(updateNowPlaying, NOWPLAYING_POLL_MS);
     setInterval(tickProgressBar, PROGRESS_TICK_MS);
