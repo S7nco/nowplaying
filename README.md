@@ -18,7 +18,7 @@ serves the overlay as a local web page, and ships with themes, an audio equalize
 - A Theme Gallery to preview every theme, with search, folder and feature filters, favorites and test backgrounds. Click a theme to see it bigger, with the exact OBS size.
 - A Theme Editor to change a theme's colors, font and sizes, see it as you go, and save, rename or delete your own themes.
 - A Settings page for the equalizer, players, network and starting with Windows, with no files to edit.
-- Light and dark mode for the Gallery, Editor and Settings pages, following your Windows setting.
+- Light and dark mode for the Gallery, Editor and Settings pages, following your browser or Windows setting.
 - Themes are plain CSS files. Examples are included, and you can make your own ([how to make a theme](THEMES.md)).
 - Runs quietly in the system tray, with a status line showing the current song.
 - Written in Rust. Uses a few MB of memory and almost no CPU.
