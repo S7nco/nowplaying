@@ -236,3 +236,21 @@
     gap: 8px;
     margin-top: 16px;
 }
+
+/* File, Edit, Preview menus */
+.menu {
+    background: var(--panel);
+    border: 1px solid var(--line);
+    padding: 3px;
+    box-shadow: 0 8px 24px var(--shadow);
+    border-radius: 8px;
+}
+
+.menu:popover-open {
+    display: flex;
+    position: absolute;
+    flex-direction: column;
+    inset: auto;
+    margin: 0;
+    gap: 4px;
+}

@@ -1012,6 +1012,23 @@ $("delete").addEventListener("click", deleteTheme);
 $("rename").addEventListener("click", renameTheme);
 $("askCancel").addEventListener("click", () => $("ask").close());
 
+// The File, Edit and Preview menus: open under their button, and close when an item is picked
+document.querySelectorAll(".menu").forEach(menu => {
+    const button = document.querySelector(`[popovertarget="${menu.id}"]`);
+
+    menu.addEventListener("beforetoggle", e => {
+        if (e.newState !== "open") return;
+        const r = button.getBoundingClientRect();
+        menu.style.left = r.left + scrollX + "px";
+        menu.style.top = r.bottom + (scrollY + 4) + "px";
+    });
+    menu.addEventListener("click", e => {
+        if (!e.target.closest(".sw")) {
+            menu.hidePopover?.();
+        }
+    });
+});
+
 document.addEventListener("keydown", e => {
     if ($("ask").open) return;
     if (!e.ctrlKey && !e.metaKey) return;

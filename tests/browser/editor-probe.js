@@ -76,6 +76,40 @@
     undo.click();
     r.resetAllCanBeUndone = css("#title", "fontSize");
 
+    // the File, Edit and Preview menus: each opens under its button, also when the page is scrolled
+    document.body.style.minHeight = "3000px";
+    const menus = [...document.querySelectorAll(".menu")];
+    const isOpen = menu => menu.matches(":popover-open");
+    const under = [];
+    for (const y of [0, 60]) {
+        scrollTo(0, y);
+        for (const menu of menus) {
+            const button = document.querySelector(`[popovertarget="${menu.id}"]`);
+            button.click();
+            const [b, m] = [button.getBoundingClientRect(), menu.getBoundingClientRect()];
+            const gap = m.top - b.bottom;
+            const placed = isOpen(menu) && Math.abs(m.left - b.left) < 2 && gap >= 0 && gap < 12;
+            under.push(`${menu.id} at ${Math.round(scrollY)}: ${placed ? "under" : "not under"}`);
+            button.click();
+            if (isOpen(menu)) under.push(menu.id + " didn't close");
+        }
+    }
+    scrollTo(0, 0);
+    r.menusUnder = under.join(", ");
+    if (menus.length) {
+        // picking an item closes its menu, and leaves the preview background alone
+        const bg = document.body.dataset.bg;
+        const pick = (menu, item) => {
+            document.querySelector(`[popovertarget="${menu}"]`).click();
+            document.querySelector(item).click();
+            return `${isOpen(document.getElementById(menu)) ? "open" : "closed"} / ${document.body.dataset.bg}`;
+        };
+        r.menuItem = pick("editMenu", "#copyCss") === `closed / ${bg}`;
+        // a background dot keeps its menu open, so several can be tried
+        r.menuDot = pick("previewMenu", '.sw[data-bg="white"]') + " / " + localStorage.getItem("nowplaying-gallery-bg");
+        document.getElementById("previewMenu").hidePopover();
+    }
+
     r.errors = errors.join("; ");
     r.blocked = blocked.join("; ");
     await fetch("/__result", { method: "POST", body: JSON.stringify(r) });

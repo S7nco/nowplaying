@@ -320,6 +320,8 @@ Test-Check "color codes work, and other text is refused" ($edit.hexWithoutHash -
 Test-Check "a color picked for a see-through background shows" ($edit.pickedOnTransparent -eq "rgb(18, 52, 86)") $edit.pickedOnTransparent
 Test-Check "Copy CSS gives the theme with the changes, then stops warning" ($edit.copiedTheme -eq $true -and $edit.copiedChanges -match "--title-size: 200px" -and $edit.warnsBeforeCopy -eq $true -and $edit.warnsAfterCopy -eq $false) "$($edit.copiedChanges)"
 Test-Check "Reset All can be undone" ($edit.resetAll -eq $true -and $edit.resetAllCanBeUndone -eq "200px") "$($edit.resetAll) $($edit.resetAllCanBeUndone)"
+Test-Check "the menus open under their buttons, also when the page is scrolled" ($edit.menusUnder -eq "fileMenu at 0: under, editMenu at 0: under, previewMenu at 0: under, fileMenu at 60: under, editMenu at 60: under, previewMenu at 60: under") $edit.menusUnder
+Test-Check "picking a menu item closes the menu, but a background dot keeps it open" ($edit.menuItem -eq $true -and $edit.menuDot -eq "open / white / white") "item: $($edit.menuItem) | dot: $($edit.menuDot)"
 $save = $now.saving
 Test-Check "Save As suggests a free name" ($save.suggested -eq "custom-default" -and $save.afterSaveAs -like "*/ custom-default-1" -and $save.includedWithSavedVersion -like "*/ custom-default-1") "$($save.suggested) | $($save.afterSaveAs) | $($save.includedWithSavedVersion)"
 Test-Check "Save As sends the changes, then opens the new theme" ($save.sentBySaveAs -eq '[{"base":"default","new_name":"custom-default","overwrite":false,"changes":{"--title-size":"40px"}}]' -and $save.savedAs -match "custom-default" -and $save.afterSaveAs -like "custom-default / *") "$($save.sentBySaveAs) | $($save.savedAs) | $($save.afterSaveAs)"
