@@ -713,6 +713,7 @@ function openTheme(name) {
     $("controls").inert = true;
     $("output").hidden = true;
     $("theme").value = name;
+    $("themeName").textContent = name;
     $("newThemeName").value = suggestName(name);
     $("save").hidden = !target;
     $("save").textContent = target === name ? "Save" : `Replace ${target}`;
@@ -1019,11 +1020,12 @@ document.querySelectorAll(".menu").forEach(menu => {
     menu.addEventListener("beforetoggle", e => {
         if (e.newState !== "open") return;
         const r = button.getBoundingClientRect();
-        menu.style.left = r.left + scrollX + "px";
-        menu.style.top = r.bottom + (scrollY + 4) + "px";
+        const inside = button.closest(".menu"); // a menu in a menu opens beside its item
+        menu.style.left = (inside ? r.right + 4 : r.left) + scrollX + "px";
+        menu.style.top = (inside ? r.top : r.bottom + 4) + scrollY + "px";
     });
     menu.addEventListener("click", e => {
-        if (!e.target.closest(".sw")) {
+        if (!e.target.closest(".sw, [popovertarget]")) {
             menu.hidePopover?.();
         }
     });

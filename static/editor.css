@@ -237,20 +237,79 @@
     margin-top: 16px;
 }
 
-/* File, Edit, Preview menus */
+/* File, Edit, Preview: plain words in the bar, like a program's menu bar */
+.editor-bar .chip[popovertarget] {
+    padding: 6px 10px;
+    border-color: transparent;
+}
+
+.editor-bar .chip[popovertarget]:hover,
+.editor-bar .chip[popovertarget]:has(+ .menu:popover-open) {
+    background: var(--hover);
+}
+
 .menu {
-    background: var(--panel);
-    border: 1px solid var(--line);
-    padding: 3px;
-    box-shadow: 0 8px 24px var(--shadow);
+    min-width: 180px;
+    padding: 5px;
+    border: 1px solid var(--line-strong);
     border-radius: 8px;
+    background: var(--panel);
+    color: var(--text);
+    box-shadow: 0 8px 24px var(--shadow);
 }
 
 .menu:popover-open {
     display: flex;
-    position: absolute;
     flex-direction: column;
+    position: absolute;
     inset: auto;
     margin: 0;
-    gap: 4px;
+    gap: 1px;
+}
+
+/* one line per item, highlighted under the mouse */
+.menu .chip {
+    padding: 6px 10px;
+    border: 0;
+    border-radius: 5px;
+    background: transparent;
+    color: inherit;
+    text-align: left;
+}
+
+.menu .chip.danger {
+    color: var(--danger-text);
+}
+
+.menu .chip:hover:not(:disabled) {
+    background: var(--hover);
+}
+
+.menu .chip:focus-visible {
+    outline-offset: -2px;
+}
+
+.menu hr {
+    width: 100%;
+    margin: 4px 0;
+    border: 0;
+    border-top: 1px solid var(--line);
+}
+
+.menu small {
+    padding: 6px 10px 2px;
+    color: var(--muted);
+}
+
+.menu .swatches {
+    margin: 0;
+    padding: 4px 10px 8px;
+    border: 0;
+}
+
+/* File > Open: the themes in a scrolling list */
+#openMenu select {
+    width: 220px;
+    border: 0;
+    background: transparent;
 }

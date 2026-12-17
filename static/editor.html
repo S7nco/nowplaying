@@ -21,23 +21,25 @@
         <p class="sub">Change a theme and see it as you go. Save As keeps it as your own theme.</p>
 
         <div class="editor-bar">
-            <label
-                >Theme:
-                <select id="theme"></select
-            ></label>
-            <button class="chip" popovertarget="fileMenu">File ▾</button>
+            <button class="chip" popovertarget="fileMenu">File</button>
             <div id="fileMenu" class="menu" popover>
-                <button id="saveAs" class="chip primary">Save As</button>
-                <button id="rename" class="chip" hidden>Rename</button>
-                <button id="delete" class="chip danger" hidden>Delete</button>
+                <button class="chip" popovertarget="openMenu">Open ▸</button>
+                <div id="openMenu" class="menu" popover>
+                    <select id="theme" size="16" aria-label="Theme to open"></select>
+                </div>
+                <button id="saveAs" class="chip">Save As...</button>
+                <button id="rename" class="chip" hidden>Rename...</button>
+                <hr />
+                <button id="delete" class="chip danger" hidden>Delete...</button>
             </div>
-            <button class="chip" popovertarget="editMenu">Edit ▾</button>
+            <button class="chip" popovertarget="editMenu">Edit</button>
             <div id="editMenu" class="menu" popover>
                 <button id="reset" class="chip">Reset All</button>
                 <button id="copyCss" class="chip">Copy CSS</button>
             </div>
-            <button class="chip" popovertarget="previewMenu">Preview ▾</button>
+            <button class="chip" popovertarget="previewMenu">Preview</button>
             <div id="previewMenu" class="menu" popover>
+                <small>Background</small>
                 <span class="swatches" title="Preview background">
                     <button class="sw" data-bg="dark" title="Dark"></button>
                     <button class="sw" data-bg="black" title="Black"></button>
@@ -46,6 +48,8 @@
                     <button class="sw" data-bg="checker" title="Checker"></button>
                 </span>
             </div>
+            <span class="sep"></span>
+            <strong id="themeName"></strong>
             <button id="undo" class="chip" title="Ctrl+Z">Undo</button>
             <button id="redo" class="chip" title="Ctrl+Y">Redo</button>
             <input type="text" id="newThemeName" placeholder="New theme name" />

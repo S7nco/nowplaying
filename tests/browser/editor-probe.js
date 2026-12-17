@@ -78,7 +78,7 @@
 
     // the File, Edit and Preview menus: each opens under its button, also when the page is scrolled
     document.body.style.minHeight = "3000px";
-    const menus = [...document.querySelectorAll(".menu")];
+    const menus = [...document.querySelectorAll(".editor-bar > .menu")];
     const isOpen = menu => menu.matches(":popover-open");
     const under = [];
     for (const y of [0, 60]) {
@@ -108,6 +108,26 @@
         // a background dot keeps its menu open, so several can be tried
         r.menuDot = pick("previewMenu", '.sw[data-bg="white"]') + " / " + localStorage.getItem("nowplaying-gallery-bg");
         document.getElementById("previewMenu").hidePopover();
+
+        // File > Open: the list opens beside its item and keeps File open. Picking a theme closes both
+        const [file, open] = ["fileMenu", "openMenu"].map(id => document.getElementById(id));
+        const item = document.querySelector("[popovertarget=openMenu]");
+        const both = () => [file, open].map(menu => (isOpen(menu) ? "open" : "closed")).join(" ");
+        document.querySelector("[popovertarget=fileMenu]").click();
+        item.click();
+        const [i, m] = [item.getBoundingClientRect(), open.getBoundingClientRect()];
+        const beside = m.left >= i.right && m.left - i.right < 12 && Math.abs(m.top - i.top) < 2;
+        const list = open.querySelector("select");
+        r.openMenu = [both(), beside ? "beside" : "not beside", list.options.length > 30 ? "themes" : "no themes"].join(
+            " / ",
+        );
+        r.themeName = document.getElementById("themeName").textContent;
+        list.value = "neon";
+        list.dispatchEvent(new Event("change", { bubbles: true }));
+        list.selectedOptions[0]?.click();
+        await sleep(100);
+        r.openPicked = [both(), document.getElementById("ask").open ? "asks" : "does not ask"].join(" / ");
+        document.getElementById("askCancel").click();
     }
 
     r.errors = errors.join("; ");
