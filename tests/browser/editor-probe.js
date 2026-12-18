@@ -198,6 +198,28 @@
         document.getElementById("askCancel").click();
     }
 
+    // the artist and album have a size each, starting from the theme's own
+    const opened = async name => {
+        openTheme(name);
+        for (let i = 0; i < 200 && document.getElementById("controls").inert; i++) await sleep(50);
+        await sleep(300);
+    };
+    const sizes = () =>
+        ["artistSize", "albumSize"].map(id => box(id, "input[type=number]")?.value ?? "none").join(" / ");
+    await opened("sunset");
+    r.sizesStart = sizes();
+    const artist = box("artistSize", "input[type=number]");
+    if (artist) enter(artist, 30);
+    r.sizesApart = `${sizes()} / ${css("#artist", "fontSize")} ${css("#album", "fontSize")}`;
+    // and only the artist's size goes into Copy CSS and Save, or saving would change the album too
+    r.sizesSaved = changeBlock()
+        .match(/--[\w-]+: [^;]+/g)
+        ?.join(", ");
+    await opened("editorial");
+    r.sizesFixed = sizes();
+    await opened("radio-tuner");
+    r.sizesNoAlbum = sizes();
+
     r.errors = errors.join("; ");
     r.blocked = blocked.join("; ");
     await fetch("/__result", { method: "POST", body: JSON.stringify(r) });
