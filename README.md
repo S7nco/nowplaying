@@ -16,7 +16,7 @@ serves the overlay as a local web page, and ships with themes, an audio equalize
 - Live equalizer and music-reactive glows, driven by the player's audio.
 - Popup mode: appears when the song changes, then fades out.
 - A Theme Gallery to preview every theme, with search, folder and feature filters, favorites and test backgrounds. Click a theme to see it bigger, with the exact OBS size.
-- A Theme Editor to change a theme's colors, font and sizes, see it as you go, and save, rename or delete your own themes.
+- A Theme Editor to change a theme's colors, font and sizes, see it as you go, hold Compare to see the original, and save, rename, export or delete your own themes.
 - A Settings page for the equalizer, players, network and starting with Windows, with no files to edit.
 - Light and dark mode for the Gallery, Editor and Settings pages, following your browser or Windows setting.
 - Themes are plain CSS files. Examples are included, and you can make your own ([how to make a theme](THEMES.md)).
@@ -80,15 +80,20 @@ Your favorites also appear in the tray menu, under **Open in Browser** and **Cop
 
 ### Theme Editor
 
-Change a theme and watch the preview update. It shows only the controls that theme responds to. Drag a slider, type an exact number or color code, and use **Undo**, **Redo** (Ctrl+Z, Ctrl+Y), ↺ beside a setting, or **Reset All**.
+Change a theme and watch the preview update. It shows only the controls that theme responds to. Drag a slider, type an exact number or color code, and use **Undo**, **Redo** (Ctrl+Z, Ctrl+Y), ↺ beside a setting, or **Edit > Reset All**. Hold **Compare** to see the theme without your changes.
 
-- **Save As:** keeps your changes as a new theme in `static\themes\custom`, and it appears in the gallery.
-- **Save:** updates the custom theme you're editing.
-- **Rename:** gives one of your own themes a new name, saving your changes first. Update the `?theme=` part of the URL in OBS, or the source shows the plain style.
-- **Delete:** removes one of your own themes, after asking. This can't be undone, and OBS sources using it show the plain style.
+The tab at the top shows the theme you're editing, and whether it's **custom** (one of yours) or **included**.
+
+- **File > Open:** picks another theme to edit.
+- **Save** (Ctrl+S): updates the custom theme you're editing. On an included theme, Ctrl+S does **Save As** instead.
+- **File > Save As** (Ctrl+Shift+S): asks for a theme name and keeps your changes as a new theme in `static\themes\custom`, and it appears in the gallery.
+- **File > Rename:** gives one of your own themes a new name, saving your changes first. Update the `?theme=` part of the URL in OBS, or the source shows the plain style.
+- **File > Export:** downloads the theme, with your changes, as a `.css` file to keep or share.
+- **File > Delete:** removes one of your own themes, after asking. This can't be undone, and OBS sources using it show the plain style. Rename and Delete are grayed out for included themes.
 - **Replace custom-neon:** what **Save** says when you open an included theme, such as Neon, that you already have a version of. It starts again from the original, so earlier changes to `custom-neon` are lost. To keep them, open `custom-neon` instead.
 - The included themes can't be overwritten, and saving only works on the PC running the app.
-- **Copy CSS:** copies the whole theme as text, with your changes at the end.
+- **Edit > Copy CSS:** copies the whole theme as text, with your changes at the end.
+- **Preview:** changes the background behind the preview.
 
 <img src="docs/editor.png" alt="Theme Editor" width="800">
 
