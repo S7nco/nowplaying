@@ -326,6 +326,18 @@
     await opened("editorial");
     r.capsTheme = capitals();
 
+    // the text column's alignment, picked from a list, starting from the theme's own
+    const aligned = () => box("textAlign", "select")?.value ?? "hidden";
+    await opened("default");
+    r.alignStart = aligned();
+    const align = box("textAlign", "select");
+    if (align) enter(align, "center");
+    // every line in the column follows, and it's saved
+    r.alignChanged = ["#title", "#artist", "#album"].map(s => css(s, "textAlign")).join(" ");
+    r.alignSaved = changeBlock().match(/--text-align: [^;]+/)?.[0];
+    await opened("sidebar");
+    r.alignTheme = aligned();
+
     // a size the theme takes from its own variable changes that variable, so the rest of the theme follows
     const resize = async (name, id, value, selector) => {
         await opened(name);

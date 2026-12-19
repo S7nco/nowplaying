@@ -458,6 +458,8 @@ Test-Check "a theme's --weight shows on all three, and a weight the theme fixes 
 Test-Check "capitals start from the theme's own (default: as written)" ($edit.capsStart -eq "none / none / none") $edit.capsStart
 Test-Check "picking the artist's capitals changes only the artist, in the preview and in what's saved" ($edit.capsChanged -eq "none uppercase none" -and $edit.capsSaved -eq "--artist-transform: uppercase") "$($edit.capsChanged) | saved: $($edit.capsSaved)"
 Test-Check "capitals the theme fixes on the artist hide that list (editorial)" ($edit.capsTheme -eq "none / hidden / none") $edit.capsTheme
+Test-Check "the text alignment starts from the theme's own (default: left, sidebar: center)" ($edit.alignStart -eq "left" -and $edit.alignTheme -eq "center") "default: $($edit.alignStart) | sidebar: $($edit.alignTheme)"
+Test-Check "picking an alignment moves the title, artist and album, and it's saved" ($edit.alignChanged -eq "center center center" -and $edit.alignSaved -eq "--text-align: center") "$($edit.alignChanged) | saved: $($edit.alignSaved)"
 Test-Check "the overlay size and gap sliders start from the theme's own (default: 620, 180 and 12)" ($edit.panelStart -eq "620 / 180 / 12 / none") $edit.panelStart
 Test-Check "the overlay size and gap sliders change the preview, and the OBS size follows" ($edit.panelChanged -eq "700px 200px 30px 18px" -and $edit.panelObsSize -like "OBS size: 700?200") "$($edit.panelChanged) | $($edit.panelObsSize)"
 Test-Check "the time size slider shows only for themes with times (ticker: 14, neon: none)" ($edit.panelTicker -eq "900 / 48 / 0 / 14" -and $edit.panelNoTime -eq "620 / 180 / 12 / none") "ticker: $($edit.panelTicker) | neon: $($edit.panelNoTime)"

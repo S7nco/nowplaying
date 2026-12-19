@@ -54,6 +54,20 @@ const CONTROLS = [
         vars: ["--secondary-opacity"],
         read: style("#artist", "opacity"),
     },
+    {
+        id: "textAlign",
+        group: "Text",
+        label: "Text alignment",
+        type: "choice",
+        options: [
+            ["left", "Left"],
+            ["center", "Center"],
+            ["right", "Right"],
+        ],
+        about: "Where the text is placed on the overlay",
+        vars: ["--text-align"],
+        read: style("#song-info", "textAlign"),
+    },
     // Title Group Variables ==================================================
     {
         id: "titleSize",
@@ -626,7 +640,7 @@ const BOX = [
     "fill",
     "stroke",
 ];
-const TEXT = ["color", "font-family", "font-size", "letter-spacing", "font-weight", "text-transform"];
+const TEXT = ["color", "font-family", "font-size", "letter-spacing", "font-weight", "text-transform", "text-align"];
 
 function snapshot(doc) {
     const out = [];
