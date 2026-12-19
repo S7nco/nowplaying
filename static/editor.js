@@ -110,7 +110,14 @@ const CONTROLS = [
         limits: [0, 300],
         about: "How round the cover's corners are",
         vars: ["--artwork-radius"],
-        read: style("#artwork", "borderTopLeftRadius"),
+        read: doc => {
+            const cover = doc.querySelector("#artwork");
+            const corner = doc.defaultView.getComputedStyle(cover).borderTopLeftRadius;
+            if (corner.endsWith("%")) {
+                return (parseFloat(corner) / 100) * cover.offsetWidth;
+            }
+            return corner;
+        },
     },
     // Progress Bar Group Variables
     {
