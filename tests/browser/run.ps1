@@ -460,6 +460,11 @@ Test-Check "picking the artist's capitals changes only the artist, in the previe
 Test-Check "capitals the theme fixes on the artist hide that list (editorial)" ($edit.capsTheme -eq "none / hidden / none") $edit.capsTheme
 Test-Check "the text alignment starts from the theme's own (default: left, sidebar: center)" ($edit.alignStart -eq "left" -and $edit.alignTheme -eq "center") "default: $($edit.alignStart) | sidebar: $($edit.alignTheme)"
 Test-Check "picking an alignment moves the title, artist and album, and it's saved" ($edit.alignChanged -eq "center center center" -and $edit.alignSaved -eq "--text-align: center") "$($edit.alignChanged) | saved: $($edit.alignSaved)"
+Test-Check "the shadows start from the theme's own: color, opacity, X, Y and blur (default: text 1 1 3, no cover shadow)" ($edit.shadowStart -eq "#000000 100 1 1 3 | #000000 60 0 0 0") $edit.shadowStart
+Test-Check "changing the shadow's Y and blur keeps its color and X, in the preview and in what's saved" ($edit.shadowChanged -eq "rgb(0, 0, 0) 1px 4px 10px" -and $edit.shadowSaved -eq "--text-shadow: 1px 4px 10px #000000") "$($edit.shadowChanged) | saved: $($edit.shadowSaved)"
+Test-Check "a shadow with X, Y and blur at 0 is saved as none" ($edit.shadowOff -eq "none | --text-shadow: none") $edit.shadowOff
+Test-Check "a cover glow shows its color, and a text glow the theme fixes hides that shadow (neon)" ($edit.shadowNeon -eq "hidden | #ff3df2 100 0 0 6") $edit.shadowNeon
+Test-Check "a colored, see-through text glow shows its color and opacity (cp2077-radio: cyan at 70%)" ($edit.shadowGlow -eq "#7df9ff 70 0 0 6 | #000000 60 0 0 0") $edit.shadowGlow
 Test-Check "the overlay size and gap sliders start from the theme's own (default: 620, 180 and 12)" ($edit.panelStart -eq "620 / 180 / 12 / none") $edit.panelStart
 Test-Check "the overlay size and gap sliders change the preview, and the OBS size follows" ($edit.panelChanged -eq "700px 200px 30px 18px" -and $edit.panelObsSize -like "OBS size: 700?200") "$($edit.panelChanged) | $($edit.panelObsSize)"
 Test-Check "the time size slider shows only for themes with times (ticker: 14, neon: none)" ($edit.panelTicker -eq "900 / 48 / 0 / 14" -and $edit.panelNoTime -eq "620 / 180 / 12 / none") "ticker: $($edit.panelTicker) | neon: $($edit.panelNoTime)"

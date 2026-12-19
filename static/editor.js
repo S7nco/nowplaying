@@ -131,6 +131,15 @@ const CONTROLS = [
         vars: ["--title-color"],
         read: style("#title", "color"),
     },
+    {
+        id: "textShadow",
+        group: "Text",
+        label: "Text shadow",
+        type: "shadow",
+        about: "The shadow behind its text: its color, how far it falls and how soft it is",
+        vars: ["--text-shadow"],
+        read: style("#title", "textShadow"),
+    },
     // Artist Group Variables ==================================================
     {
         id: "artistSize",
@@ -283,6 +292,15 @@ const CONTROLS = [
             }
             return corner;
         },
+    },
+    {
+        id: "coverShadow",
+        group: "Cover",
+        label: "Cover shadow",
+        type: "shadow",
+        about: "The shadow behind its text: its color, how far it falls and how soft it is",
+        vars: ["--artwork-shadow"],
+        read: style("#artwork", "boxShadow"),
     },
     // Progress Bar Group Variables ==================================================
     {
@@ -472,6 +490,7 @@ const TRIALS = {
     font: ["Courier New", "Impact"],
     size: ["11px", "47px"],
     percent: ["0", "1"],
+    shadow: ["rgb(1, 2, 3) 1px 1px 1px", "rgb(4, 5, 6) 6px 6px 9px"],
 };
 
 // Shown when no song is playing
@@ -552,7 +571,7 @@ function updateButtons() {
     $("compare").disabled = !Object.keys(changes).length;
     rows.forEach((row, id) => {
         row.classList.toggle("changed", id in changes);
-        row.extra?.classList.toggle("changed", id in changes);
+        row.extras?.forEach(extra => extra.classList.toggle("changed", id in changes));
     });
 }
 
@@ -578,6 +597,11 @@ function cssValue(control, value) {
     if (control.type === "font") return /^(sans-serif|serif|monospace)$/.test(value) ? value : `"${value}"`;
     if (control.type === "percent") return String(value / 100);
     if (control.type === "choice") return value;
+    if (control.type === "shadow") {
+        const { color, alpha, x, y, blur } = value;
+        if (!x && !y && !blur) return "none";
+        return `${x}px ${y}px ${blur}px ${cssValue({ alpha: true }, { color, alpha })}`;
+    }
     const alpha = control.alpha ? value.alpha : (control.keepAlpha ?? 1);
     const hex = control.alpha ? value.color : value;
     if (alpha === 1) return hex;
@@ -606,6 +630,13 @@ function themeValue(control) {
     if (control.type === "font") return css.split(",")[0].replace(/["']/g, "").trim();
     if (control.type === "percent") return Math.round(parseFloat(css) * 100);
     if (control.type === "choice") return css;
+    if (control.type === "shadow") {
+        const found = css.match(/rgba?\([^)]*\)/);
+        if (!found) return { color: "#000000", alpha: 0.6, x: 0, y: 0, blur: 0 };
+        const first = css.slice(found.index + found[0].length).split(",")[0];
+        const [x = 0, y = 0, blur = 0] = (first.match(/-?[\d.]+px/g) || []).map(n => Math.round(parseFloat(n)));
+        return { ...readColor(found[0]), x, y, blur };
+    }
     return control.alpha ? readColor(css) : readColor(css).color;
 }
 
@@ -640,7 +671,16 @@ const BOX = [
     "fill",
     "stroke",
 ];
-const TEXT = ["color", "font-family", "font-size", "letter-spacing", "font-weight", "text-transform", "text-align"];
+const TEXT = [
+    "color",
+    "font-family",
+    "font-size",
+    "letter-spacing",
+    "font-weight",
+    "text-transform",
+    "text-align",
+    "text-shadow",
+];
 
 function snapshot(doc) {
     const out = [];
@@ -808,6 +848,20 @@ function makeRow(control) {
         };
     };
 
+    // a row under the control for one more part of it, like the background's opacity
+    const extraRow = (label, about, number) => {
+        const extra = el(
+            "div",
+            { className: "control" },
+            el("span", { className: "label", title: note(about, control.vars) }, label),
+            number.slider,
+            number.side,
+            resetButton(),
+        );
+        extra.dataset.id = control.id + "-" + label;
+        return extra;
+    };
+
     let field, side, show;
     if (control.type === "font") {
         const list = input("select", control.label);
@@ -835,6 +889,31 @@ function makeRow(control) {
             if (![...list.options].some(o => o.value === value)) list.append(el("option", { value }, value));
             list.value = value;
         };
+    } else if (control.type === "shadow") {
+        const current = () => (control.id in changes ? changes[control.id] : row.original);
+        const swatch = input("color", control.label);
+        const opacity = numberField(`${control.label} opacity`, "%", 0, 100, [0, 100], n =>
+            set({ ...current(), alpha: n / 100 }),
+        );
+        const x = numberField(`${control.label} X`, "px", -20, 20, [-200, 200], n => set({ ...current(), x: n }));
+        const y = numberField(`${control.label} Y`, "px", -20, 20, [-200, 200], n => set({ ...current(), y: n }));
+        const blur = numberField(`${control.label} Blur`, "px", 0, 40, [0, 200], n => set({ ...current(), blur: n }));
+        listen(swatch, () => set({ ...current(), color: swatch.value }));
+        row.extras = [
+            extraRow("Shadow opacity", "How see-through the shadow is", opacity),
+            extraRow("Shadow X", "How far right the shadow sits (left if below 0)", x),
+            extraRow("Shadow Y", "How far down the shadow sits (up if below 0)", y),
+            extraRow("Shadow blur", "How soft the shadow's edge is", blur),
+        ];
+        field = swatch;
+        side = el("span");
+        show = value => {
+            swatch.value = value.color;
+            opacity.show(Math.round(value.alpha * 100));
+            x.show(value.x);
+            y.show(value.y);
+            blur.show(value.blur);
+        };
     } else {
         const swatch = input("color", control.label);
         const hex = input("text", control.label + " code", { className: "hex", spellcheck: false, maxLength: 40 });
@@ -847,7 +926,7 @@ function makeRow(control) {
               )
             : null;
         if (opacity) {
-            row.extra = el(
+            const opacityRow = el(
                 "div",
                 { className: "control" },
                 el(
@@ -862,7 +941,8 @@ function makeRow(control) {
                 opacity.side,
                 resetButton(),
             );
-            row.extra.dataset.id = "opacity";
+            opacityRow.dataset.id = "opacity";
+            row.extras = [opacityRow];
         }
         const put = (color, a) => {
             swatch.value = color;
@@ -882,7 +962,7 @@ function makeRow(control) {
             hex.placeholder = on ? "gradient" : "";
             if (on) hex.value = "";
             hint.textContent = on ? "A gradient. Picking a color replaces it" : control.hint || "";
-            if (row.extra) row.extra.hidden = on;
+            row.extras?.forEach(extra => (extra.hidden = on));
         };
         listen(swatch, () => setColor(swatch.value));
         typing(hex);
@@ -994,7 +1074,7 @@ function buildControls(text) {
         }
         rows.set(control.id, row);
         section.append(row);
-        if (row.extra) section.append(row.extra);
+        row.extras?.forEach(extra => section.append(extra));
     }
     showValues();
     updateButtons();

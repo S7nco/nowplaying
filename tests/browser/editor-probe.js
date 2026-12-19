@@ -338,6 +338,34 @@
     await opened("sidebar");
     r.alignTheme = aligned();
 
+    // the text and cover shadows: a color, then rows for opacity, X, Y and blur, starting from the theme's own
+    const shadow = id => {
+        const row = document.querySelector(`.control[data-id="${id}"]`);
+        if (!row) return "hidden";
+        const extras = [...document.querySelectorAll(`.control[data-id^="${id}-"] input[type=number]`)];
+        return [row.querySelector("input[type=color]")?.value, ...extras.map(b => b.value)].join(" ");
+    };
+    const shadowBox = (id, name) => document.querySelector(`.control[data-id="${id}-${name}"] input[type=number]`);
+    await opened("default");
+    r.shadowStart = `${shadow("textShadow")} | ${shadow("coverShadow")}`;
+    const blur = shadowBox("textShadow", "Shadow blur");
+    if (blur) enter(blur, 10);
+    const down = shadowBox("textShadow", "Shadow Y");
+    if (down) enter(down, 4);
+    // the other parts are kept, and the preview and what's saved follow
+    r.shadowChanged = css("#title", "textShadow");
+    r.shadowSaved = changeBlock().match(/--text-shadow: [^;]+/)?.[0];
+    // all zeros is no shadow
+    for (const name of ["Shadow X", "Shadow Y", "Shadow blur"]) {
+        const input = shadowBox("textShadow", name);
+        if (input) enter(input, 0);
+    }
+    r.shadowOff = `${css("#title", "textShadow")} | ${changeBlock().match(/--text-shadow: [^;]+/)?.[0]}`;
+    await opened("neon");
+    r.shadowNeon = `${shadow("textShadow")} | ${shadow("coverShadow")}`;
+    await opened("cp2077-radio");
+    r.shadowGlow = `${shadow("textShadow")} | ${shadow("coverShadow")}`;
+
     // a size the theme takes from its own variable changes that variable, so the rest of the theme follows
     const resize = async (name, id, value, selector) => {
         await opened(name);
