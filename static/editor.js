@@ -654,7 +654,7 @@ function makeRow(control) {
         });
         return {
             slider,
-            side: el("span", { className: "number" }, box, unit),
+            side: el("span", { className: "number side" }, box, unit),
             show: n => {
                 last = n;
                 slider.value = n;

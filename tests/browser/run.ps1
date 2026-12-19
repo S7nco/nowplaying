@@ -464,6 +464,7 @@ Test-Check "in File > Open the arrow keys only move the highlight, Enter opens t
 Test-Check "opening File > Open again highlights the theme that's open, not one arrowed to and left" ($edit.highlightReset -eq "neon / neon") $edit.highlightReset
 Test-Check "a grayed-out Delete doesn't change when the mouse is over it" ($edit.hoverGrayDelete -eq "no change") $edit.hoverGrayDelete
 Test-Check "in File > Open, the mouse highlights other themes but leaves the open one as the browser shows it" ($edit.hoverOptions -eq "open: no change, other: changes") $edit.hoverOptions
+Test-Check "Background opacity's % is the same muted color as the other units" ($edit.unitColors -eq "same") $edit.unitColors
 Test-Check "no script errors or blocked content in the editor" (-not $edit.errors -and -not $edit.blocked) "$($edit.errors) $($edit.blocked)"
 
 # Light and dark mode

@@ -393,10 +393,21 @@
         node.classList.remove("fake-hover");
         return before === after ? "no change" : "changes";
     };
+
     // a grayed-out Delete doesn't react to the mouse (0.5.4 showed gallery.css's red hover)
     r.hoverGrayDelete = hoverChanges(document.getElementById("delete"));
+
     // the open theme in File > Open keeps the browser's own look (0.5.4 made it unreadable); the others get the hover
     const options = [...openList.options];
+
+    // every number field's px or % is the same muted color (0.5.4's Background opacity % was white)
+    await opened("default");
+    const unitColor = id => getComputedStyle(box(id, ".number") ?? document.body).color;
+    r.unitColors =
+        unitColor("opacity") === unitColor("titleSize")
+            ? "same"
+            : `${unitColor("opacity")} vs ${unitColor("titleSize")}`;
+
     r.hoverOptions = `open: ${hoverChanges(options.find(o => o.selected))}, other: ${hoverChanges(options.find(o => !o.selected))}`;
 
     r.errors = errors.join("; ");
