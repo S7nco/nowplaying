@@ -6,16 +6,23 @@
    Variables:
     Text:           --font, --text, --text-shadow, --text-size, --text-align,
                     --weight, --secondary-opacity
+
     Title:          --title-color, --title-size, --title-transform, --title-spacing, --title-weight
                     scrolling: --marquee-speed (px per second, default 40), --marquee-pause (seconds, default 2);
+                    
     Artist/Album:   --artist-size, --album-size, --artist-spacing, --album-spacing,
                     --artist-weight, --album-weight, --artist-transform, --album-transform
+
     Panel:          --overlay-width, --overlay-height, --panel-bg, --padding,
                     --gap, --border, --radius, --clip
+
     Artwork:        --artwork-width, --artwork-height, --artwork-radius, 
                     --artwork-shadow, --artwork-border
+
     Progress bar:   --accent, --bar-color, --track, --bar-height, --bar-radius
+
     Time:           --time-size, --time-color
+    
     Popup mode:     --popup, --popup-card, --popup-card-time, --popup-show-time
                     (read by script.js)
     

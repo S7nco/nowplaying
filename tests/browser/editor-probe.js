@@ -366,6 +366,20 @@
     await opened("cp2077-radio");
     r.shadowGlow = `${shadow("textShadow")} | ${shadow("coverShadow")}`;
 
+    // a theme with two shadow layers: the controls show the first, with a note, and the second is kept
+    const shadowNote = id => document.querySelector(`.control[data-id="${id}"] small`)?.textContent ?? "hidden";
+    await opened("neon");
+    r.layersStart = `${shadow("coverShadow")} | ${shadowNote("coverShadow")}`;
+    const glow = shadowBox("coverShadow", "Shadow blur");
+    if (glow) enter(glow, 10);
+    r.layersChanged = changeBlock().match(/--artwork-shadow: [^;]+/)?.[0];
+    // the first layer at 0 leaves only the second
+    for (const name of ["Shadow X", "Shadow Y", "Shadow blur"]) {
+        const input = shadowBox("coverShadow", name);
+        if (input) enter(input, 0);
+    }
+    r.layersFirstOff = changeBlock().match(/--artwork-shadow: [^;]+/)?.[0];
+
     // a size the theme takes from its own variable changes that variable, so the rest of the theme follows
     const resize = async (name, id, value, selector) => {
         await opened(name);

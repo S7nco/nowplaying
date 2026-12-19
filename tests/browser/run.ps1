@@ -465,6 +465,9 @@ Test-Check "changing the shadow's Y and blur keeps its color and X, in the previ
 Test-Check "a shadow with X, Y and blur at 0 is saved as none" ($edit.shadowOff -eq "none | --text-shadow: none") $edit.shadowOff
 Test-Check "a cover glow shows its color, and a text glow the theme fixes hides that shadow (neon)" ($edit.shadowNeon -eq "hidden | #ff3df2 100 0 0 6") $edit.shadowNeon
 Test-Check "a colored, see-through text glow shows its color and opacity (cp2077-radio: cyan at 70%)" ($edit.shadowGlow -eq "#7df9ff 70 0 0 6 | #000000 60 0 0 0") $edit.shadowGlow
+Test-Check "a shadow with two layers shows the first, with a note (neon's cover)" ($edit.layersStart -eq "#ff3df2 100 0 0 6 | Several shadows. These change the first") $edit.layersStart
+Test-Check "changing a layered shadow changes the first layer and keeps the second" ($edit.layersChanged -eq "--artwork-shadow: 0px 0px 10px #ff3df2, 0px 0px 18px #ff3df2") $edit.layersChanged
+Test-Check "a first layer set to 0 leaves only the second, not none" ($edit.layersFirstOff -eq "--artwork-shadow: 0px 0px 18px #ff3df2") $edit.layersFirstOff
 Test-Check "the overlay size and gap sliders start from the theme's own (default: 620, 180 and 12)" ($edit.panelStart -eq "620 / 180 / 12 / none") $edit.panelStart
 Test-Check "the overlay size and gap sliders change the preview, and the OBS size follows" ($edit.panelChanged -eq "700px 200px 30px 18px" -and $edit.panelObsSize -like "OBS size: 700?200") "$($edit.panelChanged) | $($edit.panelObsSize)"
 Test-Check "the time size slider shows only for themes with times (ticker: 14, neon: none)" ($edit.panelTicker -eq "900 / 48 / 0 / 14" -and $edit.panelNoTime -eq "620 / 180 / 12 / none") "ticker: $($edit.panelTicker) | neon: $($edit.panelNoTime)"

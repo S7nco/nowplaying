@@ -598,9 +598,11 @@ function cssValue(control, value) {
     if (control.type === "percent") return String(value / 100);
     if (control.type === "choice") return value;
     if (control.type === "shadow") {
-        const { color, alpha, x, y, blur } = value;
-        if (!x && !y && !blur) return "none";
-        return `${x}px ${y}px ${blur}px ${cssValue({ alpha: true }, { color, alpha })}`;
+        const one = ({ color, alpha, x, y, blur }) => {
+            if (!x && !y && !blur) return "";
+            return `${x}px ${y}px ${blur}px ${cssValue({ alpha: true }, { color, alpha })}`;
+        };
+        return value.layers.map(one).filter(Boolean).join(", ") || "none";
     }
     const alpha = control.alpha ? value.alpha : (control.keepAlpha ?? 1);
     const hex = control.alpha ? value.color : value;
@@ -631,11 +633,17 @@ function themeValue(control) {
     if (control.type === "percent") return Math.round(parseFloat(css) * 100);
     if (control.type === "choice") return css;
     if (control.type === "shadow") {
-        const found = css.match(/rgba?\([^)]*\)/);
-        if (!found) return { color: "#000000", alpha: 0.6, x: 0, y: 0, blur: 0 };
-        const first = css.slice(found.index + found[0].length).split(",")[0];
-        const [x = 0, y = 0, blur = 0] = (first.match(/-?[\d.]+px/g) || []).map(n => Math.round(parseFloat(n)));
-        return { ...readColor(found[0]), x, y, blur };
+        const layers = css
+            .split(/,(?![^(]*\))/)
+            .map(layer => {
+                const found = layer.match(/rgba?\([^)]*\)/);
+                if (!found) return null;
+                const first = layer.slice(found.index + found[0].length);
+                const [x = 0, y = 0, blur = 0] = (first.match(/-?[\d.]+px/g) || []).map(n => Math.round(parseFloat(n)));
+                return { ...readColor(found[0]), x, y, blur };
+            })
+            .filter(Boolean);
+        return { layers: layers.length ? layers : [{ color: "#000000", alpha: 0.6, x: 0, y: 0, blur: 0 }] };
     }
     return control.alpha ? readColor(css) : readColor(css).color;
 }
@@ -891,14 +899,13 @@ function makeRow(control) {
         };
     } else if (control.type === "shadow") {
         const current = () => (control.id in changes ? changes[control.id] : row.original);
+        const change = part => set({ layers: [{ ...current().layers[0], ...part }, ...current().layers.slice(1)] });
         const swatch = input("color", control.label);
-        const opacity = numberField(`${control.label} opacity`, "%", 0, 100, [0, 100], n =>
-            set({ ...current(), alpha: n / 100 }),
-        );
-        const x = numberField(`${control.label} X`, "px", -20, 20, [-200, 200], n => set({ ...current(), x: n }));
-        const y = numberField(`${control.label} Y`, "px", -20, 20, [-200, 200], n => set({ ...current(), y: n }));
-        const blur = numberField(`${control.label} Blur`, "px", 0, 40, [0, 200], n => set({ ...current(), blur: n }));
-        listen(swatch, () => set({ ...current(), color: swatch.value }));
+        const opacity = numberField(`${control.label} opacity`, "%", 0, 100, [0, 100], n => change({ alpha: n / 100 }));
+        const x = numberField(`${control.label} X`, "px", -20, 20, [-200, 200], n => change({ x: n }));
+        const y = numberField(`${control.label} Y`, "px", -20, 20, [-200, 200], n => change({ y: n }));
+        const blur = numberField(`${control.label} Blur`, "px", 0, 40, [0, 200], n => change({ blur: n }));
+        listen(swatch, () => change({ color: swatch.value }));
         row.extras = [
             extraRow("Shadow opacity", "How see-through the shadow is", opacity),
             extraRow("Shadow X", "How far right the shadow sits (left if below 0)", x),
@@ -908,11 +915,13 @@ function makeRow(control) {
         field = swatch;
         side = el("span");
         show = value => {
-            swatch.value = value.color;
-            opacity.show(Math.round(value.alpha * 100));
-            x.show(value.x);
-            y.show(value.y);
-            blur.show(value.blur);
+            const first = value.layers[0];
+            swatch.value = first.color;
+            opacity.show(Math.round(first.alpha * 100));
+            x.show(first.x);
+            y.show(first.y);
+            blur.show(first.blur);
+            hint.textContent = value.layers.length > 1 ? "Several shadows. These change the first" : control.hint || "";
         };
     } else {
         const swatch = input("color", control.label);
