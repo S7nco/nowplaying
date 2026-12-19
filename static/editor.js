@@ -87,6 +87,18 @@ const CONTROLS = [
         vars: ["--album-size"],
         read: style("#album", "fontSize"),
     },
+    {
+        id: "timeSize",
+        group: "Text",
+        label: "Time size",
+        type: "size",
+        min: 10,
+        max: 72,
+        limits: [1, 200],
+        about: "How big the elapsed and total time is",
+        vars: ["--time-size"],
+        read: style("#time", "fontSize"),
+    },
     // Cover Group Variables
     {
         id: "cover",
@@ -199,6 +211,42 @@ const CONTROLS = [
         vars: ["--padding"],
         read: style("#overlay", "paddingTop"),
     },
+    {
+        id: "overlayWidth",
+        group: "Panel",
+        label: "Overlay width",
+        type: "size",
+        min: 100,
+        max: 1200,
+        limits: [50, 2000],
+        about: "How wide the overlay is. Change the OBS source to match: the size is under the preview",
+        vars: ["--overlay-width"],
+        read: style("#overlay", "width"),
+    },
+    {
+        id: "overlayHeight",
+        group: "Panel",
+        label: "Overlay height",
+        type: "size",
+        min: 40,
+        max: 400,
+        limits: [20, 1000],
+        about: "How tall the overlay is. Change the OBS source to match: the size is under the preview",
+        vars: ["--overlay-height"],
+        read: style("#overlay", "height"),
+    },
+    {
+        id: "gap",
+        group: "Panel",
+        label: "Gap",
+        type: "size",
+        min: 0,
+        max: 60,
+        limits: [0, 200],
+        about: "Space between the cover and the text",
+        vars: ["--gap"],
+        read: style("#overlay", "columnGap"),
+    },
 ];
 
 // The theme's own color settings, like the gradient theme's --grad-a: plain colors set in its :root.
@@ -235,6 +283,17 @@ function themeColors(doc, text) {
     }
     return [...found.values()];
 }
+
+// A size the theme takes from its own variable, like cassette's --overlay-width: var(--w).
+// The slider then changes --w, so everything the theme draws from it follows
+function ownVar(doc, name) {
+    let value = "";
+    for (const rule of doc.getElementById("theme-link").sheet?.cssRules || []) {
+        if (rule.selectorText === ":root") value = rule.style.getPropertyValue(name).trim() || value;
+    }
+    return value.match(/^var\((--[\w-]+)\)$/)?.[1] || name;
+}
+
 let controls = CONTROLS; // this theme's: the standard ones and its own colors
 
 const FONTS = [
@@ -711,7 +770,9 @@ function buildControls(text) {
     rows.clear();
     $("controls").replaceChildren();
     $("controls").inert = false;
-    const all = [...CONTROLS, ...themeColors(doc, text)];
+    const all = [...CONTROLS, ...themeColors(doc, text)].map(c =>
+        c.type !== "size" ? c : { ...c, vars: [...new Set(c.vars.map(name => ownVar(doc, name)))] },
+    );
     controls = workingControls(doc, all)
         .sort((a, b) => GROUPS.indexOf(a.group) - GROUPS.indexOf(b.group))
         // a see-through color, like the bar track's, stays as see-through when changed

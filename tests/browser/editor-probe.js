@@ -245,6 +245,50 @@
     await opened("cp2077-radio-pop");
     r.shapeNoCoverOrBar = shape();
 
+    // the overlay's size, the gap and the time size start from the theme's own, and change the preview
+    const panel = () =>
+        ["overlayWidth", "overlayHeight", "gap", "timeSize"]
+            .map(id => box(id, "input[type=number]")?.value ?? "none")
+            .join(" / ");
+    await opened("default");
+    r.panelStart = panel();
+    for (const [id, value] of [
+        ["overlayWidth", 700],
+        ["overlayHeight", 200],
+        ["gap", 30],
+        ["timeSize", 25],
+    ]) {
+        const input = box(id, "input[type=number]");
+        if (input) enter(input, value);
+    }
+    r.panelChanged = ["#overlay width", "#overlay height", "#overlay columnGap", "#time fontSize"]
+        .map(s => css(...s.split(" ")))
+        .join(" ");
+    r.panelObsSize = document.getElementById("size").textContent;
+    await opened("ticker");
+    r.panelTicker = panel();
+    await opened("neon");
+    r.panelNoTime = panel();
+
+    // a size the theme takes from its own variable changes that variable, so the rest of the theme follows
+    const resize = async (name, id, value, selector) => {
+        await opened(name);
+        const input = box(id, "input[type=number]");
+        const start = input?.value ?? "none";
+        if (input) enter(input, value);
+        const saved = changeBlock()
+            .match(/--[\w-]+: [^;]+/g)
+            ?.join(", ");
+        return `${start} / ${css(selector, "width")} / ${saved}`;
+    };
+    r.ownWidth = await resize("cassette", "overlayWidth", 540, "#overlay");
+    // cassette's screws are placed with --w: the right-hand ones must move with the width
+    r.ownScrews = frame()
+        .contentWindow.getComputedStyle(frame().contentDocument.documentElement)
+        .getPropertyValue("--w")
+        .trim();
+    r.ownCover = await resize("vinyl-eq-bars", "cover", 200, "#artwork");
+
     r.errors = errors.join("; ");
     r.blocked = blocked.join("; ");
     await fetch("/__result", { method: "POST", body: JSON.stringify(r) });

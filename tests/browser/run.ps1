@@ -447,6 +447,11 @@ Test-Check "the cover and bar sliders change the preview" ($edit.shapeChanged -e
 Test-Check "a fully round bar (999px) shows its real number, past the slider's end" ($edit.shapePill -eq "10 / 6 / 999") $edit.shapePill
 Test-Check "a round cover (50%) shows its corners in px: vinyl's 160px cover is a circle at 80" ($edit.shapeVinyl -eq "80 / 8 / 0") $edit.shapeVinyl
 Test-Check "a theme without a cover or bar doesn't show their sliders" ($edit.shapeNoCoverOrBar -eq "none / none / none") $edit.shapeNoCoverOrBar
+Test-Check "the overlay size and gap sliders start from the theme's own (default: 620, 180 and 12)" ($edit.panelStart -eq "620 / 180 / 12 / none") $edit.panelStart
+Test-Check "the overlay size and gap sliders change the preview, and the OBS size follows" ($edit.panelChanged -eq "700px 200px 30px 18px" -and $edit.panelObsSize -like "OBS size: 700?200") "$($edit.panelChanged) | $($edit.panelObsSize)"
+Test-Check "the time size slider shows only for themes with times (ticker: 14, neon: none)" ($edit.panelTicker -eq "900 / 48 / 0 / 14" -and $edit.panelNoTime -eq "620 / 180 / 12 / none") "ticker: $($edit.panelTicker) | neon: $($edit.panelNoTime)"
+Test-Check "a size the theme takes from its own variable changes that variable (cassette: --w, so the screws follow)" ($edit.ownWidth -eq "440 / 540px / --w: 540px" -and $edit.ownScrews -eq "540px") "$($edit.ownWidth) | --w: $($edit.ownScrews)"
+Test-Check "a cover size set from the theme's own variable is saved once, as that variable (vinyl-eq-bars: --rec)" ($edit.ownCover -match "^\d+ / 200px / --rec: 200px$") $edit.ownCover
 Test-Check "no script errors or blocked content in the editor" (-not $edit.errors -and -not $edit.blocked) "$($edit.errors) $($edit.blocked)"
 
 # Light and dark mode
