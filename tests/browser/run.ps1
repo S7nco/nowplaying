@@ -442,6 +442,10 @@ Test-Check "no script errors while saving, deleting or renaming" (-not $save.err
 Test-Check "the artist and album sizes start from the theme's own, which can differ (sunset: 19 and 15)" ($edit.sizesStart -eq "19 / 15") $edit.sizesStart
 Test-Check "changing the artist size leaves the album as it was, in the preview and in what's saved" ($edit.sizesApart -eq "30 / 15 / 30px 15px" -and $edit.sizesSaved -eq "--artist-size: 30px") "$($edit.sizesApart) | saved: $($edit.sizesSaved)"
 Test-Check "a theme that sets the sizes itself, or hides the album, doesn't show sliders that do nothing" ($edit.sizesFixed -eq "none / none" -and $edit.sizesNoAlbum -eq "16 / none") "editorial: $($edit.sizesFixed) | radio-tuner: $($edit.sizesNoAlbum)"
+Test-Check "the cover and bar sliders start from the theme's own (default: 8, 8 and 3)" ($edit.shapeStart -eq "8 / 8 / 3") $edit.shapeStart
+Test-Check "the cover and bar sliders change the preview" ($edit.shapeChanged -eq "20px 12px 5px") $edit.shapeChanged
+Test-Check "a fully round bar (999px) shows its real number, past the slider's end" ($edit.shapePill -eq "10 / 6 / 999") $edit.shapePill
+Test-Check "a theme without a cover or bar doesn't show their sliders" ($edit.shapeNoCoverOrBar -eq "none / none / none") $edit.shapeNoCoverOrBar
 Test-Check "no script errors or blocked content in the editor" (-not $edit.errors -and -not $edit.blocked) "$($edit.errors) $($edit.blocked)"
 
 # Light and dark mode

@@ -220,6 +220,31 @@
     await opened("radio-tuner");
     r.sizesNoAlbum = sizes();
 
+    // the cover and bar sliders start from the theme's own, and change the preview
+    const shape = () =>
+        ["coverCorners", "barThickness", "barCorners"]
+            .map(id => box(id, "input[type=number]")?.value ?? "none")
+            .join(" / ");
+    await opened("default");
+    r.shapeStart = shape();
+    for (const [id, value] of [
+        ["coverCorners", 20],
+        ["barThickness", 12],
+        ["barCorners", 5],
+    ]) {
+        const input = box(id, "input[type=number]");
+        if (input) enter(input, value);
+    }
+    r.shapeChanged = ["#artwork borderTopLeftRadius", "#progress height", "#progress borderTopLeftRadius"]
+        .map(s => css(...s.split(" ")))
+        .join(" ");
+    await opened("Halloween");
+    r.shapePill = shape();
+    await opened("vinyl");
+    r.shapeVinyl = shape();
+    await opened("cp2077-radio-pop");
+    r.shapeNoCoverOrBar = shape();
+
     r.errors = errors.join("; ");
     r.blocked = blocked.join("; ");
     await fetch("/__result", { method: "POST", body: JSON.stringify(r) });
