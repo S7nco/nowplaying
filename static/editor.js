@@ -7,6 +7,11 @@
 // "vars" are the variables a control sets. "read" finds the current value in the preview
 // ============================================================
 const style = (selector, property) => doc => doc.defaultView.getComputedStyle(doc.querySelector(selector))[property];
+// a border as "width style color", e.g. "2px solid rgb(17, 17, 17)"
+const border = selector => doc => {
+    const cs = doc.defaultView.getComputedStyle(doc.querySelector(selector));
+    return `${cs.borderTopWidth} ${cs.borderTopStyle} ${cs.borderTopColor}`;
+};
 
 // The headings, in the order they're shown
 const GROUPS = ["Text", "Title", "Artist", "Album", "Time", "Cover", "Progress bar", "Panel", "Theme colors"];
@@ -302,6 +307,15 @@ const CONTROLS = [
         vars: ["--artwork-shadow"],
         read: style("#artwork", "boxShadow"),
     },
+    {
+        id: "coverBorder",
+        group: "Cover",
+        label: "Cover border",
+        type: "border",
+        about: "Whether the cover has a border around it",
+        vars: ["--artwork-border"],
+        read: border("#artwork"),
+    },
     // Progress Bar Group Variables ==================================================
     {
         id: "barFill",
@@ -418,6 +432,15 @@ const CONTROLS = [
         vars: ["--gap"],
         read: style("#overlay", "columnGap"),
     },
+    {
+        id: "panelBorder",
+        group: "Panel",
+        label: "Overlay border",
+        type: "border",
+        about: "Whether the overlay has a border",
+        vars: ["--border"],
+        read: border("#overlay"),
+    },
 ];
 
 // The theme's own color settings, like the gradient theme's --grad-a: plain colors set in its :root.
@@ -491,6 +514,7 @@ const TRIALS = {
     size: ["11px", "47px"],
     percent: ["0", "1"],
     shadow: ["rgb(1, 2, 3) 1px 1px 1px", "rgb(4, 5, 6) 6px 6px 9px"],
+    border: ["1px solid rgb(1, 2, 3)", "5px solid rgb(4, 5, 6)"],
 };
 
 // Shown when no song is playing
@@ -604,6 +628,11 @@ function cssValue(control, value) {
         };
         return value.layers.map(one).filter(Boolean).join(", ") || "none";
     }
+    if (control.type === "border") {
+        const { width, style, color, alpha } = value;
+        if (!width) return "none";
+        return `${width}px ${style === "none" ? "solid" : style} ${cssValue({ alpha: true }, { color, alpha })}`;
+    }
     const alpha = control.alpha ? value.alpha : (control.keepAlpha ?? 1);
     const hex = control.alpha ? value.color : value;
     if (alpha === 1) return hex;
@@ -645,6 +674,12 @@ function themeValue(control) {
             .filter(Boolean);
         return { layers: layers.length ? layers : [{ color: "#000000", alpha: 0.6, x: 0, y: 0, blur: 0 }] };
     }
+    if (control.type === "border") {
+        const found = css.match(/rgba?\([^)]*\)/);
+        const width = Math.round(parseFloat(css));
+        const style = css.split(" ")[1];
+        return { ...readColor(found[0]), width, style };
+    }
     return control.alpha ? readColor(css) : readColor(css).color;
 }
 
@@ -674,6 +709,8 @@ const BOX = [
     "background-color",
     "background-image",
     "border-top-left-radius",
+    "border-top-width",
+    "border-top-color",
     "box-shadow",
     "opacity",
     "fill",
@@ -922,6 +959,24 @@ function makeRow(control) {
             y.show(first.y);
             blur.show(first.blur);
             hint.textContent = value.layers.length > 1 ? "Several shadows. These change the first" : control.hint || "";
+        };
+    } else if (control.type === "border") {
+        const current = () => (control.id in changes ? changes[control.id] : row.original);
+        const change = part => set({ ...current(), ...part });
+        const swatch = input("color", control.label);
+        const width = numberField(`${control.label} width`, "px", 0, 20, [0, 100], n => change({ width: n }));
+        const opacity = numberField(`${control.label} opacity`, "%", 0, 100, [0, 100], n => change({ alpha: n / 100 }));
+        listen(swatch, () => change({ color: swatch.value }));
+        row.extras = [
+            extraRow("Border width", "How thick the border is (0 is none)", width),
+            extraRow("Border opacity", "How see-through the border is", opacity),
+        ];
+        field = swatch;
+        side = el("span");
+        show = value => {
+            swatch.value = value.color;
+            width.show(value.width);
+            opacity.show(Math.round(value.alpha * 100));
         };
     } else {
         const swatch = input("color", control.label);

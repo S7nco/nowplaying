@@ -380,6 +380,22 @@
     }
     r.layersFirstOff = changeBlock().match(/--artwork-shadow: [^;]+/)?.[0];
 
+    // the panel and cover borders: a color, then rows for width and opacity, starting from the theme's own
+    const borders = () => `${shadow("panelBorder")} | ${shadow("coverBorder")}`;
+    await opened("default");
+    r.borderStart = borders();
+    const thick = shadowBox("panelBorder", "Border width");
+    if (thick) enter(thick, 2);
+    r.borderAdded = `${css("#overlay", "borderTopWidth")} ${css("#overlay", "borderTopStyle")} | ${changeBlock().match(/--border: [^;]+/)?.[0]}`;
+    if (thick) enter(thick, 0);
+    r.borderOff = `${css("#overlay", "borderTopStyle")} | ${changeBlock().match(/--border: [^;]+/)?.[0]}`;
+    // a see-through border keeps its width and color when its opacity changes
+    await opened("Halloween");
+    r.borderTheme = borders();
+    const solid = shadowBox("coverBorder", "Border opacity");
+    if (solid) enter(solid, 100);
+    r.borderSolid = changeBlock().match(/--artwork-border: [^;]+/)?.[0];
+
     // a size the theme takes from its own variable changes that variable, so the rest of the theme follows
     const resize = async (name, id, value, selector) => {
         await opened(name);

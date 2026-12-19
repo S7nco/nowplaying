@@ -468,6 +468,11 @@ Test-Check "a colored, see-through text glow shows its color and opacity (cp2077
 Test-Check "a shadow with two layers shows the first, with a note (neon's cover)" ($edit.layersStart -eq "#ff3df2 100 0 0 6 | Several shadows. These change the first") $edit.layersStart
 Test-Check "changing a layered shadow changes the first layer and keeps the second" ($edit.layersChanged -eq "--artwork-shadow: 0px 0px 10px #ff3df2, 0px 0px 18px #ff3df2") $edit.layersChanged
 Test-Check "a first layer set to 0 leaves only the second, not none" ($edit.layersFirstOff -eq "--artwork-shadow: 0px 0px 18px #ff3df2") $edit.layersFirstOff
+Test-Check "the borders start from the theme's own: color, width and opacity (default: none)" ($edit.borderStart -eq "#ffffff 0 100 | #ffffff 0 100") $edit.borderStart
+Test-Check "giving a theme without a border a width adds a solid one, in the preview and in what's saved" ($edit.borderAdded -eq "2px solid | --border: 2px solid #ffffff") $edit.borderAdded
+Test-Check "a border width of 0 is saved as none" ($edit.borderOff -eq "none | --border: none") $edit.borderOff
+Test-Check "see-through theme borders show their width and opacity (Halloween: panel 1px at 30%, cover 3px at 55%)" ($edit.borderTheme -eq "#ff953c 1 30 | #ffa045 3 55") $edit.borderTheme
+Test-Check "changing a border's opacity keeps its width and color" ($edit.borderSolid -eq "--artwork-border: 3px solid #ffa045") $edit.borderSolid
 Test-Check "the overlay size and gap sliders start from the theme's own (default: 620, 180 and 12)" ($edit.panelStart -eq "620 / 180 / 12 / none") $edit.panelStart
 Test-Check "the overlay size and gap sliders change the preview, and the OBS size follows" ($edit.panelChanged -eq "700px 200px 30px 18px" -and $edit.panelObsSize -like "OBS size: 700?200") "$($edit.panelChanged) | $($edit.panelObsSize)"
 Test-Check "the time size slider shows only for themes with times (ticker: 14, neon: none)" ($edit.panelTicker -eq "900 / 48 / 0 / 14" -and $edit.panelNoTime -eq "620 / 180 / 12 / none") "ticker: $($edit.panelTicker) | neon: $($edit.panelNoTime)"
