@@ -39,21 +39,23 @@ Set these in _:root { ... }_ in your theme file.
 
 ### Title, Artist, and Album
 
-| Variable            | Default                | What it does                                        |
-| ------------------- | ---------------------- | --------------------------------------------------- |
-| `--title-color`     | `--accent`, or `white` | Title Color                                         |
-| `--title-size`      | `32px`                 | Title Size                                          |
-| `--title-transform` | `none`                 | For example _uppercase_                             |
-| `--title-spacing`   | `normal`               | Letter spacing                                      |
-| `--title-weight`    | `--weight`             | Font weight                                         |
-| `--artist-size`     | `--text-size`          | Artist size                                         |
-| `--artist-spacing`  | `normal`               | Letter spacing                                      |
-| `--artist-weight`   | `--weight`             | Font weight                                         |
-| `--album-size`      | `--text-size`          | Album size                                          |
-| `--album-spacing`   | `normal`               | Letter spacing                                      |
-| `--album-weight`    | `--weight`             | Font weight                                         |
-| `--marquee-speed`   | `40`                   | Scrolling speed for long text, in pixels per second |
-| `--marquee-pause`   | `2`                    | Seconds to wait before each scroll                  |
+| Variable             | Default                | What it does                                        |
+| -------------------- | ---------------------- | --------------------------------------------------- |
+| `--title-color`      | `--accent`, or `white` | Title Color                                         |
+| `--title-size`       | `32px`                 | Title Size                                          |
+| `--title-transform`  | `none`                 | For example _uppercase_                             |
+| `--title-spacing`    | `normal`               | Letter spacing                                      |
+| `--title-weight`     | `--weight`             | Font weight                                         |
+| `--artist-size`      | `--text-size`          | Artist size                                         |
+| `--artist-transform` | `none`                 | For example _uppercase_                             |
+| `--artist-spacing`   | `normal`               | Letter spacing                                      |
+| `--artist-weight`    | `--weight`             | Font weight                                         |
+| `--album-size`       | `--text-size`          | Album size                                          |
+| `--album-transform`  | `none`                 | For example _uppercase_                             |
+| `--album-spacing`    | `normal`               | Letter spacing                                      |
+| `--album-weight`     | `--weight`             | Font weight                                         |
+| `--marquee-speed`    | `40`                   | Scrolling speed for long text, in pixels per second |
+| `--marquee-pause`    | `2`                    | Seconds to wait before each scroll                  |
 
 Long text scrolls on its own when it doesn't fit.
 

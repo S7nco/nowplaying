@@ -9,7 +9,7 @@
 const style = (selector, property) => doc => doc.defaultView.getComputedStyle(doc.querySelector(selector))[property];
 
 // The headings, in the order they're shown
-const GROUPS = ["Text", "Cover", "Progress bar", "Panel", "Theme colors"];
+const GROUPS = ["Text", "Title", "Artist", "Album", "Time", "Cover", "Progress bar", "Panel", "Theme colors"];
 
 // "min" and "max" are a size slider's range; "limits" is how far a typed number may go
 const CONTROLS = [
@@ -33,15 +33,6 @@ const CONTROLS = [
         read: style("#artist", "color"),
     },
     {
-        id: "title",
-        group: "Text",
-        label: "Title color",
-        type: "color",
-        about: "The song title",
-        vars: ["--title-color"],
-        read: style("#title", "color"),
-    },
-    {
         id: "accent",
         group: "Text",
         label: "Accent color",
@@ -63,9 +54,10 @@ const CONTROLS = [
         vars: ["--secondary-opacity"],
         read: style("#artist", "opacity"),
     },
+    // Title Group Variables ==================================================
     {
         id: "titleSize",
-        group: "Text",
+        group: "Title",
         label: "Title size",
         type: "size",
         min: 10,
@@ -77,7 +69,7 @@ const CONTROLS = [
     },
     {
         id: "titleWeight",
-        group: "Text",
+        group: "Title",
         label: "Title font weight",
         type: "choice",
         options: [
@@ -91,7 +83,7 @@ const CONTROLS = [
     },
     {
         id: "titleLetterSpacing",
-        group: "Text",
+        group: "Title",
         label: "Title letter spacing",
         type: "size",
         min: -2,
@@ -102,8 +94,33 @@ const CONTROLS = [
         read: style("#title", "letterSpacing"),
     },
     {
+        id: "titleTransform",
+        group: "Title",
+        label: "Title capitals",
+        type: "choice",
+        options: [
+            ["none", "As written"],
+            ["uppercase", "ALL CAPS"],
+            ["lowercase", "all lowercase"],
+            ["capitalize", "Each Word"],
+        ],
+        about: "Whether the title is in capitals",
+        vars: ["--title-transform"],
+        read: style("#title", "textTransform"),
+    },
+    {
+        id: "titleColor",
+        group: "Title",
+        label: "Title color",
+        type: "color",
+        about: "The song title",
+        vars: ["--title-color"],
+        read: style("#title", "color"),
+    },
+    // Artist Group Variables ==================================================
+    {
         id: "artistSize",
-        group: "Text",
+        group: "Artist",
         label: "Artist size",
         type: "size",
         min: 10,
@@ -115,7 +132,7 @@ const CONTROLS = [
     },
     {
         id: "artistWeight",
-        group: "Text",
+        group: "Artist",
         label: "Artist font weight",
         type: "choice",
         options: [
@@ -129,7 +146,7 @@ const CONTROLS = [
     },
     {
         id: "artistLetterSpacing",
-        group: "Text",
+        group: "Artist",
         label: "Artist letter spacing",
         type: "size",
         min: -2,
@@ -140,8 +157,24 @@ const CONTROLS = [
         read: style("#artist", "letterSpacing"),
     },
     {
+        id: "artistTransform",
+        group: "Artist",
+        label: "Artist capitals",
+        type: "choice",
+        options: [
+            ["none", "As written"],
+            ["uppercase", "ALL CAPS"],
+            ["lowercase", "all lowercase"],
+            ["capitalize", "Each Word"],
+        ],
+        about: "Whether the artist is in capitals",
+        vars: ["--artist-transform"],
+        read: style("#artist", "textTransform"),
+    },
+    // Album Group Variables ==================================================
+    {
         id: "albumSize",
-        group: "Text",
+        group: "Album",
         label: "Album size",
         type: "size",
         min: 10,
@@ -153,7 +186,7 @@ const CONTROLS = [
     },
     {
         id: "albumWeight",
-        group: "Text",
+        group: "Album",
         label: "Album font weight",
         type: "choice",
         options: [
@@ -167,7 +200,7 @@ const CONTROLS = [
     },
     {
         id: "albumLetterSpacing",
-        group: "Text",
+        group: "Album",
         label: "Album letter spacing",
         type: "size",
         min: -2,
@@ -178,8 +211,24 @@ const CONTROLS = [
         read: style("#album", "letterSpacing"),
     },
     {
+        id: "albumTransform",
+        group: "Album",
+        label: "Album capitals",
+        type: "choice",
+        options: [
+            ["none", "As written"],
+            ["uppercase", "ALL CAPS"],
+            ["lowercase", "all lowercase"],
+            ["capitalize", "Each Word"],
+        ],
+        about: "Whether the album is in capitals",
+        vars: ["--album-transform"],
+        read: style("#album", "textTransform"),
+    },
+    // Time Group Variables ==================================================
+    {
         id: "timeSize",
-        group: "Text",
+        group: "Time",
         label: "Time size",
         type: "size",
         min: 10,
@@ -577,7 +626,7 @@ const BOX = [
     "fill",
     "stroke",
 ];
-const TEXT = ["color", "font-family", "font-size", "letter-spacing", "font-weight"];
+const TEXT = ["color", "font-family", "font-size", "letter-spacing", "font-weight", "text-transform"];
 
 function snapshot(doc) {
     const out = [];

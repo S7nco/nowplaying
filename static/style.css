@@ -9,7 +9,7 @@
     Title:          --title-color, --title-size, --title-transform, --title-spacing, --title-weight
                     scrolling: --marquee-speed (px per second, default 40), --marquee-pause (seconds, default 2);
     Artist/Album:   --artist-size, --album-size, --artist-spacing, --album-spacing,
-                    --artist-weight, --album-weight
+                    --artist-weight, --album-weight, --artist-transform, --album-transform
     Panel:          --overlay-width, --overlay-height, --panel-bg, --padding,
                     --gap, --border, --radius, --clip
     Artwork:        --artwork-width, --artwork-height, --artwork-radius, 
@@ -141,12 +141,14 @@ body {
     font-weight: var(--artist-weight, var(--weight, 700));
     font-size: var(--artist-size, var(--text-size, 20px));
     letter-spacing: var(--artist-spacing);
+    text-transform: var(--artist-transform);
 }
 
 #album {
     font-weight: var(--album-weight, var(--weight, 700));
     font-size: var(--album-size, var(--text-size, 20px));
     letter-spacing: var(--album-spacing);
+    text-transform: var(--album-transform);
 }
 
 /* ---------- Progress Bar ---------- */

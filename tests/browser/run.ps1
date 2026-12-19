@@ -455,6 +455,9 @@ Test-Check "a theme's own title spacing shows, and a spacing the theme fixes on 
 Test-Check "the font weights start from the theme's own (default: 700) and are named Normal, Medium and Bold" ($edit.weightStart -eq "700 / 700 / 700" -and $edit.weightNames -eq "Normal, Medium, Bold") "$($edit.weightStart) | $($edit.weightNames)"
 Test-Check "picking the title's weight changes only the title, in the preview and in what's saved" ($edit.weightChanged -eq "400 700 700" -and $edit.weightSaved -eq "--title-weight: 400") "$($edit.weightChanged) | saved: $($edit.weightSaved)"
 Test-Check "a theme's --weight shows on all three, and a weight the theme fixes on the artist hides that list (cp2077-billboard)" ($edit.weightTheme -eq "500 / none / 500") $edit.weightTheme
+Test-Check "capitals start from the theme's own (default: as written)" ($edit.capsStart -eq "none / none / none") $edit.capsStart
+Test-Check "picking the artist's capitals changes only the artist, in the preview and in what's saved" ($edit.capsChanged -eq "none uppercase none" -and $edit.capsSaved -eq "--artist-transform: uppercase") "$($edit.capsChanged) | saved: $($edit.capsSaved)"
+Test-Check "capitals the theme fixes on the artist hide that list (editorial)" ($edit.capsTheme -eq "none / hidden / none") $edit.capsTheme
 Test-Check "the overlay size and gap sliders start from the theme's own (default: 620, 180 and 12)" ($edit.panelStart -eq "620 / 180 / 12 / none") $edit.panelStart
 Test-Check "the overlay size and gap sliders change the preview, and the OBS size follows" ($edit.panelChanged -eq "700px 200px 30px 18px" -and $edit.panelObsSize -like "OBS size: 700?200") "$($edit.panelChanged) | $($edit.panelObsSize)"
 Test-Check "the time size slider shows only for themes with times (ticker: 14, neon: none)" ($edit.panelTicker -eq "900 / 48 / 0 / 14" -and $edit.panelNoTime -eq "620 / 180 / 12 / none") "ticker: $($edit.panelTicker) | neon: $($edit.panelNoTime)"
@@ -462,10 +465,10 @@ Test-Check "a size the theme takes from its own variable changes that variable (
 Test-Check "a cover size set from the theme's own variable is saved once, as that variable (vinyl-eq-bars: --rec)" ($edit.ownCover -match "^\d+ / 200px / --rec: 200px$") $edit.ownCover
 Test-Check "the artist and album opacity starts from the theme's own, in % (default: 85, Halloween: 82, editorial: 100)" ($edit.percentStart -eq "85" -and $edit.percentOwn -eq "82" -and $edit.percentSolid -eq "100") "default: $($edit.percentStart) | Halloween: $($edit.percentOwn) | editorial: $($edit.percentSolid)"
 Test-Check "the artist and album opacity fades only them, and 5% and 100% are saved as 0.05 and 1" ($edit.percentSet -eq "30: 0.3 0.3 1 --secondary-opacity: 0.3 | 5: 0.05 0.05 1 --secondary-opacity: 0.05 | 100: 1 1 1 --secondary-opacity: 1") $edit.percentSet
-Test-Check "a group folded by clicking its heading stays folded on the next theme" ($edit.foldKept -eq "Text, Cover (folded), Progress bar, Panel, Theme colors") $edit.foldKept
-Test-Check "a folded group opened again stays open on the next theme" ($edit.foldOpened -eq "Text, Cover, Progress bar, Panel") $edit.foldOpened
+Test-Check "a group folded by clicking its heading stays folded on the next theme" ($edit.foldKept -eq "Text, Title, Artist, Album, Cover (folded), Progress bar, Panel, Theme colors") $edit.foldKept
+Test-Check "a folded group opened again stays open on the next theme" ($edit.foldOpened -eq "Text, Title, Artist, Album, Cover, Progress bar, Panel") $edit.foldOpened
 Test-Check "the controls still show when the saved fold list isn't a list" ($edit.foldBadSaved -eq 'not json: controls | 5: controls | {}: controls | null: controls | "Cover": controls' -and -not $edit.foldStorageErrors) "$($edit.foldBadSaved) | errors: $($edit.foldStorageErrors)"
-Test-Check "with browser storage blocked, the controls still show and groups still fold" ($edit.foldBlocked -eq "controls / Text, Cover (folded), Progress bar, Panel") $edit.foldBlocked
+Test-Check "with browser storage blocked, the controls still show and groups still fold" ($edit.foldBlocked -eq "controls / Text, Title, Artist, Album, Cover (folded), Progress bar, Panel") $edit.foldBlocked
 Test-Check "in File > Open the arrow keys only move the highlight, Enter opens the theme and closes the menus" ($edit.arrowOpens -eq "default" -and $edit.enterOpens -eq "neon / menus closed") "after an arrow: $($edit.arrowOpens) | after Enter: $($edit.enterOpens)"
 Test-Check "opening File > Open again highlights the theme that's open, not one arrowed to and left" ($edit.highlightReset -eq "neon / neon") $edit.highlightReset
 Test-Check "a grayed-out Delete doesn't change when the mouse is over it" ($edit.hoverGrayDelete -eq "no change") $edit.hoverGrayDelete

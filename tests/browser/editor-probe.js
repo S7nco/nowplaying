@@ -47,9 +47,9 @@
     r.typedBeyondSlider = css("#title", "fontSize");
     enter(box("titleSize", "input[type=number]"), 5000);
     r.typedTooBig = css("#title", "fontSize");
-    enter(box("title", "input.hex"), "ffb86b");
+    enter(box("titleColor", "input.hex") ?? box("title", "input.hex"), "ffb86b");
     r.hexWithoutHash = css("#title", "color");
-    enter(box("title", "input.hex"), "banana");
+    enter(box("titleColor", "input.hex") ?? box("title", "input.hex"), "banana");
     r.notAColorKeeps = css("#title", "color");
     enter(box("background", "input[type=color]"), "#123456");
     r.pickedOnTransparent = css("#overlay", "backgroundColor");
@@ -308,6 +308,23 @@
     // a theme's --weight shows on all three; a weight the theme fixes on the artist hides that list
     await opened("cp2077-billboard");
     r.weightTheme = weights();
+
+    // the title, artist and album each have capitals, picked from a list, starting from the theme's own
+    const capitals = () =>
+        ["titleTransform", "artistTransform", "albumTransform"]
+            .map(id => box(id, "select")?.value ?? "hidden")
+            .join(" / ");
+    await opened("default");
+    r.capsStart = capitals();
+    const shout = box("artistTransform", "select");
+    if (shout) enter(shout, "uppercase");
+    // only the artist changes, in the preview and in what's saved
+    r.capsChanged = ["#title", "#artist", "#album"].map(s => css(s, "textTransform")).join(" ");
+    r.capsSaved = changeBlock()
+        .match(/--[\w-]+-transform: [^;]+/g)
+        ?.join(", ");
+    await opened("editorial");
+    r.capsTheme = capitals();
 
     // a size the theme takes from its own variable changes that variable, so the rest of the theme follows
     const resize = async (name, id, value, selector) => {
