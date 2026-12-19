@@ -306,6 +306,22 @@
     await opened("editorial");
     r.percentSolid = faded();
 
+    // a group folded by clicking its heading stays folded on the next theme, until it's opened again
+    const groups = () =>
+        [...document.querySelectorAll("#controls details")]
+            .map(d => d.querySelector("summary").textContent + (d.open ? "" : " (folded)"))
+            .join(", ");
+    const heading = name => [...document.querySelectorAll("#controls summary")].find(s => s.textContent === name);
+    await opened("default");
+    heading("Cover")?.click();
+    await sleep(100);
+    await opened("neon");
+    r.foldKept = groups();
+    heading("Cover")?.click();
+    await sleep(100);
+    await opened("default");
+    r.foldOpened = groups();
+
     r.errors = errors.join("; ");
     r.blocked = blocked.join("; ");
     await fetch("/__result", { method: "POST", body: JSON.stringify(r) });

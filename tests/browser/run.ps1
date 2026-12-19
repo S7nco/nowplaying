@@ -454,6 +454,8 @@ Test-Check "a size the theme takes from its own variable changes that variable (
 Test-Check "a cover size set from the theme's own variable is saved once, as that variable (vinyl-eq-bars: --rec)" ($edit.ownCover -match "^\d+ / 200px / --rec: 200px$") $edit.ownCover
 Test-Check "the artist and album opacity starts from the theme's own, in % (default: 85, Halloween: 82, editorial: 100)" ($edit.percentStart -eq "85" -and $edit.percentOwn -eq "82" -and $edit.percentSolid -eq "100") "default: $($edit.percentStart) | Halloween: $($edit.percentOwn) | editorial: $($edit.percentSolid)"
 Test-Check "the artist and album opacity fades only them, and 5% and 100% are saved as 0.05 and 1" ($edit.percentSet -eq "30: 0.3 0.3 1 --secondary-opacity: 0.3 | 5: 0.05 0.05 1 --secondary-opacity: 0.05 | 100: 1 1 1 --secondary-opacity: 1") $edit.percentSet
+Test-Check "a group folded by clicking its heading stays folded on the next theme" ($edit.foldKept -eq "Text, Cover (folded), Progress bar, Panel, Theme colors") $edit.foldKept
+Test-Check "a folded group opened again stays open on the next theme" ($edit.foldOpened -eq "Text, Cover, Progress bar, Panel") $edit.foldOpened
 Test-Check "no script errors or blocked content in the editor" (-not $edit.errors -and -not $edit.blocked) "$($edit.errors) $($edit.blocked)"
 
 # Light and dark mode

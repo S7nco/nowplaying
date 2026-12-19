@@ -796,10 +796,20 @@ function buildControls(text) {
             c.type !== "color" || c.alpha ? c : { ...c, keepAlpha: c.keepAlpha ?? (readColor(c.read(doc)).alpha || 1) },
         );
     let group = "";
+    let section;
+    const closed = JSON.parse(localStorage.getItem("nowplaying-editor-closed") || "[]");
     for (const control of controls) {
         if (control.group !== group) {
             group = control.group;
-            $("controls").append(el("h3", { className: "group" }, group));
+            section = el("details", { open: !closed.includes(group) }, el("summary", { className: "group" }, group));
+            section.addEventListener("toggle", e => {
+                const name = e.target.querySelector("summary").textContent;
+                let list = JSON.parse(localStorage.getItem("nowplaying-editor-closed") || "[]");
+                list = list.filter(n => n !== name);
+                if (!e.target.open) list.push(name);
+                localStorage.setItem("nowplaying-editor-closed", JSON.stringify(list));
+            });
+            $("controls").append(section);
         }
         const row = makeRow(control);
         row.original = themeValue(control);
@@ -816,8 +826,8 @@ function buildControls(text) {
             }
         }
         rows.set(control.id, row);
-        $("controls").append(row);
-        if (row.extra) $("controls").append(row.extra);
+        section.append(row);
+        if (row.extra) section.append(row.extra);
     }
     showValues();
     updateButtons();

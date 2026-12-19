@@ -83,16 +83,17 @@
 }
 
 /* a heading over each group of control */
-.controls h3.group {
+.controls summary.group {
     margin: 14px 0 2px;
     color: var(--muted);
     font-size: 11px;
     font-weight: 600;
     letter-spacing: 0.12em;
     text-transform: uppercase;
+    cursor: pointer;
 }
 
-.controls h3.group:first-child {
+.controls details:first-child summary.group {
     margin-top: 8px;
 }
 
