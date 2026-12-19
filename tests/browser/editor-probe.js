@@ -269,6 +269,29 @@
     await opened("neon");
     r.panelNoTime = panel();
 
+    // the title, artist and album each have a letter spacing, starting from the theme's own
+    const spacing = () =>
+        ["titleLetterSpacing", "artistLetterSpacing", "albumLetterSpacing"]
+            .map(id => box(id, "input[type=number]")?.value ?? "none")
+            .join(" / ");
+    await opened("default");
+    r.spacingStart = spacing();
+    for (const [id, value] of [
+        ["titleLetterSpacing", 3],
+        ["artistLetterSpacing", 5],
+        ["albumLetterSpacing", -1],
+    ]) {
+        const input = box(id, "input[type=number]");
+        if (input) enter(input, value);
+    }
+    // each one changes only its own line, in the preview and in what's saved
+    r.spacingChanged = ["#title", "#artist", "#album"].map(s => css(s, "letterSpacing")).join(" ");
+    r.spacingSaved = changeBlock()
+        .match(/--[\w-]+-spacing: [^;]+/g)
+        ?.join(", ");
+    await opened("destiny-card");
+    r.spacingTheme = spacing();
+
     // a size the theme takes from its own variable changes that variable, so the rest of the theme follows
     const resize = async (name, id, value, selector) => {
         await opened(name);

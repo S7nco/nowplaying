@@ -8,7 +8,7 @@
                     --weight, --secondary-opacity
     Title:          --title-color, --title-size, --title-transform, --title-spacing
                     scrolling: --marquee-speed (px per second, default 40), --marquee-pause (seconds, default 2);
-    Artist/Album:   --artist-size, --album-size
+    Artist/Album:   --artist-size, --album-size, --artist-spacing, --album-spacing
     Panel:          --overlay-width, --overlay-height, --panel-bg, --padding,
                     --gap, --border, --radius, --clip
     Artwork:        --artwork-width, --artwork-height, --artwork-radius, 
@@ -58,7 +58,7 @@ body {
     opacity: 0;
 }
 
-#overlay:not([data-phase])>* {
+#overlay:not([data-phase]) > * {
     opacity: 0;
 }
 
@@ -139,10 +139,12 @@ body {
 
 #artist {
     font-size: var(--artist-size, var(--text-size, 20px));
+    letter-spacing: var(--artist-spacing);
 }
 
 #album {
     font-size: var(--album-size, var(--text-size, 20px));
+    letter-spacing: var(--album-spacing);
 }
 
 /* ---------- Progress Bar ---------- */
@@ -193,6 +195,6 @@ body {
     white-space: nowrap;
 }
 
-.marquee>span {
+.marquee > span {
     display: inline-block;
 }

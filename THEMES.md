@@ -46,7 +46,9 @@ Set these in _:root { ... }_ in your theme file.
 | `--title-transform` | `none`                 | For example _uppercase_                             |
 | `--title-spacing`   | `normal`               | Letter spacing                                      |
 | `--artist-size`     | `--text-size`          | Artist size                                         |
+| `--artist-spacing`  | `normal`               | Letter spacing                                      |
 | `--album-size`      | `--text-size`          | Album size                                          |
+| `--album-spacing`   | `normal`               | Letter spacing                                      |
 | `--marquee-speed`   | `40`                   | Scrolling speed for long text, in pixels per second |
 | `--marquee-pause`   | `2`                    | Seconds to wait before each scroll                  |
 

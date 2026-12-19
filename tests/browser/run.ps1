@@ -449,6 +449,9 @@ Test-Check "the cover and bar sliders change the preview" ($edit.shapeChanged -e
 Test-Check "a fully round bar (999px) shows its real number, past the slider's end" ($edit.shapePill -eq "10 / 6 / 999") $edit.shapePill
 Test-Check "a round cover (50%) shows its corners in px: vinyl's 160px cover is a circle at 80" ($edit.shapeVinyl -eq "80 / 8 / 0") $edit.shapeVinyl
 Test-Check "a theme without a cover or bar doesn't show their sliders" ($edit.shapeNoCoverOrBar -eq "none / none / none") $edit.shapeNoCoverOrBar
+Test-Check "the letter spacings start from the theme's own (default: normal, shown as 0)" ($edit.spacingStart -eq "0 / 0 / 0") $edit.spacingStart
+Test-Check "each letter spacing changes only its own line, in the preview and in what's saved" ($edit.spacingChanged -eq "3px 5px -1px" -and $edit.spacingSaved -eq "--title-spacing: 3px, --artist-spacing: 5px, --album-spacing: -1px") "$($edit.spacingChanged) | saved: $($edit.spacingSaved)"
+Test-Check "a theme's own title spacing shows, and a spacing the theme fixes on the artist hides that slider (destiny-card)" ($edit.spacingTheme -eq "2 / none / 0") $edit.spacingTheme
 Test-Check "the overlay size and gap sliders start from the theme's own (default: 620, 180 and 12)" ($edit.panelStart -eq "620 / 180 / 12 / none") $edit.panelStart
 Test-Check "the overlay size and gap sliders change the preview, and the OBS size follows" ($edit.panelChanged -eq "700px 200px 30px 18px" -and $edit.panelObsSize -like "OBS size: 700?200") "$($edit.panelChanged) | $($edit.panelObsSize)"
 Test-Check "the time size slider shows only for themes with times (ticker: 14, neon: none)" ($edit.panelTicker -eq "900 / 48 / 0 / 14" -and $edit.panelNoTime -eq "620 / 180 / 12 / none") "ticker: $($edit.panelTicker) | neon: $($edit.panelNoTime)"

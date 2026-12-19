@@ -13,7 +13,7 @@ const GROUPS = ["Text", "Cover", "Progress bar", "Panel", "Theme colors"];
 
 // "min" and "max" are a size slider's range; "limits" is how far a typed number may go
 const CONTROLS = [
-    // Text Group Variables
+    // Text Group Variables ==================================================
     {
         id: "font",
         group: "Text",
@@ -111,7 +111,43 @@ const CONTROLS = [
         vars: ["--time-size"],
         read: style("#time", "fontSize"),
     },
-    // Cover Group Variables
+    {
+        id: "titleLetterSpacing",
+        group: "Text",
+        label: "Title letter spacing",
+        type: "size",
+        min: -2,
+        max: 10,
+        limits: [-20, 100],
+        about: "How spaced apart the title letters are",
+        vars: ["--title-spacing"],
+        read: style("#title", "letterSpacing"),
+    },
+    {
+        id: "artistLetterSpacing",
+        group: "Text",
+        label: "Artist letter spacing",
+        type: "size",
+        min: -2,
+        max: 10,
+        limits: [-20, 100],
+        about: "How spaced apart the artist letters are",
+        vars: ["--artist-spacing"],
+        read: style("#artist", "letterSpacing"),
+    },
+    {
+        id: "albumLetterSpacing",
+        group: "Text",
+        label: "Album letter spacing",
+        type: "size",
+        min: -2,
+        max: 10,
+        limits: [-20, 100],
+        about: "How spaced apart the album letters are",
+        vars: ["--album-spacing"],
+        read: style("#album", "letterSpacing"),
+    },
+    // Cover Group Variables ==================================================
     {
         id: "cover",
         group: "Cover",
@@ -143,7 +179,7 @@ const CONTROLS = [
             return corner;
         },
     },
-    // Progress Bar Group Variables
+    // Progress Bar Group Variables ==================================================
     {
         id: "barFill",
         group: "Progress bar",
@@ -188,7 +224,7 @@ const CONTROLS = [
         vars: ["--bar-radius"],
         read: style("#progress", "borderTopLeftRadius"),
     },
-    // Panel Group Variables
+    // Panel Group Variables ==================================================
     {
         id: "background",
         group: "Panel",
@@ -497,7 +533,7 @@ const BOX = [
     "fill",
     "stroke",
 ];
-const TEXT = ["color", "font-family", "font-size"];
+const TEXT = ["color", "font-family", "font-size", "letter-spacing"];
 
 function snapshot(doc) {
     const out = [];
