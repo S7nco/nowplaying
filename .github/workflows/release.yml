@@ -39,7 +39,8 @@ jobs:
         if: github.ref_type == 'tag'
         shell: pwsh
         run: |
-          $notes = "release-notes/$env:VERSION.md"
+          $v = $env:VERSION.TrimStart('v')
+          $notes = "release-notes/$($v -replace '\.\d+$', '')/$v.md"
           if (-not (Test-Path $notes)) { throw "Missing $notes. Write the release notes and commit them before tagging." }
 
       - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable, 2026-11-14
@@ -67,7 +68,9 @@ jobs:
       - name: Copy the release notes
         if: github.ref_type == 'tag'
         shell: pwsh
-        run: Copy-Item "release-notes/$env:VERSION.md" dist/notes.md
+        run: |
+          $v = $env:VERSION.TrimStart('v')
+          Copy-Item "release-notes/$($v -replace '\.\d+$', '')/$v.md" dist/notes.md
 
       - name: Hand the files to the publish job
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
