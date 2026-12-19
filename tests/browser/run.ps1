@@ -431,6 +431,7 @@ Test-Check "Rename doesn't go ahead when the changes can't be saved first, and k
 Test-Check "Rename saves the changes first, even after Copy CSS, then opens the theme under its new name" ($save.warnsAfterCopy -eq $false -and $save.renamed -eq "Saved your changes and renamed rename-me to renamed. / renamed / old gone / false" -and $save.renameLog -eq 'save rename-me | rename /themes/custom/rename-me/rename {"new_name":"renamed"}') "warns after copy: $($save.warnsAfterCopy) | $($save.renamed) | $($save.renameLog)"
 Test-Check "a rename isn't called a failure when only the theme list can't be reloaded" ($save.renamedButNoList -like "Renamed, but*") $save.renamedButNoList
 Test-Check "leaving a theme with unsaved changes asks first: Cancel keeps them, OK leaves" ($save.leaveCancelled -eq "Leave / custom-default / 46" -and $save.left -eq "default / false") "$($save.leaveCancelled) | $($save.left)"
+Test-Check "spaces typed into Save As and then cancelled don't stop Leave's OK" ($save.okAfterSpaces -eq "left") $save.okAfterSpaces
 Test-Check "Delete's question names the theme, has a red button, and starts on Cancel" ($save.deleteAsks -eq "true / Delete (danger) / no box / askCancel") $save.deleteAsks
 Test-Check "Rename's question starts in the name box, without the red button" ($save.renameAsks -eq "Rename / askName") $save.renameAsks
 Test-Check "Ctrl+Z in a question doesn't undo the theme changes behind it" ($save.undoInDialog -eq "44") $save.undoInDialog

@@ -1151,6 +1151,7 @@ function ask(question, okLabel, name) {
     $("askOk").classList.toggle("primary", !danger);
     $("askName").hidden = !naming;
     $("askName").required = naming;
+    $("askName").disabled = !naming;
     if (naming) $("askName").value = name;
     return new Promise(resolve => {
         dialog.addEventListener("close", () => resolve(dialog.returnValue === "ok"), { once: true });

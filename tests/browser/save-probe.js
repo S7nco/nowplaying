@@ -284,6 +284,22 @@
     reply = pressOk;
     await pick("default");
     r.left = el("theme").value + " / " + leaving();
+
+    // spaces typed into Save As and then cancelled don't stop the next question's OK (0.5.4's Leave and Delete did nothing)
+    reply = () => {
+        el("askName").value = "   ";
+        pressOk();
+        pressCancel();
+    };
+    el("saveAs").click();
+    await sleep(300);
+    setTitle(47);
+    reply = pressOk;
+    choose("default");
+    await sleep(500);
+    r.okAfterSpaces = el("ask").open ? "OK did nothing" : "left";
+    if (el("ask").open) pressCancel();
+    else await opened("default");
     await pick("custom-default");
 
     // Cancel: nothing is sent, the theme stays open. The last answer was OK, which must not count again
