@@ -284,6 +284,11 @@
     background: var(--hover);
 }
 
+/* a grayed-out item doesn't react to the mouse (gallery.css gives red buttons their own hover) */
+.menu .chip:disabled {
+    background: transparent;
+}
+
 .menu .chip:focus-visible {
     outline-offset: -2px;
 }
@@ -319,7 +324,7 @@
     border-radius: 5px;
 }
 
-#openMenu option:hover {
+#openMenu option:hover:not(:checked) {
     background: var(--hover);
 }
 

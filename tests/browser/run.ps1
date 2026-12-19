@@ -462,6 +462,8 @@ Test-Check "the controls still show when the saved fold list isn't a list" ($edi
 Test-Check "with browser storage blocked, the controls still show and groups still fold" ($edit.foldBlocked -eq "controls / Text, Cover (folded), Progress bar, Panel") $edit.foldBlocked
 Test-Check "in File > Open the arrow keys only move the highlight, Enter opens the theme and closes the menus" ($edit.arrowOpens -eq "default" -and $edit.enterOpens -eq "neon / menus closed") "after an arrow: $($edit.arrowOpens) | after Enter: $($edit.enterOpens)"
 Test-Check "opening File > Open again highlights the theme that's open, not one arrowed to and left" ($edit.highlightReset -eq "neon / neon") $edit.highlightReset
+Test-Check "a grayed-out Delete doesn't change when the mouse is over it" ($edit.hoverGrayDelete -eq "no change") $edit.hoverGrayDelete
+Test-Check "in File > Open, the mouse highlights other themes but leaves the open one as the browser shows it" ($edit.hoverOptions -eq "open: no change, other: changes") $edit.hoverOptions
 Test-Check "no script errors or blocked content in the editor" (-not $edit.errors -and -not $edit.blocked) "$($edit.errors) $($edit.blocked)"
 
 # Light and dark mode

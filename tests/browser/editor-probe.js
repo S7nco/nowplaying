@@ -373,6 +373,32 @@
     r.highlightReset = `${openList.value} / ${shownTheme()}`;
     closeMenus();
 
+    // hover, which a script can't do: every :hover rule gets a copy for a .fake-hover class, right after it
+    for (const sheet of document.styleSheets) {
+        let rules;
+        try {
+            rules = sheet.cssRules;
+        } catch {
+            continue;
+        }
+        for (let i = rules.length - 1; i >= 0; i--) {
+            if (rules[i].selectorText?.includes(":hover"))
+                sheet.insertRule(rules[i].cssText.replaceAll(":hover", ".fake-hover"), i + 1);
+        }
+    }
+    const hoverChanges = node => {
+        const before = getComputedStyle(node).backgroundColor;
+        node.classList.add("fake-hover");
+        const after = getComputedStyle(node).backgroundColor;
+        node.classList.remove("fake-hover");
+        return before === after ? "no change" : "changes";
+    };
+    // a grayed-out Delete doesn't react to the mouse (0.5.4 showed gallery.css's red hover)
+    r.hoverGrayDelete = hoverChanges(document.getElementById("delete"));
+    // the open theme in File > Open keeps the browser's own look (0.5.4 made it unreadable); the others get the hover
+    const options = [...openList.options];
+    r.hoverOptions = `open: ${hoverChanges(options.find(o => o.selected))}, other: ${hoverChanges(options.find(o => !o.selected))}`;
+
     r.errors = errors.join("; ");
     r.blocked = blocked.join("; ");
     await fetch("/__result", { method: "POST", body: JSON.stringify(r) });
