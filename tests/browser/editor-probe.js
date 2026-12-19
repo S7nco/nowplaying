@@ -191,7 +191,6 @@
         r.themeName =
             document.getElementById("themeName").textContent + " / " + document.getElementById("themeKind").textContent;
         list.value = "neon";
-        list.dispatchEvent(new Event("change", { bubbles: true }));
         list.selectedOptions[0]?.click();
         await sleep(100);
         r.openPicked = [both(), document.getElementById("ask").open ? "asks" : "does not ask"].join(" / ");
@@ -321,6 +320,58 @@
     await sleep(100);
     await opened("default");
     r.foldOpened = groups();
+
+    // a saved fold list that isn't a list, or storage that's blocked, still shows the controls
+    const errorsBefore = errors.length;
+    r.foldBadSaved = [];
+    for (const saved of ["not json", "5", "{}", "null", '"Cover"']) {
+        localStorage.setItem("nowplaying-editor-closed", saved);
+        await opened("default");
+        heading("Text")?.click();
+        heading("Text")?.click();
+        await sleep(100);
+        r.foldBadSaved.push(`${saved}: ${ids().length ? "controls" : "no controls"}`);
+    }
+    r.foldBadSaved = r.foldBadSaved.join(" | ");
+    localStorage.removeItem("nowplaying-editor-closed");
+    const [get, set] = [Storage.prototype.getItem, Storage.prototype.setItem];
+    Storage.prototype.getItem = Storage.prototype.setItem = () => {
+        throw new DOMException("blocked", "SecurityError");
+    };
+    await opened("default");
+    heading("Cover")?.click();
+    await sleep(100);
+    r.foldBlocked = `${ids().length ? "controls" : "no controls"} / ${groups()}`;
+    [Storage.prototype.getItem, Storage.prototype.setItem] = [get, set];
+    r.foldStorageErrors = errors.slice(errorsBefore).join("; ");
+    errors.length = errorsBefore;
+
+    // File > Open: the arrow keys only move the highlight (0.5.3 opened every theme they passed).
+    // Enter opens the highlighted theme, and opening the list again highlights the open one
+    await opened("default");
+    const openList = document.getElementById("theme");
+    const showOpen = () => {
+        document.querySelector("[popovertarget=fileMenu]")?.click();
+        document.querySelector("[popovertarget=openMenu]")?.click();
+    };
+    const closeMenus = () => document.getElementById("fileMenu")?.hidePopover();
+    const shownTheme = () => document.getElementById("themeName")?.textContent;
+    showOpen();
+    openList.value = "neon";
+    openList.dispatchEvent(new Event("change", { bubbles: true })); // what an arrow key sends
+    await sleep(600);
+    r.arrowOpens = shownTheme();
+    openList.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+    await sleep(100);
+    for (let i = 0; i < 200 && document.getElementById("controls").inert; i++) await sleep(50);
+    r.enterOpens = `${shownTheme()} / ${document.getElementById("fileMenu")?.matches(":popover-open") ? "menus open" : "menus closed"}`;
+    showOpen();
+    openList.value = "default";
+    openList.dispatchEvent(new Event("change", { bubbles: true }));
+    closeMenus();
+    showOpen();
+    r.highlightReset = `${openList.value} / ${shownTheme()}`;
+    closeMenus();
 
     r.errors = errors.join("; ");
     r.blocked = blocked.join("; ");

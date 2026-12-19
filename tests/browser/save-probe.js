@@ -120,7 +120,21 @@
     setTitle(40);
 
     // these three must not save anything, or lose the change
-    r.emptyName = await press("saveAs", "   ");
+    // an empty name, or only spaces, keeps the box open to fix it (0.5.3 closed it)
+    r.emptyName = [];
+    for (const typed of ["", "   "]) {
+        reply = () => {
+            el("askName").value = typed;
+            pressOk();
+        };
+        el("saveAs").click();
+        await sleep(300);
+        r.emptyName.push(el("ask").open ? "still open" : "closed");
+        if (el("ask").open) pressCancel();
+        await sleep(100);
+    }
+    reply = pressOk;
+    r.emptyName = r.emptyName.join(" / ");
     r.sentForEmptyName = sent.length;
     // Save As asks in the page's own dialog, starting with a free name
     r.suggested = looked?.box;
@@ -179,6 +193,18 @@
     await until(() => el("statusUpdate").textContent);
     await opened("custom-default");
     r.ctrlSOwn = JSON.stringify(sent) + " / " + (looked ? "asked" : "no question");
+
+    // Ctrl+S with File > Open showing closes the menus (0.5.3 saved and left them open)
+    setTitle(53);
+    document.querySelector("[popovertarget=fileMenu]")?.click();
+    document.querySelector("[popovertarget=openMenu]")?.click();
+    const menusBefore = document.querySelectorAll(".menu:popover-open").length;
+    el("statusUpdate").textContent = "";
+    ctrlS();
+    r.ctrlSClosesMenus = `${menusBefore} open -> ${document.querySelectorAll(".menu:popover-open").length} open`;
+    await until(() => el("statusUpdate").textContent);
+    await opened("custom-default");
+
     // held down, or with a question open: nothing more is saved
     sent.length = 0;
     ctrlS({ repeat: true });
@@ -190,6 +216,7 @@
     await sleep(500);
     reply = pressOk;
     r.ctrlSRepeatOrDialog = sent.length;
+
     // Ctrl+Shift+S is Save As
     reply = pressCancel;
     looked = null;
@@ -200,7 +227,7 @@
 
     // back on the included theme, the button says what it would replace
     el("theme").value = "default";
-    el("theme").dispatchEvent(new Event("change"));
+    el("theme").click();
     await opened("default");
     r.includedWithSavedVersion =
         (el("save").hidden ? "(hidden)" : el("save").textContent) + " / " + (await suggestion());
@@ -224,18 +251,18 @@
     // Switching themes keeps the old view until the new one is ready (0.5.0's editor went blank for a second)
     const choose = name => {
         el("theme").value = name;
-        el("theme").dispatchEvent(new Event("change"));
+        el("theme").click();
     };
-    choose("default");
-    await sleep(50);
-    const during = [el("controls").children.length > 0, el("controls").inert, previews().length, visible()].join(" / ");
-    await opened("default");
-    r.switching = during + " | " + [el("controls").inert, previews().length, visible()].join(" / ");
-    // picking another theme before the last one is ready leaves no hidden preview behind
     choose("neon");
     await sleep(50);
+    const during = [el("controls").children.length > 0, el("controls").inert, previews().length, visible()].join(" / ");
+    await opened("neon");
+    r.switching = during + " | " + [el("controls").inert, previews().length, visible()].join(" / ");
+    // picking another theme before the last one is ready leaves no hidden preview behind
     choose("default");
-    await opened("default");
+    await sleep(50);
+    choose("neon");
+    await opened("neon");
     r.quickSwitch = [previews().length, visible()].join(" / ");
 
     // Delete: only on custom themes

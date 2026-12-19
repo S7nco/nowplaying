@@ -78,7 +78,7 @@
     font-size: 13px;
 }
 
-.control input[type=range] {
+.control input[type="range"] {
     width: 100%;
 }
 
@@ -114,7 +114,7 @@
     display: none;
 }
 
-.control input[type=color] {
+.control input[type="color"] {
     flex-shrink: 0;
     width: 40px;
     height: 26px;
@@ -138,8 +138,8 @@
     text-align: right;
 }
 
-.control input[type=text],
-.control input[type=number] {
+.control input[type="text"],
+.control input[type="number"] {
     padding: 4px 6px;
     border-radius: 6px;
     border: 1px solid var(--line-strong);
@@ -155,7 +155,7 @@
     font-family: ui-monospace, Consolas, monospace;
 }
 
-.control input[type=number] {
+.control input[type="number"] {
     width: 56px;
     margin-right: 3px;
 }
@@ -194,8 +194,11 @@
     color: inherit;
     border: 1px solid var(--line);
     border-radius: 8px;
-    font: 12px/1.4 ui-monospace, Consolas, monospace;
-    resize: vertical;   /* taller or shorter only, so it stays lined up with the preview */
+    font:
+        12px/1.4 ui-monospace,
+        Consolas,
+        monospace;
+    resize: vertical; /* taller or shorter only, so it stays lined up with the preview */
 }
 
 /* The page's own dialog: Save As, Rename, Delete and Leave */
@@ -308,6 +311,16 @@
     width: 220px;
     border: 0;
     background: transparent;
+}
+
+#openMenu option {
+    cursor: pointer;
+    padding: 2px;
+    border-radius: 5px;
+}
+
+#openMenu option:hover {
+    background: var(--hover);
 }
 
 /* the theme being edited, like an open file's tab in a code editor */

@@ -76,7 +76,7 @@
         <dialog id="ask">
             <form method="dialog">
                 <p id="askText"></p>
-                <input type="text" id="askName" aria-labelledby="askText" hidden />
+                <input type="text" id="askName" aria-labelledby="askText" pattern=".*\S.*" hidden />
                 <div class="ask-buttons">
                     <button id="askOk" class="chip primary" value="ok">OK</button>
                     <button type="button" id="askCancel" class="chip">Cancel</button>

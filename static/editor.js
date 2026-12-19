@@ -781,6 +781,16 @@ function showValues() {
     rows.forEach((row, id) => row.show(id in changes ? changes[id] : row.original, id in changes));
 }
 
+// The groups folded away, as saved. Always a list, even if storage is blocked or holds something else
+function foldedGroups() {
+    try {
+        const list = JSON.parse(localStorage.getItem("nowplaying-editor-closed") || "[]");
+        return Array.isArray(list) ? list : [];
+    } catch (e) {
+        return [];
+    }
+}
+
 function buildControls(text) {
     const doc = frame.contentDocument;
     rows.clear();
@@ -797,17 +807,19 @@ function buildControls(text) {
         );
     let group = "";
     let section;
-    const closed = JSON.parse(localStorage.getItem("nowplaying-editor-closed") || "[]");
+    const closed = foldedGroups();
     for (const control of controls) {
         if (control.group !== group) {
             group = control.group;
             section = el("details", { open: !closed.includes(group) }, el("summary", { className: "group" }, group));
             section.addEventListener("toggle", e => {
                 const name = e.target.querySelector("summary").textContent;
-                let list = JSON.parse(localStorage.getItem("nowplaying-editor-closed") || "[]");
+                let list = foldedGroups();
                 list = list.filter(n => n !== name);
                 if (!e.target.open) list.push(name);
-                localStorage.setItem("nowplaying-editor-closed", JSON.stringify(list));
+                try {
+                    localStorage.setItem("nowplaying-editor-closed", JSON.stringify(list));
+                } catch {}
             });
             $("controls").append(section);
         }
@@ -1138,6 +1150,7 @@ function ask(question, okLabel, name) {
     $("askOk").classList.toggle("danger", danger);
     $("askOk").classList.toggle("primary", !danger);
     $("askName").hidden = !naming;
+    $("askName").required = naming;
     if (naming) $("askName").value = name;
     return new Promise(resolve => {
         dialog.addEventListener("close", () => resolve(dialog.returnValue === "ok"), { once: true });
@@ -1191,6 +1204,27 @@ function compare(on) {
     applyAll();
 }
 
+// File > Open: the arrow keys only move the highlight. A click or Enter opens the theme
+async function pickTheme() {
+    if ($("theme").value === theme) return;
+    if (unsaved() && !(await ask("Leave this theme? Your changes haven't been saved.", "Leave"))) {
+        $("theme").value = theme;
+        return;
+    }
+    openTheme($("theme").value);
+}
+$("theme").addEventListener("click", pickTheme);
+$("theme").addEventListener("keydown", e => {
+    if (e.key !== "Enter") return;
+    e.preventDefault();
+    $("fileMenu").hidePopover();
+    pickTheme();
+});
+// opening File > Open again highlights the theme that's open, not one arrowed to and left
+$("openMenu").addEventListener("beforetoggle", e => {
+    if (e.newState === "open") $("theme").value = theme;
+});
+
 $("compare").addEventListener("pointerdown", () => compare(true));
 $("compare").addEventListener("keydown", e => {
     if (e.key === " " || e.key === "Enter") compare(true);
@@ -1221,6 +1255,7 @@ document.addEventListener("keydown", e => {
         e.preventDefault();
         if ($("ask").open || e.repeat) return;
         document.activeElement.blur();
+        document.querySelectorAll(".menu:popover-open").forEach(menu => menu.hidePopover());
         if (saveTarget(theme) === theme && !e.shiftKey) save();
         else saveAs();
         return;
@@ -1238,14 +1273,6 @@ document.addEventListener("keydown", e => {
 // closing or leaving with changes that weren't copied or saved
 window.addEventListener("beforeunload", e => {
     if (unsaved()) e.preventDefault();
-});
-
-$("theme").addEventListener("change", async () => {
-    if (unsaved() && !(await ask("Leave this theme? Your changes haven't been saved.", "Leave"))) {
-        $("theme").value = theme;
-        return;
-    }
-    openTheme($("theme").value);
 });
 
 // preview background, the same choice as the gallery's

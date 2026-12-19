@@ -412,7 +412,7 @@ Test-Check "a saved theme's own file loads in the preview (0.5.0's first delete 
 Test-Check "Save As with a taken name is refused" ($save.nameTaken -match "already exists") $save.nameTaken
 Test-Check "Save updates the theme being edited" ($save.sentBySave -eq '[{"base":"custom-default","new_name":"custom-default","overwrite":true,"changes":{"--title-size":"50px"}}]') $save.sentBySave
 Test-Check "the Save button only shows when there's a theme to save over, and names it" ($save.saveHiddenAtFirst -eq $true -and $save.afterSaveAs -like "* / Save / *" -and $save.includedWithSavedVersion -like "Replace custom-default / *") "$($save.saveHiddenAtFirst) | $($save.afterSaveAs) | $($save.includedWithSavedVersion)"
-Test-Check "a save that can't go ahead says why and keeps the changes" ($save.emptyName -match "enter a name" -and $save.sentForEmptyName -eq 0 -and $save.includedName -match "included theme" -and $save.offline -match "Couldn't reach" -and $save.changeKept -eq "default 40 true") "$($save.emptyName) | $($save.includedName) | $($save.offline) | $($save.changeKept)"
+Test-Check "a save that can't go ahead says why and keeps the changes" ($save.emptyName -eq "still open / still open" -and $save.sentForEmptyName -eq 0 -and $save.includedName -match "included theme" -and $save.offline -match "Couldn't reach" -and $save.changeKept -eq "default 40 true") "$($save.emptyName) | $($save.includedName) | $($save.offline) | $($save.changeKept)"
 Test-Check "Export keeps the name of your own theme" ($save.exportedOwn -eq "custom-default.css") $save.exportedOwn
 Test-Check "no warning about leaving after a save" ($save.warnsAfterSaving -eq $false) $save.warnsAfterSaving
 Test-Check "a save isn't called a failure when only the theme list can't be reloaded (0.4.0 did)" ($save.savedButNoList -like "Saved, but*") $save.savedButNoList
@@ -436,6 +436,7 @@ Test-Check "Rename's question starts in the name box, without the red button" ($
 Test-Check "Ctrl+Z in a question doesn't undo the theme changes behind it" ($save.undoInDialog -eq "44") $save.undoInDialog
 Test-Check "Ctrl+S saves your own theme, taking a half-typed value first, without asking" ($save.ctrlSOwn -eq '[{"base":"custom-default","new_name":"custom-default","overwrite":true,"changes":{"--title-size":"52px"}}] / no question' -and $save.ctrlSStopsBrowser -eq $true) "$($save.ctrlSOwn) | stops the browser's own Save: $($save.ctrlSStopsBrowser)"
 Test-Check "Ctrl+S on an included theme is Save As, never Replace" ($save.ctrlSIncluded -eq "Save as a new theme named: / 0") $save.ctrlSIncluded
+Test-Check "Ctrl+S closes an open menu as it saves" ($save.ctrlSClosesMenus -eq "2 open -> 0 open") $save.ctrlSClosesMenus
 Test-Check "Ctrl+Shift+S is Save As" ($save.ctrlShiftS -eq "Save as a new theme named: / 0") $save.ctrlShiftS
 Test-Check "holding Ctrl+S, or pressing it in a question, saves nothing more" ($save.ctrlSRepeatOrDialog -eq 0 -and $save.ctrlSInDialogStopsBrowser -eq $true) "saved: $($save.ctrlSRepeatOrDialog) | stops the browser's own Save: $($save.ctrlSInDialogStopsBrowser)"
 Test-Check "no script errors while saving, deleting or renaming" (-not $save.errors) $save.errors
@@ -456,6 +457,10 @@ Test-Check "the artist and album opacity starts from the theme's own, in % (defa
 Test-Check "the artist and album opacity fades only them, and 5% and 100% are saved as 0.05 and 1" ($edit.percentSet -eq "30: 0.3 0.3 1 --secondary-opacity: 0.3 | 5: 0.05 0.05 1 --secondary-opacity: 0.05 | 100: 1 1 1 --secondary-opacity: 1") $edit.percentSet
 Test-Check "a group folded by clicking its heading stays folded on the next theme" ($edit.foldKept -eq "Text, Cover (folded), Progress bar, Panel, Theme colors") $edit.foldKept
 Test-Check "a folded group opened again stays open on the next theme" ($edit.foldOpened -eq "Text, Cover, Progress bar, Panel") $edit.foldOpened
+Test-Check "the controls still show when the saved fold list isn't a list" ($edit.foldBadSaved -eq 'not json: controls | 5: controls | {}: controls | null: controls | "Cover": controls' -and -not $edit.foldStorageErrors) "$($edit.foldBadSaved) | errors: $($edit.foldStorageErrors)"
+Test-Check "with browser storage blocked, the controls still show and groups still fold" ($edit.foldBlocked -eq "controls / Text, Cover (folded), Progress bar, Panel") $edit.foldBlocked
+Test-Check "in File > Open the arrow keys only move the highlight, Enter opens the theme and closes the menus" ($edit.arrowOpens -eq "default" -and $edit.enterOpens -eq "neon / menus closed") "after an arrow: $($edit.arrowOpens) | after Enter: $($edit.enterOpens)"
+Test-Check "opening File > Open again highlights the theme that's open, not one arrowed to and left" ($edit.highlightReset -eq "neon / neon") $edit.highlightReset
 Test-Check "no script errors or blocked content in the editor" (-not $edit.errors -and -not $edit.blocked) "$($edit.errors) $($edit.blocked)"
 
 # Light and dark mode

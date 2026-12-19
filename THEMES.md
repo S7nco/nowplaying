@@ -17,6 +17,7 @@ The rest of this guide is for writing or editing a theme's CSS by hand.
 - Use it by adding _?theme=NAME_ to the overlay URL, for example _http://localhost:5000/overlay.html?theme=neon_. The name is the file name without the _.css_, and can use only letters, numbers, `-` and `_` (no spaces or extra dots).
 - If two themes have the same name, the first one found is used, custom first, examples last, and the other folders in alphabetical order.
 - Open the Theme Gallery (_/gallery.html_) to preview it. Refresh the page after adding or editing a theme.
+- If a theme sets a size from its own variable, like `--overlay-width: var(--w);`, the Theme Editor's slider changes `--w` instead, so everything else built from `--w` moves with it (Cassette's screws, for example). Only share a variable between sizes that should change together: with `--gap: var(--pad);`, the Gap slider would change the padding too.
 
 Every variable has a fallback, so a theme only needs to set the ones it wants to change.
 
