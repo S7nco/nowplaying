@@ -6,9 +6,10 @@
    Variables:
     Text:           --font, --text, --text-shadow, --text-size, --text-align,
                     --weight, --secondary-opacity
-    Title:          --title-color, --title-size, --title-transform, --title-spacing
+    Title:          --title-color, --title-size, --title-transform, --title-spacing, --title-weight
                     scrolling: --marquee-speed (px per second, default 40), --marquee-pause (seconds, default 2);
-    Artist/Album:   --artist-size, --album-size, --artist-spacing, --album-spacing
+    Artist/Album:   --artist-size, --album-size, --artist-spacing, --album-spacing,
+                    --artist-weight, --album-weight
     Panel:          --overlay-width, --overlay-height, --panel-bg, --padding,
                     --gap, --border, --radius, --clip
     Artwork:        --artwork-width, --artwork-height, --artwork-radius, 
@@ -122,7 +123,7 @@ body {
 /* ---------- Title ---------- */
 #title {
     font-size: var(--title-size, 32px);
-    font-weight: var(--weight, 700);
+    font-weight: var(--title-weight, var(--weight, 700));
     margin: 0;
     color: var(--title-color, var(--accent, white));
     text-transform: var(--title-transform, none);
@@ -132,17 +133,18 @@ body {
 /* ---------- Artist and Album ---------- */
 #artist,
 #album {
-    font-weight: var(--weight, 700);
     margin: 0;
     opacity: var(--secondary-opacity, 0.85);
 }
 
 #artist {
+    font-weight: var(--artist-weight, var(--weight, 700));
     font-size: var(--artist-size, var(--text-size, 20px));
     letter-spacing: var(--artist-spacing);
 }
 
 #album {
+    font-weight: var(--album-weight, var(--weight, 700));
     font-size: var(--album-size, var(--text-size, 20px));
     letter-spacing: var(--album-spacing);
 }

@@ -292,6 +292,23 @@
     await opened("destiny-card");
     r.spacingTheme = spacing();
 
+    // the title, artist and album each have a font weight, picked from a list, starting from the theme's own
+    const weights = () =>
+        ["titleWeight", "artistWeight", "albumWeight"].map(id => box(id, "select")?.value ?? "none").join(" / ");
+    await opened("default");
+    r.weightStart = weights();
+    r.weightNames = [...(box("titleWeight", "select")?.options ?? [])].map(o => o.textContent).join(", ");
+    const heavy = box("titleWeight", "select");
+    if (heavy) enter(heavy, "400");
+    // only the title changes, in the preview and in what's saved
+    r.weightChanged = ["#title", "#artist", "#album"].map(s => css(s, "fontWeight")).join(" ");
+    r.weightSaved = changeBlock()
+        .match(/--[\w-]+-weight: [^;]+/g)
+        ?.join(", ");
+    // a theme's --weight shows on all three; a weight the theme fixes on the artist hides that list
+    await opened("cp2077-billboard");
+    r.weightTheme = weights();
+
     // a size the theme takes from its own variable changes that variable, so the rest of the theme follows
     const resize = async (name, id, value, selector) => {
         await opened(name);

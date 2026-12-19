@@ -52,42 +52,6 @@ const CONTROLS = [
         read: style("#progress-bar", "backgroundColor"),
     },
     {
-        id: "titleSize",
-        group: "Text",
-        label: "Title size",
-        type: "size",
-        min: 10,
-        max: 72,
-        limits: [1, 200],
-        about: "How big the song title is",
-        vars: ["--title-size"],
-        read: style("#title", "fontSize"),
-    },
-    {
-        id: "artistSize",
-        group: "Text",
-        label: "Artist size",
-        type: "size",
-        min: 10,
-        max: 72,
-        limits: [1, 200],
-        about: "How big the artist name is",
-        vars: ["--artist-size"],
-        read: style("#artist", "fontSize"),
-    },
-    {
-        id: "albumSize",
-        group: "Text",
-        label: "Album size",
-        type: "size",
-        min: 10,
-        max: 72,
-        limits: [1, 200],
-        about: "How big the album is",
-        vars: ["--album-size"],
-        read: style("#album", "fontSize"),
-    },
-    {
         id: "secondaryOpacity",
         group: "Text",
         label: "Artist and album opacity",
@@ -100,16 +64,30 @@ const CONTROLS = [
         read: style("#artist", "opacity"),
     },
     {
-        id: "timeSize",
+        id: "titleSize",
         group: "Text",
-        label: "Time size",
+        label: "Title size",
         type: "size",
         min: 10,
         max: 72,
         limits: [1, 200],
-        about: "How big the elapsed and total time is",
-        vars: ["--time-size"],
-        read: style("#time", "fontSize"),
+        about: "How big the song title is",
+        vars: ["--title-size"],
+        read: style("#title", "fontSize"),
+    },
+    {
+        id: "titleWeight",
+        group: "Text",
+        label: "Title font weight",
+        type: "choice",
+        options: [
+            ["400", "Normal"],
+            ["500", "Medium"],
+            ["700", "Bold"],
+        ],
+        about: "How bold the title is",
+        vars: ["--title-weight"],
+        read: style("#title", "fontWeight"),
     },
     {
         id: "titleLetterSpacing",
@@ -124,6 +102,32 @@ const CONTROLS = [
         read: style("#title", "letterSpacing"),
     },
     {
+        id: "artistSize",
+        group: "Text",
+        label: "Artist size",
+        type: "size",
+        min: 10,
+        max: 72,
+        limits: [1, 200],
+        about: "How big the artist name is",
+        vars: ["--artist-size"],
+        read: style("#artist", "fontSize"),
+    },
+    {
+        id: "artistWeight",
+        group: "Text",
+        label: "Artist font weight",
+        type: "choice",
+        options: [
+            ["400", "Normal"],
+            ["500", "Medium"],
+            ["700", "Bold"],
+        ],
+        about: "How bold the artist is",
+        vars: ["--artist-weight"],
+        read: style("#artist", "fontWeight"),
+    },
+    {
         id: "artistLetterSpacing",
         group: "Text",
         label: "Artist letter spacing",
@@ -136,6 +140,32 @@ const CONTROLS = [
         read: style("#artist", "letterSpacing"),
     },
     {
+        id: "albumSize",
+        group: "Text",
+        label: "Album size",
+        type: "size",
+        min: 10,
+        max: 72,
+        limits: [1, 200],
+        about: "How big the album is",
+        vars: ["--album-size"],
+        read: style("#album", "fontSize"),
+    },
+    {
+        id: "albumWeight",
+        group: "Text",
+        label: "Album font weight",
+        type: "choice",
+        options: [
+            ["400", "Normal"],
+            ["500", "Medium"],
+            ["700", "Bold"],
+        ],
+        about: "How bold the album is",
+        vars: ["--album-weight"],
+        read: style("#album", "fontWeight"),
+    },
+    {
         id: "albumLetterSpacing",
         group: "Text",
         label: "Album letter spacing",
@@ -146,6 +176,18 @@ const CONTROLS = [
         about: "How spaced apart the album letters are",
         vars: ["--album-spacing"],
         read: style("#album", "letterSpacing"),
+    },
+    {
+        id: "timeSize",
+        group: "Text",
+        label: "Time size",
+        type: "size",
+        min: 10,
+        max: 72,
+        limits: [1, 200],
+        about: "How big the elapsed and total time is",
+        vars: ["--time-size"],
+        read: style("#time", "fontSize"),
     },
     // Cover Group Variables ==================================================
     {
@@ -472,6 +514,7 @@ function cssValue(control, value) {
     if (control.type === "size") return value + "px";
     if (control.type === "font") return /^(sans-serif|serif|monospace)$/.test(value) ? value : `"${value}"`;
     if (control.type === "percent") return String(value / 100);
+    if (control.type === "choice") return value;
     const alpha = control.alpha ? value.alpha : (control.keepAlpha ?? 1);
     const hex = control.alpha ? value.color : value;
     if (alpha === 1) return hex;
@@ -499,6 +542,7 @@ function themeValue(control) {
     if (control.type === "size") return Math.round(parseFloat(css)) || 0;
     if (control.type === "font") return css.split(",")[0].replace(/["']/g, "").trim();
     if (control.type === "percent") return Math.round(parseFloat(css) * 100);
+    if (control.type === "choice") return css;
     return control.alpha ? readColor(css) : readColor(css).color;
 }
 
@@ -533,7 +577,7 @@ const BOX = [
     "fill",
     "stroke",
 ];
-const TEXT = ["color", "font-family", "font-size", "letter-spacing"];
+const TEXT = ["color", "font-family", "font-size", "letter-spacing", "font-weight"];
 
 function snapshot(doc) {
     const out = [];
@@ -564,7 +608,9 @@ function workingControls(doc, list) {
     const root = doc.documentElement;
     const works = list.filter(control =>
         control.vars.some(name => {
-            const [a, b] = TRIALS[control.type].map(value => {
+            const trials =
+                control.type === "choice" ? control.options.slice(0, 2).map(([value]) => value) : TRIALS[control.type];
+            const [a, b] = trials.map(value => {
                 root.style.setProperty(name, value);
                 return snapshot(doc);
             });
@@ -716,6 +762,16 @@ function makeRow(control) {
         field = number.slider;
         side = number.side;
         show = number.show;
+    } else if (control.type === "choice") {
+        const list = input("select", control.label);
+        list.append(...control.options.map(([value, label]) => el("option", { value }, label)));
+        listen(list, () => set(list.value));
+        field = list;
+        side = el("span");
+        show = value => {
+            if (![...list.options].some(o => o.value === value)) list.append(el("option", { value }, value));
+            list.value = value;
+        };
     } else {
         const swatch = input("color", control.label);
         const hex = input("text", control.label + " code", { className: "hex", spellcheck: false, maxLength: 40 });
