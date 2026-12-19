@@ -88,6 +88,18 @@ const CONTROLS = [
         read: style("#album", "fontSize"),
     },
     {
+        id: "secondaryOpacity",
+        group: "Text",
+        label: "Artist and album opacity",
+        type: "percent",
+        min: 0,
+        max: 100,
+        limits: [0, 100],
+        about: "How see-through the album and artist are: 100% is solid",
+        vars: ["--secondary-opacity"],
+        read: style("#artist", "opacity"),
+    },
+    {
         id: "timeSize",
         group: "Text",
         label: "Time size",
@@ -318,6 +330,7 @@ const TRIALS = {
     color: ["rgb(1, 2, 3)", "rgb(4, 5, 6)"],
     font: ["Courier New", "Impact"],
     size: ["11px", "47px"],
+    percent: ["0", "1"],
 };
 
 // Shown when no song is playing
@@ -422,6 +435,7 @@ function saveTarget(name) {
 function cssValue(control, value) {
     if (control.type === "size") return value + "px";
     if (control.type === "font") return /^(sans-serif|serif|monospace)$/.test(value) ? value : `"${value}"`;
+    if (control.type === "percent") return String(value / 100);
     const alpha = control.alpha ? value.alpha : (control.keepAlpha ?? 1);
     const hex = control.alpha ? value.color : value;
     if (alpha === 1) return hex;
@@ -448,6 +462,7 @@ function themeValue(control) {
     const css = control.read(frame.contentDocument);
     if (control.type === "size") return Math.round(parseFloat(css)) || 0;
     if (control.type === "font") return css.split(",")[0].replace(/["']/g, "").trim();
+    if (control.type === "percent") return Math.round(parseFloat(css) * 100);
     return control.alpha ? readColor(css) : readColor(css).color;
 }
 
@@ -659,8 +674,9 @@ function makeRow(control) {
             if (![...list.options].some(o => o.value === value)) list.append(el("option", { value }, value));
             list.value = value;
         };
-    } else if (control.type === "size") {
-        const number = numberField(control.label, "px", control.min, control.max, control.limits, set);
+    } else if (control.type === "size" || control.type === "percent") {
+        const unit = control.type === "percent" ? "%" : "px";
+        const number = numberField(control.label, unit, control.min, control.max, control.limits, set);
         field = number.slider;
         side = number.side;
         show = number.show;

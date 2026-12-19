@@ -289,6 +289,23 @@
         .trim();
     r.ownCover = await resize("vinyl-eq-bars", "cover", 200, "#artwork");
 
+    // the artist and album opacity is shown in %, and set in CSS as 0 to 1
+    const faded = () => box("secondaryOpacity", "input[type=number]")?.value ?? "none";
+    await opened("default");
+    r.percentStart = faded();
+    const opacity = box("secondaryOpacity", "input[type=number]");
+    r.percentSet = [30, 5, 100]
+        .map(value => {
+            if (opacity) enter(opacity, value);
+            const saved = changeBlock().match(/--secondary-opacity: [^;]+/)?.[0];
+            return `${value}: ${css("#artist", "opacity")} ${css("#album", "opacity")} ${css("#title", "opacity")} ${saved}`;
+        })
+        .join(" | ");
+    await opened("Halloween");
+    r.percentOwn = faded();
+    await opened("editorial");
+    r.percentSolid = faded();
+
     r.errors = errors.join("; ");
     r.blocked = blocked.join("; ");
     await fetch("/__result", { method: "POST", body: JSON.stringify(r) });
