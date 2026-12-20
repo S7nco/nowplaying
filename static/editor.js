@@ -653,8 +653,14 @@ function updateButtons() {
     $("reset").disabled = !Object.keys(changes).length;
     $("compare").disabled = !Object.keys(changes).length;
     rows.forEach((row, id) => {
-        row.classList.toggle("changed", id in changes);
-        row.extras?.forEach(extra => extra.classList.toggle("changed", id in changes));
+        const changed = part => {
+            if (!(id in changes)) return false;
+            // no part (a simple control), or a gradient that a picked color replaced: the whole control counts
+            if (!part || row.gradient) return true;
+            return !same(row.partOf(changes[id], part), row.partOf(row.original, part));
+        };
+        row.classList.toggle("changed", changed(row.partName));
+        row.extras?.forEach(extra => extra.classList.toggle("changed", changed(extra.partName)));
     });
 }
 
@@ -894,7 +900,7 @@ function makeRow(control) {
             delete box.dataset.typing;
         });
     };
-    const resetButton = () => {
+    const resetButton = part => {
         const button = el(
             "button",
             { className: "reset-one", title: "Back to the theme's " + control.label.toLowerCase() },
@@ -903,7 +909,13 @@ function makeRow(control) {
         button.addEventListener("click", () => {
             const was = { ...changes };
             const { [control.id]: removed, ...rest } = changes;
-            changes = rest;
+            if (part && control.id in changes && !row.gradient) {
+                // only this part goes back to the theme's; once every part is back, the control isn't changed at all
+                const back = row.withPart(changes[control.id], part, row.partOf(row.original, part));
+                changes = same(back, row.original) ? rest : { ...changes, [control.id]: back };
+            } else {
+                changes = rest;
+            }
             record(was);
             applyAll();
             showValues();
@@ -961,16 +973,17 @@ function makeRow(control) {
     };
 
     // a row under the control for one more part of it, like the background's opacity
-    const extraRow = (label, about, number) => {
+    const extraRow = (label, about, number, part) => {
         const extra = el(
             "div",
             { className: "control" },
             el("span", { className: "label", title: note(about, control.vars) }, label),
             number.slider,
             number.side,
-            resetButton(),
+            resetButton(part),
         );
         extra.dataset.id = control.id + "-" + label;
+        extra.partName = part;
         return extra;
     };
 
@@ -1019,11 +1032,17 @@ function makeRow(control) {
         const blur = numberField(`${control.label} Blur`, "px", 0, 40, [0, 200], n => change({ blur: n }));
         listen(swatch, () => change({ color: swatch.value }));
         row.extras = [
-            extraRow("Shadow opacity", "How see-through the shadow is", opacity),
-            extraRow("Shadow X", "How far right the shadow sits (left if below 0)", x),
-            extraRow("Shadow Y", "How far down the shadow sits (up if below 0)", y),
-            extraRow("Shadow blur", "How soft the shadow's edge is", blur),
+            extraRow("Shadow opacity", "How see-through the shadow is", opacity, "alpha"),
+            extraRow("Shadow X", "How far right the shadow sits (left if below 0)", x, "x"),
+            extraRow("Shadow Y", "How far down the shadow sits (up if below 0)", y, "y"),
+            extraRow("Shadow blur", "How soft the shadow's edge is", blur, "blur"),
         ];
+        // each row is one part of the first layer
+        row.partName = "color";
+        row.partOf = (value, key) => value.layers[0][key];
+        row.withPart = (value, key, part) => ({
+            layers: [{ ...value.layers[0], [key]: part }, ...value.layers.slice(1)],
+        });
         field = swatch;
         side = el("span");
         show = value => {
@@ -1043,9 +1062,12 @@ function makeRow(control) {
         const opacity = numberField(`${control.label} opacity`, "%", 0, 100, [0, 100], n => change({ alpha: n / 100 }));
         listen(swatch, () => change({ color: swatch.value }));
         row.extras = [
-            extraRow("Border width", "How thick the border is (0 is none)", width),
-            extraRow("Border opacity", "How see-through the border is", opacity),
+            extraRow("Border width", "How thick the border is (0 is none)", width, "width"),
+            extraRow("Border opacity", "How see-through the border is", opacity, "alpha"),
         ];
+        row.partName = "color";
+        row.partOf = (value, key) => value[key];
+        row.withPart = (value, key, part) => ({ ...value, [key]: part });
         field = swatch;
         side = el("span");
         show = value => {
@@ -1078,9 +1100,13 @@ function makeRow(control) {
                 ),
                 opacity.slider,
                 opacity.side,
-                resetButton(),
+                resetButton("alpha"),
             );
             opacityRow.dataset.id = "opacity";
+            opacityRow.partName = "alpha";
+            row.partName = "color";
+            row.partOf = (value, key) => value[key];
+            row.withPart = (value, key, part) => ({ ...value, [key]: part });
             row.extras = [opacityRow];
         }
         const put = (color, a) => {
@@ -1143,7 +1169,7 @@ function makeRow(control) {
         el("span", { className: "label", title: note(control.about, control.vars) }, control.label, hint),
         field,
         side,
-        resetButton(),
+        resetButton(row.partName),
     );
     row.show = show;
     row.original = null;

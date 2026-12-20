@@ -400,6 +400,43 @@
     if (solid) enter(solid, 100);
     r.borderSolid = changeBlock().match(/--artwork-border: [^;]+/)?.[0];
 
+    // each row of a border, shadow or background lights up, and resets, only for its own part
+    const lit = ids =>
+        ids
+            .map(id =>
+                document.querySelector(`.control[data-id="${id}"]`)?.classList.contains("changed") ? "lit" : "-",
+            )
+            .join(" ");
+    const resetRow = id => document.querySelector(`.control[data-id="${id}"] .reset-one`)?.click();
+    const borderRows = ["panelBorder", "panelBorder-Border width", "panelBorder-Border opacity"];
+    await opened("default");
+    const wide = shadowBox("panelBorder", "Border width");
+    if (wide) enter(wide, 2);
+    r.partWidth = lit(borderRows);
+    resetRow("panelBorder-Border width");
+    r.partWidthReset = `${lit(borderRows)} | ${changeBlock().match(/--border: [^;]+/)?.[0] ?? "not saved"}`;
+    await opened("Halloween");
+    const thicker = shadowBox("coverBorder", "Border width");
+    if (thicker) enter(thicker, 5);
+    const clear = shadowBox("coverBorder", "Border opacity");
+    if (clear) enter(clear, 100);
+    resetRow("coverBorder-Border opacity");
+    r.partKept = `${lit(["coverBorder", "coverBorder-Border width", "coverBorder-Border opacity"])} | ${shadowBox("coverBorder", "Border opacity")?.value} | ${changeBlock().match(/--artwork-border: [^;]+/)?.[0]}`;
+    await opened("default");
+    const soft = shadowBox("textShadow", "Shadow blur");
+    if (soft) enter(soft, 10);
+    r.partShadow = lit([
+        "textShadow",
+        "textShadow-Shadow opacity",
+        "textShadow-Shadow X",
+        "textShadow-Shadow Y",
+        "textShadow-Shadow blur",
+    ]);
+    await opened("default");
+    const seeThrough = document.querySelector('.control[data-id="opacity"] input[type=number]');
+    if (seeThrough) enter(seeThrough, 50);
+    r.partBackground = lit(["background", "opacity"]);
+
     // popup timing: only for popup themes, in seconds with tenths, with a button to play the popup again
     const timing = () =>
         ["popupCardShowTime", "popupShowTime"].map(id => box(id, "input[type=number]")?.value ?? "hidden").join(" / ");

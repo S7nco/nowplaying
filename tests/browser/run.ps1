@@ -482,6 +482,11 @@ Test-Check "giving a theme without a border a width adds a solid one, in the pre
 Test-Check "a border width of 0 is saved as none" ($edit.borderOff -eq "none | --border: none") $edit.borderOff
 Test-Check "see-through theme borders show their width and opacity (Halloween: panel 1px at 30%, cover 3px at 55%)" ($edit.borderTheme -eq "#ff963c 1 30 | #ffa046 3 55") $edit.borderTheme
 Test-Check "changing a border's opacity keeps its width and color" ($edit.borderSolid -eq "--artwork-border: 3px solid #ffa046") $edit.borderSolid
+Test-Check "moving a border's width lights up only the width row" ($edit.partWidth -eq "- lit -") $edit.partWidth
+Test-Check "resetting the only changed part puts the whole border back, so nothing is saved for it" ($edit.partWidthReset -eq "- - - | not saved") $edit.partWidthReset
+Test-Check "resetting one part keeps the others (Halloween: width 5 kept, opacity back to 55)" ($edit.partKept -eq "- lit - | 55 | --artwork-border: 5px solid rgba(255, 160, 70, 0.55)") $edit.partKept
+Test-Check "moving a shadow's blur lights up only the blur row" ($edit.partShadow -eq "- - - - lit") $edit.partShadow
+Test-Check "moving the background's opacity lights up only the opacity row" ($edit.partBackground -eq "- lit") $edit.partBackground
 Test-Check "a theme without popups shows no popup timing, and Replay popup is grayed out" ($edit.popupPlain -eq "hidden / hidden | replay grayed out") $edit.popupPlain
 Test-Check "a popup theme shows its card and show times (cp2077-radio-pop: 2.5 and 7)" ($edit.popupStart -eq "2.5 / 7 | replay on") $edit.popupStart
 Test-Check "popup times take tenths of a second, saved in seconds" ($edit.popupSaved -eq "3.7 | --popup-show-time: 3.7s") $edit.popupSaved
