@@ -47,7 +47,10 @@ window.addEventListener("error", e => probeErrors.push(e.message));
 
 (async () => {
     const sleep = ms => new Promise(r => setTimeout(r, ms));
-    await sleep(1200);
+    // wait (up to 10 s) until the page shows what it loaded: the port, or the notice when it's refused
+    const text = id => document.getElementById(id)?.textContent.trim();
+    const loaded = () => document.getElementById("port")?.value || text("notice");
+    for (let i = 0; i < 200 && !loaded(); i++) await sleep(50);
     // Opened from another device: the server refuses the settings, so only record what's shown
     if (location.search.includes("refused")) {
         await realFetch("/__result", {
@@ -60,6 +63,7 @@ window.addEventListener("error", e => probeErrors.push(e.message));
         });
         return;
     }
+
     // Hidden tab: nothing is asked for and the levels connection is closed,
     // then everything comes back when the tab is shown again
     if (location.search.includes("hidden")) {
@@ -86,6 +90,10 @@ window.addEventListener("error", e => probeErrors.push(e.message));
         await realFetch("/__result", { method: "POST", body: JSON.stringify(r) });
         return;
     }
+
+    // the detected players come from a request of their own
+    for (let i = 0; i < 200 && !text("detected"); i++) await sleep(50);
+
     const val = id => document.getElementById(id)?.value;
     const r = {
         sliders: ["eq_floor_db", "eq_ceil_db", "eq_tilt_db"]

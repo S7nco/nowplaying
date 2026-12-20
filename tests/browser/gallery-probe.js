@@ -8,7 +8,8 @@
 
     // gallery.html#name: only record which theme opened
     if (location.hash) {
-        await sleep(1500);
+        // wait (up to 10 s) for the enlarged view, rather than a fixed time
+        for (let i = 0; i < 200 && !document.querySelector("dialog.big h2"); i++) await sleep(50);
         await fetch("/__result", {
             method: "POST",
             body: JSON.stringify({ opened: document.querySelector("dialog.big h2")?.textContent || "(nothing)" }),
