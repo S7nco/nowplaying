@@ -366,6 +366,10 @@
     await opened("cp2077-radio");
     r.shadowGlow = `${shadow("textShadow")} | ${shadow("coverShadow")}`;
 
+    // the text shadow shows the theme's --text-shadow, which it changes, not a shadow the theme gives the title itself
+    await opened("cp2077-billboard");
+    r.shadowBody = shadow("textShadow");
+
     // a theme with two shadow layers: the controls show the first, with a note, and the second is kept
     const shadowNote = id => document.querySelector(`.control[data-id="${id}"] small`)?.textContent ?? "hidden";
     await opened("neon");
@@ -409,6 +413,9 @@
     r.popupSaved = `${show?.value} | ${changeBlock()
         .match(/--popup-[\w-]+: [^;]+/g)
         ?.join(", ")}`;
+    // a typed 2.55 rounds to the nearest tenth, 2.6 (it used to give 2.5)
+    if (show) enter(show, 2.55);
+    r.popupRounded = `${show?.value} | ${changeBlock().match(/--popup-show-time: [^;]+/)?.[0]}`;
     const phase = () => frame().contentDocument.getElementById("overlay").dataset.phase;
 
     // one click plays it once (counted by wrapping the overlay's own function)

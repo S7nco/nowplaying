@@ -465,14 +465,15 @@ Test-Check "changing the shadow's Y and blur keeps its color and X, in the previ
 Test-Check "a shadow with X, Y and blur at 0 is saved as none" ($edit.shadowOff -eq "none | --text-shadow: none") $edit.shadowOff
 Test-Check "a cover glow shows its color, and a text glow the theme fixes hides that shadow (neon)" ($edit.shadowNeon -eq "hidden | #ff3df2 100 0 0 6") $edit.shadowNeon
 Test-Check "a colored, see-through text glow shows its color and opacity (cp2077-radio: cyan at 70%)" ($edit.shadowGlow -eq "#7df9ff 70 0 0 6 | #000000 60 0 0 0") $edit.shadowGlow
+Test-Check "the text shadow shows the theme's --text-shadow, not the title's own (cp2077-billboard: black at 90%)" ($edit.shadowBody -eq "#000000 90 0 0 6") $edit.shadowBody
 Test-Check "a shadow with two layers shows the first, with a note (neon's cover)" ($edit.layersStart -eq "#ff3df2 100 0 0 6 | Several shadows. These change the first") $edit.layersStart
 Test-Check "changing a layered shadow changes the first layer and keeps the second" ($edit.layersChanged -eq "--artwork-shadow: 0px 0px 10px #ff3df2, 0px 0px 18px #ff3df2") $edit.layersChanged
 Test-Check "a first layer set to 0 leaves only the second, not none" ($edit.layersFirstOff -eq "--artwork-shadow: 0px 0px 18px #ff3df2") $edit.layersFirstOff
 Test-Check "the borders start from the theme's own: color, width and opacity (default: none)" ($edit.borderStart -eq "#ffffff 0 100 | #ffffff 0 100") $edit.borderStart
 Test-Check "giving a theme without a border a width adds a solid one, in the preview and in what's saved" ($edit.borderAdded -eq "2px solid | --border: 2px solid #ffffff") $edit.borderAdded
 Test-Check "a border width of 0 is saved as none" ($edit.borderOff -eq "none | --border: none") $edit.borderOff
-Test-Check "see-through theme borders show their width and opacity (Halloween: panel 1px at 30%, cover 3px at 55%)" ($edit.borderTheme -eq "#ff953c 1 30 | #ffa045 3 55") $edit.borderTheme
-Test-Check "changing a border's opacity keeps its width and color" ($edit.borderSolid -eq "--artwork-border: 3px solid #ffa045") $edit.borderSolid
+Test-Check "see-through theme borders show their width and opacity (Halloween: panel 1px at 30%, cover 3px at 55%)" ($edit.borderTheme -eq "#ff963c 1 30 | #ffa046 3 55") $edit.borderTheme
+Test-Check "changing a border's opacity keeps its width and color" ($edit.borderSolid -eq "--artwork-border: 3px solid #ffa046") $edit.borderSolid
 Test-Check "a theme without popups shows no popup timing, and Replay popup is grayed out" ($edit.popupPlain -eq "hidden / hidden | replay grayed out") $edit.popupPlain
 Test-Check "a popup theme shows its card and show times (cp2077-radio-pop: 2.5 and 7)" ($edit.popupStart -eq "2.5 / 7 | replay on") $edit.popupStart
 Test-Check "popup times take tenths of a second, saved in seconds" ($edit.popupSaved -eq "3.7 | --popup-show-time: 3.7s") $edit.popupSaved

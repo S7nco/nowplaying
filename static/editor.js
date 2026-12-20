@@ -145,7 +145,7 @@ const CONTROLS = [
         type: "shadow",
         about: "The shadow behind its text: its color, how far it falls and how soft it is",
         vars: ["--text-shadow"],
-        read: style("#title", "textShadow"),
+        read: style("body", "textShadow"),
     },
     // Artist Group Variables ==================================================
     {
@@ -673,16 +673,15 @@ function cssValue(control, value) {
 }
 
 // Any CSS color -> { color: "#rrggbb", alpha: 0 to 1 }
-const painter = document.createElement("canvas").getContext("2d", { willReadFrequently: true });
+const painter = document.createElement("canvas").getContext("2d");
 function readColor(css) {
-    painter.clearRect(0, 0, 1, 1);
     painter.fillStyle = "rgba(0, 0, 0, 0)";
     painter.fillStyle = css;
-    painter.fillRect(0, 0, 1, 1);
-    const [r, g, b, a] = painter.getImageData(0, 0, 1, 1).data;
+    if (painter.fillStyle.startsWith("#")) return { color: painter.fillStyle, alpha: 1 };
+    const [r, g, b, a] = painter.fillStyle.match(/[\d.]+/g).map(Number);
     return {
         color: "#" + [r, g, b].map(v => v.toString(16).padStart(2, "0")).join(""),
-        alpha: Math.round(a / 2.55) / 100,
+        alpha: a,
     };
 }
 
@@ -887,7 +886,7 @@ function makeRow(control) {
 
     // A slider with a box to type the exact number in. Typing may go past the slider, up to "limits". "step" is 1 unless given (0.1 for seconds)
     const numberField = (label, unit, min, max, [low, high], onValue, step = 1) => {
-        const snap = n => Number((Math.round(n / step) * step).toFixed(2));
+        const snap = n => Number((Math.round(n / step + 1e-9) * step).toFixed(2));
         const slider = input("range", label, { min, max, step });
         const box = input("number", `${label} in ${unit === "%" ? "percent" : unit === "s" ? "seconds" : "pixels"}`, {
             min: low,
