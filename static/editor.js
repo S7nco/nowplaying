@@ -512,11 +512,22 @@ function themeColors(doc, text) {
 // A size the theme takes from its own variable, like cassette's --overlay-width: var(--w).
 // The slider then changes --w, so everything the theme draws from it follows
 function ownVar(doc, name) {
-    let value = "";
-    for (const rule of doc.getElementById("theme-link").sheet?.cssRules || []) {
-        if (rule.selectorText === ":root") value = rule.style.getPropertyValue(name).trim() || value;
+    const valueOf = n => {
+        let value = "";
+        for (const rule of doc.getElementById("theme-link").sheet?.cssRules || []) {
+            if (rule.selectorText === ":root") value = rule.style.getPropertyValue(n).trim() || value;
+        }
+        return value;
+    };
+    let current = name;
+    const seen = new Set();
+    while (true) {
+        const next = valueOf(current).match(/^var\((--[\w-]+)\)$/)?.[1];
+        if (!next) return current;
+        if (seen.has(next)) return name;
+        seen.add(current);
+        current = next;
     }
-    return value.match(/^var\((--[\w-]+)\)$/)?.[1] || name;
 }
 
 let controls = CONTROLS; // this theme's: the standard ones and its own colors

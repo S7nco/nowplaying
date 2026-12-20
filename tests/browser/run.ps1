@@ -77,10 +77,10 @@ function Get-ThemeList($root) {
 # ---------- the pages ----------
 # Each page gets its own Edge and its own small server on its own port, so several can run at the same time.
 # The page that saves, renames and deletes gets its own copy of the files too, so the others never see its changes.
-function New-Page($key, $version, $path, [int]$failThemeList = 0, [switch]$refuseSettings, [switch]$liveStream, [switch]$saving, [string]$colorScheme) {
+function New-Page($key, $version, $path, [int]$failThemeList = 0, [switch]$refuseSettings, [switch]$liveStream, [switch]$saving, [switch]$testThemes, [string]$colorScheme) {
     [pscustomobject]@{
         key = $key; version = $version; path = $path; failThemeList = $failThemeList; refuseSettings = [bool]$refuseSettings
-        liveStream = [bool]$liveStream; saving = [bool]$saving; colorScheme = $colorScheme
+        liveStream = [bool]$liveStream; saving = [bool]$saving; testThemes = [bool]$testThemes; colorScheme = $colorScheme
         root = $null; themeList = $null; listCalls = 0; result = $null; listener = $null; pending = $null; edge = $null; deadline = $null
     }
 }
@@ -90,6 +90,14 @@ function Start-Page($pg) {
     if ($pg.saving) {
         $copy = Join-Path $work ("files-" + [guid]::NewGuid().ToString("N"))
         Copy-Item -LiteralPath $pg.root $copy -Recurse
+        $pg.root = $copy
+    }
+    # the editor checks get the test themes in tests\browser\themes as custom themes, in a copy of their own so the gallery never lists them
+    if ($pg.testThemes) {
+        $copy = Join-Path $work ("files-" + [guid]::NewGuid().ToString("N"))
+        Copy-Item -LiteralPath $pg.root $copy -Recurse
+        New-Item -ItemType Directory "$copy\themes\custom" -Force | Out-Null
+        Copy-Item "$probes\themes\*.css" "$copy\themes\custom"
         $pg.root = $copy
     }
     $pg.themeList = Get-ThemeList $pg.root
@@ -276,9 +284,9 @@ foreach ($v in "baseline", "current") {
     $pages += New-Page gallery $v "/gallery.html"
     $pages += New-Page galleryHash $v "/gallery.html#HALLOWEEN"
     if ($v -eq "current" -or $hasSettings) { $pages += New-Page settings $v "/settings.html" }
-    if ($v -eq "current" -or $hasEditor) { $pages += New-Page editor $v "/editor.html" }
+    if ($v -eq "current" -or $hasEditor) { $pages += New-Page editor $v "/editor.html" -testThemes}
     if ($v -eq "current") {
-        $pages += New-Page editorLive $v "/editor.html" -liveStream
+        $pages += New-Page editorLive $v "/editor.html" -liveStream -testThemes
         $pages += New-Page saving $v "/editor.html" -saving
         $pages += New-Page refused $v "/settings.html?refused" -refuseSettings
         $pages += New-Page hidden $v "/settings.html?hidden"
@@ -482,6 +490,8 @@ Test-Check "the overlay size and gap sliders start from the theme's own (default
 Test-Check "the overlay size and gap sliders change the preview, and the OBS size follows" ($edit.panelChanged -eq "700px 200px 30px 18px" -and $edit.panelObsSize -like "OBS size: 700?200") "$($edit.panelChanged) | $($edit.panelObsSize)"
 Test-Check "the time size slider shows only for themes with times (ticker: 14, neon: none)" ($edit.panelTicker -eq "900 / 48 / 0 / 14" -and $edit.panelNoTime -eq "620 / 180 / 12 / none") "ticker: $($edit.panelTicker) | neon: $($edit.panelNoTime)"
 Test-Check "a size the theme takes from its own variable changes that variable (cassette: --w, so the screws follow)" ($edit.ownWidth -eq "440 / 540px / --w: 540px" -and $edit.ownScrews -eq "540px") "$($edit.ownWidth) | --w: $($edit.ownScrews)"
+Test-Check "a size that goes through several variables changes the last one, so everything using it follows (test-chain: --size)" ($edit.chainCover -eq "120 / 200px / --size: 200px" -and $edit.chainTitle -eq "200px") "$($edit.chainCover) | title indent: $($edit.chainTitle)"
+Test-Check "variables that point back at themselves don't hang the editor, and the slider sets the cover's own (test-loop)" ($edit.loopCover -eq "160 / 200px / --artwork-width: 200px, --artwork-height: 200px") $edit.loopCover
 Test-Check "a cover size set from the theme's own variable is saved once, as that variable (vinyl-eq-bars: --rec)" ($edit.ownCover -match "^\d+ / 200px / --rec: 200px$") $edit.ownCover
 Test-Check "the artist and album opacity starts from the theme's own, in % (default: 85, Halloween: 82, editorial: 100)" ($edit.percentStart -eq "85" -and $edit.percentOwn -eq "82" -and $edit.percentSolid -eq "100") "default: $($edit.percentStart) | Halloween: $($edit.percentOwn) | editorial: $($edit.percentSolid)"
 Test-Check "the artist and album opacity fades only them, and 5% and 100% are saved as 0.05 and 1" ($edit.percentSet -eq "30: 0.3 0.3 1 --secondary-opacity: 0.3 | 5: 0.05 0.05 1 --secondary-opacity: 0.05 | 100: 1 1 1 --secondary-opacity: 1") $edit.percentSet

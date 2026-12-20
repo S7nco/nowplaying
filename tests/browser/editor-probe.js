@@ -452,6 +452,12 @@
         .trim();
     r.ownCover = await resize("vinyl-eq-bars", "cover", 200, "#artwork");
 
+    // a chain of variables: the slider changes the last one, so the title indent that uses it follows
+    r.chainCover = await resize("test-chain", "cover", 200, "#artwork");
+    r.chainTitle = css("#title", "marginLeft");
+    // variables that point back at themselves: no hang, and the cover's own variables are set
+    r.loopCover = await resize("test-loop", "cover", 200, "#artwork");
+
     // the artist and album opacity is shown in %, and set in CSS as 0 to 1
     const faded = () => box("secondaryOpacity", "input[type=number]")?.value ?? "none";
     await opened("default");

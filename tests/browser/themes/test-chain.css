@@ -1,0 +1,12 @@
+/* For the browser checks: the cover size goes through two variables (--artwork-width -> --rec -> --size),
+   and the title's indent uses --size too, so it must follow the cover slider */
+:root {
+    --size: 120px;
+    --rec: var(--size);
+    --artwork-width: var(--rec);
+    --artwork-height: var(--rec);
+}
+
+#title {
+    margin-left: var(--size);
+}

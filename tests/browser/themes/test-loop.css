@@ -1,0 +1,8 @@
+/* For the browser checks: broken chains that point back at themselves.
+   The editor must not hang on them, and the cover slider sets the cover's own variables */
+:root {
+    --a: var(--b);
+    --b: var(--a);
+    --artwork-width: var(--a);
+    --artwork-height: var(--artwork-height);
+}
