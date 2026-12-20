@@ -1,0 +1,28 @@
+/* For the browser checks: values the theme sets again inside conditions, which can win over a saved change.
+   The title size is set again in @media, the album size in @media inside @supports, and the cover size
+   (through --size) in @media too. The artist size is set again only inside @layer, which never wins, so it gets no hint */
+:root {
+    --title-size: 30px;
+    --album-size: 14px;
+    --size: 100px;
+    --artwork-width: var(--size);
+    --artwork-height: var(--size);
+}
+@media print {
+    :root {
+        --title-size: 20px;
+        --size: 80px;
+    }
+}
+@supports (display: grid) {
+    @media print {
+        :root {
+            --album-size: 12px;
+        }
+    }
+}
+@layer extra {
+    :root {
+        --artist-size: 18px;
+    }
+}

@@ -458,6 +458,14 @@
     // variables that point back at themselves: no hang, and the cover's own variables are set
     r.loopCover = await resize("test-loop", "cover", 200, "#artwork");
 
+    // a value the theme sets again inside @media (or @supports) gets a hint, since it can win over the saved change
+    const sizeHints = () =>
+        ["titleSize", "artistSize", "albumSize", "cover"].map(id => box(id, "small")?.textContent || "-").join(" / ");
+    await opened("default");
+    r.mediaHintsNone = sizeHints();
+    await opened("test-media");
+    r.mediaHints = sizeHints();
+
     // the artist and album opacity is shown in %, and set in CSS as 0 to 1
     const faded = () => box("secondaryOpacity", "input[type=number]")?.value ?? "none";
     await opened("default");

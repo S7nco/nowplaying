@@ -530,6 +530,23 @@ function ownVar(doc, name) {
     }
 }
 
+// The variables a theme also sets inside @media, @supports or @container,
+// where they can win over the editor's saved value
+function conditionalVars(doc) {
+    const found = new Set();
+    const walk = (rules, inside) => {
+        for (const rule of rules) {
+            if (rule.selectorText === ":root") {
+                if (inside) for (const name of rule.style) found.add(name);
+            } else if (rule.cssRules) {
+                walk(rule.cssRules, inside || "conditionText" in rule);
+            }
+        }
+    };
+    walk(doc.getElementById("theme-link").sheet?.cssRules || [], false);
+    return found;
+}
+
 let controls = CONTROLS; // this theme's: the standard ones and its own colors
 
 const FONTS = [
@@ -1150,12 +1167,15 @@ function foldedGroups() {
 
 function buildControls(text) {
     const doc = frame.contentDocument;
+    const later = conditionalVars(doc);
     rows.clear();
     $("controls").replaceChildren();
     $("controls").inert = false;
-    const all = [...CONTROLS, ...themeColors(doc, text)].map(c =>
-        c.type !== "size" ? c : { ...c, vars: [...new Set(c.vars.map(name => ownVar(doc, name)))] },
-    );
+    const all = [...CONTROLS, ...themeColors(doc, text)]
+        .map(c => (c.type !== "size" ? c : { ...c, vars: [...new Set(c.vars.map(name => ownVar(doc, name)))] }))
+        .map(c =>
+            c.vars.some(name => later.has(name)) ? { ...c, hint: "The theme also sets this at some sizes" } : c,
+        );
     controls = workingControls(doc, all)
         .sort((a, b) => GROUPS.indexOf(a.group) - GROUPS.indexOf(b.group))
         // a see-through color, like the bar track's, stays as see-through when changed
