@@ -473,6 +473,10 @@ Test-Check "giving a theme without a border a width adds a solid one, in the pre
 Test-Check "a border width of 0 is saved as none" ($edit.borderOff -eq "none | --border: none") $edit.borderOff
 Test-Check "see-through theme borders show their width and opacity (Halloween: panel 1px at 30%, cover 3px at 55%)" ($edit.borderTheme -eq "#ff953c 1 30 | #ffa045 3 55") $edit.borderTheme
 Test-Check "changing a border's opacity keeps its width and color" ($edit.borderSolid -eq "--artwork-border: 3px solid #ffa045") $edit.borderSolid
+Test-Check "a theme without popups shows no popup timing, and Replay popup is grayed out" ($edit.popupPlain -eq "hidden / hidden | replay grayed out") $edit.popupPlain
+Test-Check "a popup theme shows its card and show times (cp2077-radio-pop: 2.5 and 7)" ($edit.popupStart -eq "2.5 / 7 | replay on") $edit.popupStart
+Test-Check "popup times take tenths of a second, saved in seconds" ($edit.popupSaved -eq "3.7 | --popup-show-time: 3.7s") $edit.popupSaved
+Test-Check "Replay popup hides the overlay, then plays the popup from the album card" ($edit.popupReplay -eq "hidden then station, played 1x") $edit.popupReplay
 Test-Check "the overlay size and gap sliders start from the theme's own (default: 620, 180 and 12)" ($edit.panelStart -eq "620 / 180 / 12 / none") $edit.panelStart
 Test-Check "the overlay size and gap sliders change the preview, and the OBS size follows" ($edit.panelChanged -eq "700px 200px 30px 18px" -and $edit.panelObsSize -like "OBS size: 700?200") "$($edit.panelChanged) | $($edit.panelObsSize)"
 Test-Check "the time size slider shows only for themes with times (ticker: 14, neon: none)" ($edit.panelTicker -eq "900 / 48 / 0 / 14" -and $edit.panelNoTime -eq "620 / 180 / 12 / none") "ticker: $($edit.panelTicker) | neon: $($edit.panelNoTime)"

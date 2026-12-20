@@ -12,9 +12,11 @@ const border = selector => doc => {
     const cs = doc.defaultView.getComputedStyle(doc.querySelector(selector));
     return `${cs.borderTopWidth} ${cs.borderTopStyle} ${cs.borderTopColor}`;
 };
+// a variable straight from the theme's :root, for settings that change no style (like popup timing)
+const variable = name => doc => doc.defaultView.getComputedStyle(doc.documentElement).getPropertyValue(name).trim();
 
 // The headings, in the order they're shown
-const GROUPS = ["Text", "Title", "Artist", "Album", "Time", "Cover", "Progress bar", "Panel", "Theme colors"];
+const GROUPS = ["Text", "Title", "Artist", "Album", "Time", "Cover", "Progress bar", "Panel", "Theme colors", "Popup"];
 
 // "min" and "max" are a size slider's range; "limits" is how far a typed number may go
 const CONTROLS = [
@@ -441,6 +443,35 @@ const CONTROLS = [
         vars: ["--border"],
         read: border("#overlay"),
     },
+    // Popup Group Variables ==================================================
+    {
+        id: "popupShowTime",
+        group: "Popup",
+        label: "Popup show time",
+        type: "seconds",
+        fallback: 7,
+        min: 1,
+        max: 20,
+        limits: [0.1, 600],
+        about: "How long the popup stays up after a song starts",
+        vars: ["--popup-show-time"],
+        read: variable("--popup-show-time"),
+        when: doc => variable("--popup")(doc) === "1",
+    },
+    {
+        id: "popupCardShowTime",
+        group: "Popup",
+        label: "Popup card show time",
+        type: "seconds",
+        fallback: 2.5,
+        min: 1,
+        max: 20,
+        limits: [0.1, 600],
+        about: "How long the album card shows before the song",
+        vars: ["--popup-card-time"],
+        read: variable("--popup-card-time"),
+        when: doc => variable("--popup")(doc) === "1" && variable("--popup-card")(doc) !== "none",
+    },
 ];
 
 // The theme's own color settings, like the gradient theme's --grad-a: plain colors set in its :root.
@@ -633,6 +664,7 @@ function cssValue(control, value) {
         if (!width) return "none";
         return `${width}px ${style === "none" ? "solid" : style} ${cssValue({ alpha: true }, { color, alpha })}`;
     }
+    if (control.type === "seconds") return value + "s";
     const alpha = control.alpha ? value.alpha : (control.keepAlpha ?? 1);
     const hex = control.alpha ? value.color : value;
     if (alpha === 1) return hex;
@@ -679,6 +711,9 @@ function themeValue(control) {
         const width = Math.round(parseFloat(css));
         const style = css.split(" ")[1];
         return { ...readColor(found[0]), width, style };
+    }
+    if (control.type === "seconds") {
+        return parseFloat(css) || control.fallback;
     }
     return control.alpha ? readColor(css) : readColor(css).color;
 }
@@ -755,16 +790,20 @@ function workingControls(doc, list) {
     );
     const root = doc.documentElement;
     const works = list.filter(control =>
-        control.vars.some(name => {
-            const trials =
-                control.type === "choice" ? control.options.slice(0, 2).map(([value]) => value) : TRIALS[control.type];
-            const [a, b] = trials.map(value => {
-                root.style.setProperty(name, value);
-                return snapshot(doc);
-            });
-            root.style.removeProperty(name);
-            return a !== b;
-        }),
+        control.when
+            ? control.when(doc)
+            : control.vars.some(name => {
+                  const trials =
+                      control.type === "choice"
+                          ? control.options.slice(0, 2).map(([value]) => value)
+                          : TRIALS[control.type];
+                  const [a, b] = trials.map(value => {
+                      root.style.setProperty(name, value);
+                      return snapshot(doc);
+                  });
+                  root.style.removeProperty(name);
+                  return a !== b;
+              }),
     );
     sheet.deleteRule(at);
     return works;
@@ -846,13 +885,14 @@ function makeRow(control) {
         return button;
     };
 
-    // A slider with a box to type the exact number in. Typing may go past the slider, up to "limits"
-    const numberField = (label, unit, min, max, [low, high], onValue) => {
-        const slider = input("range", label, { min, max, step: 1 });
-        const box = input("number", `${label} in ${unit === "%" ? "percent" : "pixels"}`, {
+    // A slider with a box to type the exact number in. Typing may go past the slider, up to "limits". "step" is 1 unless given (0.1 for seconds)
+    const numberField = (label, unit, min, max, [low, high], onValue, step = 1) => {
+        const snap = n => Number((Math.round(n / step) * step).toFixed(2));
+        const slider = input("range", label, { min, max, step });
+        const box = input("number", `${label} in ${unit === "%" ? "percent" : unit === "s" ? "seconds" : "pixels"}`, {
             min: low,
             max: high,
-            step: 1,
+            step,
         });
         let last = 0;
         const take = n => {
@@ -866,7 +906,7 @@ function makeRow(control) {
         });
         // while typing, only values that make sense are shown ("3" on the way to "38" is fine)
         box.addEventListener("input", () => {
-            const n = Math.round(Number(box.value));
+            const n = snap(Number(box.value));
             if (box.value !== "" && n >= low && n <= high) {
                 slider.value = n;
                 take(n);
@@ -876,7 +916,7 @@ function makeRow(control) {
             if (box.value === "") {
                 box.value = last; // emptied: keep what it was
             } else {
-                const n = Math.min(high, Math.max(low, Math.round(Number(box.value))));
+                const n = Math.min(high, Math.max(low, snap(Number(box.value))));
                 box.value = slider.value = n;
                 take(n);
             }
@@ -918,9 +958,17 @@ function makeRow(control) {
             if (![...list.options].some(o => o.value === value)) list.append(el("option", { value }, value));
             list.value = value;
         };
-    } else if (control.type === "size" || control.type === "percent") {
-        const unit = control.type === "percent" ? "%" : "px";
-        const number = numberField(control.label, unit, control.min, control.max, control.limits, set);
+    } else if (control.type === "size" || control.type === "percent" || control.type === "seconds") {
+        const unit = control.type === "percent" ? "%" : control.type === "size" ? "px" : "s";
+        const number = numberField(
+            control.label,
+            unit,
+            control.min,
+            control.max,
+            control.limits,
+            set,
+            control.type === "seconds" ? 0.1 : 1,
+        );
         field = number.slider;
         side = number.side;
         show = number.show;
@@ -1104,6 +1152,7 @@ function buildControls(text) {
         .map(c =>
             c.type !== "color" || c.alpha ? c : { ...c, keepAlpha: c.keepAlpha ?? (readColor(c.read(doc)).alpha || 1) },
         );
+    $("replayPopup").disabled = variable("--popup")(doc) !== "1";
     let group = "";
     let section;
     const closed = foldedGroups();
@@ -1549,6 +1598,9 @@ document.querySelectorAll(".menu").forEach(menu => {
         }
     });
 });
+
+// plays the popup again in the preview (the menu closes itself, like any item)
+$("replayPopup").addEventListener("click", () => frame.contentWindow.replayPopup?.());
 
 document.addEventListener("keydown", e => {
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") {

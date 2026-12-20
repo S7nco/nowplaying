@@ -396,6 +396,36 @@
     if (solid) enter(solid, 100);
     r.borderSolid = changeBlock().match(/--artwork-border: [^;]+/)?.[0];
 
+    // popup timing: only for popup themes, in seconds with tenths, with a button to play the popup again
+    const timing = () =>
+        ["popupCardShowTime", "popupShowTime"].map(id => box(id, "input[type=number]")?.value ?? "hidden").join(" / ");
+    const replay = document.getElementById("replayPopup");
+    await opened("default");
+    r.popupPlain = `${timing()} | replay ${replay?.disabled ? "grayed out" : "on"}`;
+    await opened("cp2077-radio-pop");
+    r.popupStart = `${timing()} | replay ${replay?.disabled ? "grayed out" : "on"}`;
+    const show = box("popupShowTime", "input[type=number]");
+    if (show) enter(show, 3.7);
+    r.popupSaved = `${show?.value} | ${changeBlock()
+        .match(/--popup-[\w-]+: [^;]+/g)
+        ?.join(", ")}`;
+    const phase = () => frame().contentDocument.getElementById("overlay").dataset.phase;
+
+    // one click plays it once (counted by wrapping the overlay's own function)
+    let replays = 0;
+    const win = frame().contentWindow;
+    const play = win.replayPopup;
+    win.replayPopup = () => {
+        replays++;
+        play?.();
+    };
+
+    replay?.click();
+    await sleep(100);
+    const first = phase();
+    await sleep(900);
+    r.popupReplay = `${first} then ${phase()}, played ${replays}x`;
+
     // a size the theme takes from its own variable changes that variable, so the rest of the theme follows
     const resize = async (name, id, value, selector) => {
         await opened(name);
