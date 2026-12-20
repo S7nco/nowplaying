@@ -114,11 +114,16 @@ window.addEventListener("error", e => probeErrors.push(e.message));
     move("eq_ceil_db", -20);
     await sleep(50);
     move("eq_floor_db", -90);
-    await sleep(700);
+
+    // wait for each state rather than a fixed time, so a slow machine doesn't fail it
+    const status = () => document.getElementById("eq-status").textContent;
+    for (let i = 0; i < 100 && status() !== "Saved"; i++) await sleep(50);
     r.twoSlidersSaved = __puts.splice(0).join(" ; ");
-    r.statusAfterSave = document.getElementById("eq-status").textContent;
-    await sleep(2500);
-    r.statusLater = document.getElementById("eq-status").textContent;
+    r.statusAfterSave = status();
+
+    // "Saved" goes 2 s after it shows: give it up to 4 s
+    for (let i = 0; i < 80 && status(); i++) await sleep(50);
+    r.statusLater = status();
     r.errors = probeErrors.join("; ");
     await realFetch("/__result", { method: "POST", body: JSON.stringify(r) });
 })();
