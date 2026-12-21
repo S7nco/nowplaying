@@ -3,6 +3,9 @@
 use crate::themes;
 use serde_json::{Map, Value};
 
+/// The longest value a setting can have: room for about 50 shadows
+const MAX_VALUE: usize = 2000;
+
 /// Writes only the changed settings into the custom theme
 pub(crate) fn theme_write(
     base: &str,
@@ -21,8 +24,14 @@ pub(crate) fn theme_write(
         let value = value.as_str().ok_or("values must be text")?;
         if !valid_variable(name) {
             return Err(format!("\"{name}\" isn't a valid variable name"));
+        } else if value.len() > MAX_VALUE {
+            return Err(format!(
+                "The value of {name} is too long to save. Try fewer shadows or filters."
+            ));
         } else if !valid_value(value) {
-            return Err(format!("\"{value}\" is not a valid value"));
+            return Err(format!(
+                "The value of {name} has something in it that can't be saved."
+            ));
         }
         text = edit_line(&text, name, value).map_err(|e| e.to_string())?;
     }
@@ -261,7 +270,7 @@ fn valid_variable(var: &str) -> bool {
 /// Checks that "rgba(1, 2, 3, 0.5)" is a valid variable value
 fn valid_value(val: &str) -> bool {
     !val.is_empty()
-        && val.len() <= 2000
+        && val.len() <= MAX_VALUE
         && !val.contains([';', '{', '}', '\n', '\r', '\\'])
         && !val.contains("/*")
         && !val.contains("*/")
@@ -690,6 +699,28 @@ mod tests {
         }
         assert!(!std::path::Path::new("static/themes/custom/zz-test-refused.css").exists());
         assert!(!std::path::Path::new("static/themes/zz-test-escape.css").exists());
+    }
+
+    // 0.5.6 put the whole value in the message, which is thousands of characters for a long list of shadows
+    #[test]
+    fn a_refused_value_is_named_by_its_setting() {
+        let shadows = ["0px 4px 10px 2px rgba(255, 61, 242, 0.55)"; 60].join(", ");
+        for (value, why) in [
+            (shadows.as_str(), "too long"),
+            ("red } body {", "can't be saved"),
+        ] {
+            let message = theme_write(
+                "default",
+                "zz-test-refused-value",
+                &changes(serde_json::json!({ "--artwork-shadow": value })),
+            )
+            .unwrap_err();
+            assert!(message.contains("--artwork-shadow"), "{message}");
+            assert!(message.contains(why), "{message}");
+            assert!(!message.contains(value), "{message}");
+            // the editor shows it as it is
+            assert!(message.ends_with('.'), "{message}");
+        }
     }
 
     // 0.4.0: eq and time have no :root block, so saving them failed (time has one now)
