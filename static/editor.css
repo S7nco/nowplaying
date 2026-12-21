@@ -97,6 +97,38 @@
     margin-top: 8px;
 }
 
+/* a setting with several rows, like a shadow: one line that opens them */
+.controls .fold-name {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 40px;
+    border-top: 1px solid var(--line);
+    font-size: 13px;
+    list-style: none;
+    cursor: pointer;
+}
+
+.controls .fold-name::before {
+    content: "▸";
+    width: 10px;
+    color: var(--muted);
+}
+
+.controls details[open] > .fold-name::before {
+    content: "▾";
+}
+
+.controls .fold-name:hover {
+    color: var(--accent);
+}
+
+/* its rows, set in a little */
+.controls .fold-name ~ .control {
+    grid-template-columns: 90px minmax(0, 1fr) 74px 24px;
+    margin-left: 18px;
+}
+
 /* hovering a label explains it */
 .control .label[title] {
     cursor: help;

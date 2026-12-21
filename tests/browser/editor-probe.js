@@ -4,6 +4,10 @@
     const errors = [],
         blocked = [];
     window.addEventListener("error", e => errors.push(e.message));
+    // a check that breaks reports where, or the run would wait for this page until its time is up
+    window.addEventListener("unhandledrejection", e =>
+        fetch("/__result", { method: "POST", body: "STOPPED: " + (e.reason?.stack ?? e.reason) }),
+    );
     // the editor runs under the app's security rules here, so anything they'd block shows up
     document.addEventListener("securitypolicyviolation", e => blocked.push(e.violatedDirective));
 
@@ -532,6 +536,8 @@
     r.layerAllOff = savedShadow();
     resetRow("coverShadow-Layer");
     r.layerOffReset = `${layerNow()} | ${layerNames()}`;
+    const layerFold = document.querySelector('.control[data-id="coverShadow-Layer"]')?.closest("details[name]");
+    if (layerFold) layerFold.open = true; // a closed fold has no sizes to measure
     const layerParts = [...document.querySelectorAll('.control[data-id="coverShadow-Layer"] .layer-button')].map(b =>
         b.getBoundingClientRect(),
     );
@@ -757,7 +763,7 @@
 
     // a group folded by clicking its heading stays folded on the next theme, until it's opened again
     const groups = () =>
-        [...document.querySelectorAll("#controls details")]
+        [...document.querySelectorAll("#controls > details")]
             .map(d => d.querySelector("summary").textContent + (d.open ? "" : " (folded)"))
             .join(", ");
     const heading = name => [...document.querySelectorAll("#controls summary")].find(s => s.textContent === name);
@@ -770,6 +776,25 @@
     await sleep(100);
     await opened("default");
     r.foldOpened = groups();
+
+    // a setting with several rows is one line, and opening one closes the one that was open
+    const folds = () => [...document.querySelectorAll("#controls details[name]")];
+    const foldLine = name => folds().find(d => d.querySelector("summary").textContent === name);
+    const openFolds = () =>
+        folds()
+            .filter(d => d.open)
+            .map(d => d.querySelector("summary").textContent)
+            .join(", ") || "none";
+    r.lineNames = `${folds()
+        .map(d => d.querySelector("summary").textContent)
+        .join(", ")} | open: ${openFolds()}`;
+    r.lineRows = [...(foldLine("Cover border")?.querySelectorAll(".control") ?? [])].map(c => c.dataset.id).join(", ");
+    foldLine("Cover shadow")?.querySelector("summary").click();
+    await sleep(50);
+    r.lineOpened = openFolds();
+    foldLine("Cover border")?.querySelector("summary").click();
+    await sleep(50);
+    r.lineOpened += ` then ${openFolds()} | ${groups()}`;
 
     // a saved fold list that isn't a list, or storage that's blocked, still shows the controls
     const errorsBefore = errors.length;

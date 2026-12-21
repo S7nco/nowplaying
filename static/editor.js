@@ -1609,8 +1609,19 @@ function buildControls(text) {
             row.gradient = css.image.includes("gradient") && !readGradient(css);
         }
         rows.set(control.id, row);
-        section.append(row);
-        row.extras?.forEach(extra => section.append(extra));
+        if (row.extras) {
+            const fold = el(
+                "details",
+                {
+                    name: "setting",
+                },
+                el("summary", { className: "fold-name", title: note(control.about, control.vars) }, control.label),
+            );
+            fold.append(row, ...row.extras);
+            section.append(fold);
+        } else {
+            section.append(row);
+        }
     }
     showValues();
     updateButtons();

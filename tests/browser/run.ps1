@@ -240,6 +240,7 @@ function Invoke-Pages($pages, [int]$atOnce) {
                     $pg.pending = $pg.listener.GetContextAsync()
                     Invoke-Request $pg $c
                 }
+                if ("$($pg.result)".StartsWith("STOPPED")) { throw "$($pg.version) $($pg.path) $($pg.result)" }
                 if ($pg.result) {
                     Stop-Page $pg
                     [void]$running.Remove($pg)
@@ -525,6 +526,8 @@ Test-Check "a size the theme sets again inside @media gets a hint, also nested i
 Test-Check "a cover size set from the theme's own variable is saved once, as that variable (vinyl-eq-bars: --rec)" ($edit.ownCover -match "^\d+ / 200px / --rec: 200px$") $edit.ownCover
 Test-Check "the artist and album opacity starts from the theme's own, in % (default: 85, Halloween: 82, editorial: 100)" ($edit.percentStart -eq "85" -and $edit.percentOwn -eq "82" -and $edit.percentSolid -eq "100") "default: $($edit.percentStart) | Halloween: $($edit.percentOwn) | editorial: $($edit.percentSolid)"
 Test-Check "the artist and album opacity fades only them, and 5% and 100% are saved as 0.05 and 1" ($edit.percentSet -eq "30: 0.3 0.3 1 --secondary-opacity: 0.3 | 5: 0.05 0.05 1 --secondary-opacity: 0.05 | 100: 1 1 1 --secondary-opacity: 1") $edit.percentSet
+Test-Check "a setting with several rows is one line that starts closed, with its rows inside" ($edit.lineNames -eq "Text shadow, Cover shadow, Cover border, Cover filter, Background, Overlay border | open: none" -and $edit.lineRows -eq "coverBorder, coverBorder-Border width, coverBorder-Border opacity") "$($edit.lineNames) | rows: $($edit.lineRows)"
+Test-Check "opening a setting closes the one that was open, and no group" ($edit.lineOpened -eq "Cover shadow then Cover border | Text, Title, Artist, Album, Cover, Progress bar, Panel") $edit.lineOpened
 Test-Check "a group folded by clicking its heading stays folded on the next theme" ($edit.foldKept -eq "Text, Title, Artist, Album, Cover (folded), Progress bar, Panel, Theme colors") $edit.foldKept
 Test-Check "a folded group opened again stays open on the next theme" ($edit.foldOpened -eq "Text, Title, Artist, Album, Cover, Progress bar, Panel") $edit.foldOpened
 Test-Check "the controls still show when the saved fold list isn't a list" ($edit.foldBadSaved -eq 'not json: controls | 5: controls | {}: controls | null: controls | "Cover": controls' -and -not $edit.foldStorageErrors) "$($edit.foldBadSaved) | errors: $($edit.foldStorageErrors)"
