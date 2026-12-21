@@ -305,7 +305,8 @@ const CONTROLS = [
         group: "Cover",
         label: "Cover shadow",
         type: "shadow",
-        about: "The shadow behind its text: its color, how far it falls and how soft it is",
+        spread: true,
+        about: "The shadow behind the cover: its color, how far it falls and how soft it is",
         vars: ["--artwork-shadow"],
         read: style("#artwork", "boxShadow"),
     },
@@ -1038,12 +1039,25 @@ function makeRow(control) {
         const x = numberField(`${control.label} X`, "px", -20, 20, [-200, 200], n => change({ x: n }));
         const y = numberField(`${control.label} Y`, "px", -20, 20, [-200, 200], n => change({ y: n }));
         const blur = numberField(`${control.label} Blur`, "px", 0, 40, [0, 200], n => change({ blur: n }));
+        const spread = control.spread
+            ? numberField(`${control.label} Spread`, "px", -20, 20, [-200, 200], n => change({ spread: n }))
+            : null;
         listen(swatch, () => change({ color: swatch.value }));
         row.extras = [
             extraRow("Shadow opacity", "How see-through the shadow is", opacity, "alpha"),
             extraRow("Shadow X", "How far right the shadow sits (left if below 0)", x, "x"),
             extraRow("Shadow Y", "How far down the shadow sits (up if below 0)", y, "y"),
             extraRow("Shadow blur", "How soft the shadow's edge is", blur, "blur"),
+            ...(spread
+                ? [
+                      extraRow(
+                          "Shadow spread",
+                          "How much bigger the shadow is than the cover (smaller if below 0)",
+                          spread,
+                          "spread",
+                      ),
+                  ]
+                : []),
         ];
         // each row is one part of the first layer
         row.partName = "color";
@@ -1060,6 +1074,7 @@ function makeRow(control) {
             x.show(first.x);
             y.show(first.y);
             blur.show(first.blur);
+            spread?.show(first.spread);
             hint.textContent = value.layers.length > 1 ? "Several shadows. These change the first" : control.hint || "";
         };
     } else if (control.type === "border") {

@@ -446,6 +446,16 @@
     if (seeThrough) enter(seeThrough, 50);
     r.partBackground = lit(["background", "opacity"]);
 
+    // the cover shadow has a spread, text shadows can't: a spread alone is an outline around the cover
+    await opened("default");
+    const spread = shadowBox("coverShadow", "Shadow spread");
+    if (spread) enter(spread, 4);
+    r.spreadSet = `${css("#artwork", "boxShadow")} | ${changeBlock().match(/--artwork-shadow: [^;]+/)?.[0]}`;
+    r.spreadLit = lit(["coverShadow", "coverShadow-Shadow blur", "coverShadow-Shadow spread"]);
+    r.spreadText = shadowBox("textShadow", "Shadow spread") ? "shown" : "none";
+    resetRow("coverShadow-Shadow spread");
+    r.spreadReset = `${spread?.value} | ${changeBlock().match(/--artwork-shadow: [^;]+/)?.[0] ?? "not saved"}`;
+
     // popup timing: only for popup themes, in seconds with tenths, with a button to play the popup again
     const timing = () =>
         ["popupCardShowTime", "popupShowTime"].map(id => box(id, "input[type=number]")?.value ?? "hidden").join(" / ");

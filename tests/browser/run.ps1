@@ -468,13 +468,13 @@ Test-Check "picking the artist's capitals changes only the artist, in the previe
 Test-Check "capitals the theme fixes on the artist hide that list (editorial)" ($edit.capsTheme -eq "none / hidden / none") $edit.capsTheme
 Test-Check "the text alignment starts from the theme's own (default: left, sidebar: center)" ($edit.alignStart -eq "left" -and $edit.alignTheme -eq "center") "default: $($edit.alignStart) | sidebar: $($edit.alignTheme)"
 Test-Check "picking an alignment moves the title, artist and album, and it's saved" ($edit.alignChanged -eq "center center center" -and $edit.alignSaved -eq "--text-align: center") "$($edit.alignChanged) | saved: $($edit.alignSaved)"
-Test-Check "the shadows start from the theme's own: color, opacity, X, Y and blur (default: text 1 1 3, no cover shadow)" ($edit.shadowStart -eq "#000000 100 1 1 3 | #000000 60 0 0 0") $edit.shadowStart
+Test-Check "the shadows start from the theme's own: color, opacity, X, Y and blur (default: text 1 1 3, no cover shadow)" ($edit.shadowStart -eq "#000000 100 1 1 3 | #000000 60 0 0 0 0") $edit.shadowStart
 Test-Check "changing the shadow's Y and blur keeps its color and X, in the preview and in what's saved" ($edit.shadowChanged -eq "rgb(0, 0, 0) 1px 4px 10px" -and $edit.shadowSaved -eq "--text-shadow: 1px 4px 10px #000000") "$($edit.shadowChanged) | saved: $($edit.shadowSaved)"
 Test-Check "a shadow with X, Y and blur at 0 is saved as none" ($edit.shadowOff -eq "none | --text-shadow: none") $edit.shadowOff
-Test-Check "a cover glow shows its color, and a text glow the theme fixes hides that shadow (neon)" ($edit.shadowNeon -eq "hidden | #ff3df2 100 0 0 6") $edit.shadowNeon
-Test-Check "a colored, see-through text glow shows its color and opacity (cp2077-radio: cyan at 70%)" ($edit.shadowGlow -eq "#7df9ff 70 0 0 6 | #000000 60 0 0 0") $edit.shadowGlow
+Test-Check "a cover glow shows its color, and a text glow the theme fixes hides that shadow (neon)" ($edit.shadowNeon -eq "hidden | #ff3df2 100 0 0 6 0") $edit.shadowNeon
+Test-Check "a colored, see-through text glow shows its color and opacity (cp2077-radio: cyan at 70%)" ($edit.shadowGlow -eq "#7df9ff 70 0 0 6 | #000000 60 0 0 0 0") $edit.shadowGlow
 Test-Check "the text shadow shows the theme's --text-shadow, not the title's own (cp2077-billboard: black at 90%)" ($edit.shadowBody -eq "#000000 90 0 0 6") $edit.shadowBody
-Test-Check "a shadow with two layers shows the first, with a note (neon's cover)" ($edit.layersStart -eq "#ff3df2 100 0 0 6 | Several shadows. These change the first") $edit.layersStart
+Test-Check "a shadow with two layers shows the first, with a note (neon's cover)" ($edit.layersStart -eq "#ff3df2 100 0 0 6 0 | Several shadows. These change the first") $edit.layersStart
 Test-Check "changing a layered shadow changes the first layer and keeps the second" ($edit.layersChanged -eq "--artwork-shadow: 0px 0px 10px #ff3df2, 0px 0px 18px #ff3df2") $edit.layersChanged
 Test-Check "a first layer set to 0 leaves only the second, not none" ($edit.layersFirstOff -eq "--artwork-shadow: 0px 0px 18px #ff3df2") $edit.layersFirstOff
 Test-Check "changing a shadow keeps its spread and inset, in the preview and in what's saved (test-shadow)" ($edit.spreadKept -eq "--artwork-shadow: inset 0px 0px 12px 4px #ff0000, 0px 4px 10px 2px rgba(0, 0, 0, 0.5)" -and $edit.spreadPreview -eq "rgb(255, 0, 0) 0px 0px 12px 4px inset, rgba(0, 0, 0, 0.5) 0px 4px 10px 2px") "$($edit.spreadKept) | preview: $($edit.spreadPreview)"
@@ -489,6 +489,7 @@ Test-Check "resetting the only changed part puts the whole border back, so nothi
 Test-Check "resetting one part keeps the others (Halloween: width 5 kept, opacity back to 55)" ($edit.partKept -eq "- lit - | 55 | --artwork-border: 5px solid rgba(255, 160, 70, 0.55)") $edit.partKept
 Test-Check "moving a shadow's blur lights up only the blur row" ($edit.partShadow -eq "- - - - lit") $edit.partShadow
 Test-Check "moving the background's opacity lights up only the opacity row" ($edit.partBackground -eq "- lit") $edit.partBackground
+Test-Check "the cover shadow's spread draws an outline, is saved, and lights up and resets on its own; the text shadow has none" ($edit.spreadSet -eq "rgba(0, 0, 0, 0.6) 0px 0px 0px 4px | --artwork-shadow: 0px 0px 0px 4px rgba(0, 0, 0, 0.6)" -and $edit.spreadLit -eq "- - lit" -and $edit.spreadText -eq "none" -and $edit.spreadReset -eq "0 | not saved") "$($edit.spreadSet) | $($edit.spreadLit) | text: $($edit.spreadText) | reset: $($edit.spreadReset)"
 Test-Check "a theme without popups shows no popup timing, and Replay popup is grayed out" ($edit.popupPlain -eq "hidden / hidden | replay grayed out") $edit.popupPlain
 Test-Check "a popup theme shows its card and show times (cp2077-radio-pop: 2.5 and 7)" ($edit.popupStart -eq "2.5 / 7 | replay on") $edit.popupStart
 Test-Check "popup times take tenths of a second, saved in seconds" ($edit.popupSaved -eq "3.7 | --popup-show-time: 3.7s") $edit.popupSaved
