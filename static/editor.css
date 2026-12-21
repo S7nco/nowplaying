@@ -284,8 +284,12 @@
     border-top: 1px solid var(--line);
 }
 
+.item-rows:first-child {
+    border-top: 0;
+}
+
 .item-rows .control {
-    grid-template-columns: 82px minmax(0, 1fr) 74px 24px;
+    grid-template-columns: 70px minmax(0, 1fr) 74px 24px;
     min-height: 36px;
 }
 

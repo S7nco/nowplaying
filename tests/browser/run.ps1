@@ -529,12 +529,13 @@ Test-Check "the artist and album opacity fades only them, and 5% and 100% are sa
 Test-Check "only the picked card has the rows and the buttons to move and copy it (neon)" ($edit.cardRows -eq "6 rows, 5 buttons / 0 rows, 2 buttons | 0 rows, 2 buttons / 6 rows, 5 buttons") $edit.cardRows
 Test-Check "another card can be switched off without picking it" ($edit.cardOther -eq "lit - | 18 | 0px 0px 18px #ff3df2 | Shadow 1 (off), Shadow 2") $edit.cardOther
 Test-Check "changing a row keeps the focus in it, and a new color shows on its card straight away" ($edit.cardLive -eq "focus kept | rgb(0, 255, 0)") $edit.cardLive
-Test-Check "a setting with several rows is one line that starts closed, with its rows inside" ($edit.lineNames -eq "Text shadow, Cover shadow, Cover border, Cover filter, Background, Overlay border | open: none" -and $edit.lineRows -eq "coverBorder, coverBorder-Border width, coverBorder-Border opacity") "$($edit.lineNames) | rows: $($edit.lineRows)"
-Test-Check "opening a setting closes the one that was open, and it's still open on the next theme" ($edit.lineOpened -eq "Cover shadow then Cover border | next theme: Cover border") $edit.lineOpened
-$coverPart = "Cover: cover, coverCorners, Cover shadow, Cover border, Cover filter"
+Test-Check "a setting with several rows is one line that starts closed, with its rows inside" ($edit.lineNames -eq "Shadow, Shadow, Border, Filter, Background, Border | open: none" -and $edit.lineRows -eq "coverBorder, coverBorder-Border width, coverBorder-Border opacity") "$($edit.lineNames) | rows: $($edit.lineRows)"
+Test-Check "opening a setting closes the one that was open, and it's still open on the next theme" ($edit.lineOpened -eq "Shadow then Border | next theme: Border") $edit.lineOpened
+$coverPart = "Cover: cover, coverCorners, Shadow, Border, Filter"
 Test-Check "the parts of the overlay are at the top, and only the picked one's settings show" ($edit.partNames -eq "Text, Title, Artist, Album, Cover, Progress bar, Panel" -and $edit.partPicked -eq $coverPart) "$($edit.partNames) | $($edit.partPicked)"
 Test-Check "the picked part is still picked on the next theme, and one without it shows its first part instead (cp2077-radio-pop)" ($edit.partStays -eq $coverPart -and $edit.partGone -eq "Text" -and $edit.partBack -eq "Cover") "$($edit.partStays) | without: $($edit.partGone) | back: $($edit.partBack)"
-Test-Check "a dot marks the parts and settings with changes, until they're undone" ($edit.dots -eq "Title | Title, Cover, Cover border | none") $edit.dots
+Test-Check "a dot marks the parts and settings with changes, until they're undone" ($edit.dots -eq "Title | Title, Cover, Border | none") $edit.dots
+Test-Check "a label leaves out its part's name, and screen readers still get the whole one" ($edit.labels -eq "Size, Artist and album opacity, Fill, Width, Color, Kind | Opacity, X, Y, Blur, Spread | Title size") $edit.labels
 Test-Check "with browser storage blocked, the controls still show" ($edit.storageBlocked -eq "Title: titleSize, titleWeight, titleLetterSpacing, titleTransform, titleColor | errors: none") $edit.storageBlocked
 Test-Check "in File > Open the arrow keys only move the highlight, Enter opens the theme and closes the menus" ($edit.arrowOpens -eq "default" -and $edit.enterOpens -eq "neon / menus closed") "after an arrow: $($edit.arrowOpens) | after Enter: $($edit.enterOpens)"
 Test-Check "opening File > Open again highlights the theme that's open, not one arrowed to and left" ($edit.highlightReset -eq "neon / neon") $edit.highlightReset

@@ -816,7 +816,7 @@
 
     // a setting with several rows is one line, and opening one closes the one that was open
     const folds = () => [...document.querySelectorAll("#controls details[name]")];
-    const foldLine = name => folds().find(d => d.querySelector("summary").textContent === name);
+    const foldLine = id => document.querySelector(`.control[data-id="${id}"]`)?.closest("details[name]");
     const openFolds = () =>
         folds()
             .filter(d => d.open)
@@ -825,11 +825,17 @@
     r.lineNames = `${folds()
         .map(d => d.querySelector("summary").textContent)
         .join(", ")} | open: ${openFolds()}`;
-    r.lineRows = [...(foldLine("Cover border")?.querySelectorAll(".control") ?? [])].map(c => c.dataset.id).join(", ");
-    foldLine("Cover shadow")?.querySelector("summary").click();
+    // under its part's button, a setting's label leaves out the part's name
+    const labels = selector => [...document.querySelectorAll(selector)].map(e => e.firstChild.textContent).join(", ");
+    r.labels = ["titleSize", "secondaryOpacity", "barFill", "overlayWidth", "coverShadow", "coverFilter"]
+        .map(id => box(id, ".label")?.firstChild.textContent)
+        .join(", ");
+    r.labels += ` | ${labels('.control[data-id^="coverShadow-"] .label')} | ${box("titleSize", "input")?.getAttribute("aria-label")}`;
+    r.lineRows = [...(foldLine("coverBorder")?.querySelectorAll(".control") ?? [])].map(c => c.dataset.id).join(", ");
+    foldLine("coverShadow")?.querySelector("summary").click();
     await sleep(50);
     r.lineOpened = openFolds();
-    foldLine("Cover border")?.querySelector("summary").click();
+    foldLine("coverBorder")?.querySelector("summary").click();
     await sleep(50);
     r.lineOpened += ` then ${openFolds()}`;
     // it's still open on the next theme, or after a save
@@ -854,7 +860,7 @@
     cardsOf("coverShadow-Layer")[0]?.querySelector('[title^="Switch"]').click();
     r.cardOther = `${layerNow()} | ${layerNames()}`;
     // changing a row keeps it in place (or a drag would end), and a color shows on its card straight away
-    const cardFold = foldLine("Cover shadow");
+    const cardFold = foldLine("coverShadow");
     pickPart("Cover");
     if (cardFold) cardFold.open = true;
     const typedBlur = shadowBox("coverShadow", "Shadow blur");

@@ -635,6 +635,7 @@ let openSetting = "";
 let newItems = 0; // how many list items (shadow layers) were added, so each gets its own id
 
 const $ = id => document.getElementById(id);
+const capital = text => text.replace(/^./, c => c.toUpperCase());
 
 function el(tag, props = {}, ...children) {
     const node = Object.assign(document.createElement(tag), props);
@@ -1137,7 +1138,8 @@ function makeRow(control) {
         const extra = el(
             "div",
             { className: "control" },
-            el("span", { className: "label", title: note(about, control.vars) }, label),
+            // "Shadow blur" is just "Blur" inside its setting
+            el("span", { className: "label", title: note(about, control.vars) }, capital(label.split(" ").pop())),
             number.slider,
             number.side,
             resetButton(part),
@@ -1391,6 +1393,10 @@ function makeRow(control) {
         row.partName = "color";
         row.partOf = (value, key) => value[key];
         row.withPart = (value, key, part) => ({ ...value, [key]: part });
+        // in the same frame as a shadow's rows
+        row.inFold = [
+            el("div", { className: "item picked" }, el("div", { className: "item-rows" }, row, ...row.extras)),
+        ];
         field = swatch;
         side = el("span");
         show = value => {
@@ -1570,7 +1576,12 @@ function makeRow(control) {
     side.classList.add("side");
 
     row.append(
-        el("span", { className: "label", title: note(control.about, control.vars) }, control.label, hint),
+        el(
+            "span",
+            { className: "label", title: note(control.about, control.vars) },
+            FIRST_ROW[control.type] ?? shortLabel(control),
+            hint,
+        ),
         field,
         side,
         resetButton(row.partName),
@@ -1594,7 +1605,16 @@ function showPart(name) {
     });
 }
 
-const severalRows = control => ["shadow", "border", "filter", "fill"].includes(control.type);
+// the settings that open to several rows, and the label of their first one
+const FIRST_ROW = { shadow: "Color", border: "Color", fill: "Color", filter: "Kind" };
+const severalRows = control => control.type in FIRST_ROW;
+
+// Under the Cover button, "Cover size" is just "Size". The hints and screen readers keep the full label
+const LABEL_START = { "Progress bar": "Bar ", Panel: "Overlay " };
+function shortLabel({ label, group }) {
+    const start = LABEL_START[group] ?? group + " ";
+    return label.startsWith(start) ? capital(label.slice(start.length)) : label;
+}
 
 function buildControls(text) {
     const doc = frame.contentDocument;
@@ -1643,7 +1663,11 @@ function buildControls(text) {
             const fold = el(
                 "details",
                 { name: "setting", open: control.id === openSetting },
-                el("summary", { className: "fold-name", title: note(control.about, control.vars) }, control.label),
+                el(
+                    "summary",
+                    { className: "fold-name", title: note(control.about, control.vars) },
+                    shortLabel(control),
+                ),
             );
             fold.addEventListener("toggle", () => {
                 if (fold.open) openSetting = control.id;
