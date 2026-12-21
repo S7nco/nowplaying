@@ -742,11 +742,9 @@ function themeValue(control) {
                 return { ...readColor(found[0]), x, y, blur, spread, inset: /\binset\b/.test(layer) };
             })
             .filter(Boolean);
-        return {
-            layers: layers.length
-                ? layers
-                : [{ color: "#000000", alpha: 0.6, x: 0, y: 0, blur: 0, spread: 0, inset: false }],
-        };
+        if (!layers.length) layers.push({ color: "#000000", alpha: 0.6, x: 0, y: 0, blur: 0, spread: 0, inset: false });
+        // the id tells the layers apart when they are moved, added or removed
+        return { layers: layers.map((l, i) => ({ ...l, id: String(i) })) };
     }
     if (control.type === "border") {
         const found = css.match(/rgba?\([^)]*\)/);
@@ -1033,9 +1031,16 @@ function makeRow(control) {
         };
     } else if (control.type === "shadow") {
         const current = () => (control.id in changes ? changes[control.id] : row.original);
-        let layer = 0;
+        let picked = "0"; // the id of the layer the rows show and change
+        // where that layer is now (the first one, if Undo or a reset took it away)
+        const at = value =>
+            Math.max(
+                0,
+                value.layers.findIndex(l => l.id === picked),
+            );
+        // a copy of the shadow with parts of the picked layer replaced
         const edit = (value, part) => ({
-            layers: value.layers.map((l, i) => (i === layer ? { ...l, ...part } : l)),
+            layers: value.layers.map((l, i) => (i === at(value) ? { ...l, ...part } : l)),
         });
         const change = part => set(edit(current(), part));
         const swatch = input("color", control.label);
@@ -1049,7 +1054,7 @@ function makeRow(control) {
         listen(swatch, () => change({ color: swatch.value }));
         const picker = input("select", `${control.label} layer`);
         picker.addEventListener("change", () => {
-            layer = Number(picker.value);
+            picked = picker.value;
             show(current());
             updateButtons();
         });
@@ -1081,14 +1086,21 @@ function makeRow(control) {
                   ]
                 : []),
         ];
-        // each row is one part of the first layer
+        // each row is one part of the picked layer. The layer row is the list itself: which layers, in which order
         row.partName = "color";
-        row.partOf = (value, key) => value.layers[layer][key];
+        row.partOf = (value, key) => {
+            if (key === "layers") return value.layers.map(l => l.id);
+            const mine = current().layers[at(current())];
+            // the same layer in "value". The theme doesn't have an added one, so that has nothing to go back to
+            return (value.layers.find(l => l.id === mine.id) ?? mine)[key];
+        };
         row.withPart = (value, key, part) => edit(value, { [key]: part });
         field = swatch;
         side = el("span");
         show = value => {
-            const first = value.layers[layer];
+            const place = at(value);
+            const last = value.layers.length - 1;
+            const first = value.layers[place];
             swatch.value = first.color;
             opacity.show(Math.round(first.alpha * 100));
             x.show(first.x);
@@ -1098,9 +1110,11 @@ function makeRow(control) {
             layerRow.hidden = value.layers.length < 2;
             // the first shadow is drawn on top of the others
             picker.replaceChildren(
-                ...value.layers.map((_, i) => el("option", { value: i }, i ? `Layer ${i + 1}` : "Layer 1 (top)")),
+                ...value.layers.map((l, i) =>
+                    el("option", { value: l.id }, `Layer ${i + 1}${last && !i ? " (top)" : ""}`),
+                ),
             );
-            picker.value = layer;
+            picker.value = first.id;
         };
     } else if (control.type === "border") {
         const current = () => (control.id in changes ? changes[control.id] : row.original);
