@@ -461,6 +461,7 @@ function makeRow(control) {
     const row = el("div", { className: "control" });
     row.dataset.id = control.id;
     const hint = el("small", {}, control.hint || "");
+    const current = () => (control.id in changes ? changes[control.id] : row.original);
 
     // Whether a value is the theme's own again, so it isn't a change anymore. A background with one color left still has
     // an angle that no longer does anything, so backgrounds compare what would be saved
@@ -626,14 +627,11 @@ function makeRow(control) {
         return extra;
     };
 
-    let field, side, show;
-
     // For a control whose value holds a list, like a shadow's layers: a card for each item with its own buttons, and
     // one button to add an item. The rows sit inside the picked card, and show and change that item.
     //   key: the list's name in the value       one: what an item is called      nameOf: the text on a card
     //   add: the Add button's hint and action   move: the hints for ↑ and ↓      copy: whether items can be duplicated
     const itemList = (key, { one, nameOf, add, move, copy, blank }) => {
-        const current = () => (control.id in changes ? changes[control.id] : row.original);
         let picked = "0"; // the id of the picked item
         // where that item is now (the first one, if Undo or a reset took it away)
         const at = value => {
@@ -668,7 +666,7 @@ function makeRow(control) {
                 const back = same(bare(items), bare(row.original[key]));
                 set({ ...current(), [key]: back ? row.original[key] : items });
                 done();
-                show(current());
+                row.show(current());
                 node.focus(); // a card that moves loses it
             });
             return node;
@@ -696,7 +694,7 @@ function makeRow(control) {
             const name = el("button", { className: "item-name" }, swatch, text);
             name.addEventListener("click", () => {
                 picked = id;
-                show(current());
+                row.show(current());
                 updateButtons();
             });
             const buttons = tools.map(([sign, title, act]) => {
@@ -782,264 +780,9 @@ function makeRow(control) {
         };
     };
 
-    if (control.type === "font") {
-        const list = input("select", control.label);
-        list.append(...FONTS.map(f => el("option", { value: f }, f)));
-        listen(list, () => set(list.value));
-        field = list;
-        side = el("span");
-        show = value => {
-            if (![...list.options].some(o => o.value === value)) list.append(el("option", { value }, value));
-            list.value = value;
-        };
-    } else if (control.type === "size" || control.type === "percent" || control.type === "seconds") {
-        const unit = control.type === "percent" ? "%" : control.type === "size" ? "px" : "s";
-        const number = numberField(
-            control.label,
-            unit,
-            control.min,
-            control.max,
-            control.limits,
-            set,
-            control.type === "seconds" ? 0.1 : 1,
-        );
-        field = number.slider;
-        side = number.side;
-        show = number.show;
-    } else if (control.type === "choice") {
-        const list = input("select", control.label);
-        list.append(...control.options.map(([value, label]) => el("option", { value }, label)));
-        listen(list, () => set(list.value));
-        field = list;
-        side = el("span");
-        show = value => {
-            if (![...list.options].some(o => o.value === value)) list.append(el("option", { value }, value));
-            list.value = value;
-        };
-    } else if (control.type === "shadow") {
-        const fresh = { color: "#000000", alpha: 0.6, x: 0, y: 4, blur: 10, spread: 0, inset: false };
-        const list = itemList("layers", {
-            one: "shadow",
-            nameOf: (l, i) => `Shadow ${i + 1}`,
-            add: [
-                "Add a shadow under the others",
-                layers => {
-                    if (layers.length === 1 && noShadow(layers[0])) layers.pop();
-                    list.insert(layers, layers.length, fresh);
-                },
-            ],
-            blank: noShadow,
-            move: ["Move this shadow up", "Move this shadow down"],
-            copy: true,
-        });
-        const { change } = list;
-        const current = () => (control.id in changes ? changes[control.id] : row.original);
-        const paint = colorField((color, alpha) => {
-            change(alpha === undefined ? { color } : { color, alpha });
-            show(current());
-        });
-        const opacity = numberField(`${control.label} opacity`, "%", 0, 100, [0, 100], n => change({ alpha: n / 100 }));
-        const x = numberField(`${control.label} X`, "px", -20, 20, [-200, 200], n => change({ x: n }));
-        const y = numberField(`${control.label} Y`, "px", -20, 20, [-200, 200], n => change({ y: n }));
-        const blur = numberField(`${control.label} Blur`, "px", 0, 40, [0, 200], n => change({ blur: n }));
-        const spread = control.spread
-            ? numberField(`${control.label} Spread`, "px", -20, 20, [-200, 200], n => change({ spread: n }))
-            : null;
-        list.row.dataset.id = control.id + "-Layer";
-        list.place([
-            extraRow("Shadow opacity", "How see-through the shadow is", opacity, "alpha"),
-            extraRow("Shadow X", "How far right the shadow sits (left if below 0)", x, "x"),
-            extraRow("Shadow Y", "How far down the shadow sits (up if below 0)", y, "y"),
-            extraRow("Shadow blur", "How soft the shadow's edge is", blur, "blur"),
-            ...(spread
-                ? [
-                      extraRow(
-                          "Shadow spread",
-                          "How much bigger the shadow is than the cover (smaller if below 0)",
-                          spread,
-                          "spread",
-                      ),
-                  ]
-                : []),
-        ]);
-        field = paint.field;
-        side = el("span");
-        show = value => {
-            const { item } = list.show(value);
-            paint.show(item.color);
-            opacity.show(Math.round(item.alpha * 100));
-            x.show(item.x);
-            y.show(item.y);
-            blur.show(item.blur);
-            spread?.show(item.spread);
-        };
-    } else if (control.type === "border") {
-        const current = () => (control.id in changes ? changes[control.id] : row.original);
-        const change = part => set({ ...current(), ...part });
-        const paint = colorField((color, alpha) => {
-            change(alpha === undefined ? { color } : { color, alpha });
-            show(current());
-        });
-        const width = numberField(`${control.label} width`, "px", 0, 20, [0, 100], n => change({ width: n }));
-        const opacity = numberField(`${control.label} opacity`, "%", 0, 100, [0, 100], n => change({ alpha: n / 100 }));
-        row.extras = [
-            extraRow("Border width", "How thick the border is (0 is none)", width, "width"),
-            extraRow("Border opacity", "How see-through the border is", opacity, "alpha"),
-        ];
-        row.partName = "color";
-        row.partOf = (value, key) => value[key];
-        row.withPart = (value, key, part) => ({ ...value, [key]: part });
-        // in the same frame as a shadow's rows
-        row.inFold = [
-            el("div", { className: "item picked" }, el("div", { className: "item-rows" }, row, ...row.extras)),
-        ];
-        field = paint.field;
-        side = el("span");
-        show = value => {
-            paint.show(value.color);
-            width.show(value.width);
-            opacity.show(Math.round(value.alpha * 100));
-        };
-    } else if (control.type === "filter") {
-        const nameOf = kind => FILTERS[kind]?.label ?? "Other";
-        const fresh = { kind: "brightness", amount: FILTERS.brightness.start, css: "" };
-        const list = itemList("filters", {
-            one: "filter",
-            nameOf: ({ kind }, i) => `${i + 1}. ${nameOf(kind)}`,
-            add: ["Add a filter, applied after the others", filters => list.insert(filters, filters.length, fresh)],
-            move: ["Apply this filter earlier", "Apply this filter later"],
-        });
-        const current = () => (control.id in changes ? changes[control.id] : row.original);
-        const kinds = input("select", control.label);
-        listen(kinds, () => {
-            list.change({ kind: kinds.value, amount: FILTERS[kinds.value]?.start ?? 0 });
-            show(current());
-        });
-        const amount = n => list.change({ amount: n });
-        const amounts = {
-            "%": numberField("Filter amount", "%", 0, 200, [0, 1000], amount),
-            px: numberField("Filter amount", "px", 0, 20, [0, 200], amount),
-            "°": numberField("Filter amount", "°", 0, 360, [-360, 360], amount),
-        };
-        // one row per unit; only the one the picked filter uses is shown
-        const amountRows = Object.entries(amounts).map(([unit, number]) => {
-            const extra = extraRow("Filter amount", "How strong the filter is", number, "amount");
-            extra.unit = unit;
-            return extra;
-        });
-        list.row.dataset.id = control.id + "-Filter";
-        list.place(amountRows);
-
-        // the kind and its amount belong together: another kind has no amount to go back to, and resetting the kind
-        // brings its amount along
-        row.partName = "kind";
-        const { partOf, withPart } = row;
-        row.partOf = (value, part) => {
-            const mine = list.item(current());
-            return part === "amount" && partOf(value, "kind") !== mine.kind ? mine.amount : partOf(value, part);
-        };
-        row.withPart = (value, part, now) => {
-            const back = withPart(value, part, now);
-            return part === "kind" ? withPart(back, "amount", partOf(row.original, "amount")) : back;
-        };
-        field = kinds;
-        side = el("span");
-        show = value => {
-            const { item, last } = list.show(value);
-            const listed = Object.keys(FILTERS);
-            if (item.kind === "other") listed.push("other");
-            kinds.replaceChildren(...listed.map(kind => el("option", { value: kind }, nameOf(kind))));
-            kinds.value = item.kind;
-            const { unit, max } = FILTERS[item.kind] ?? {};
-            amountRows.forEach(extra => (extra.hidden = extra.unit !== unit));
-            if (unit) {
-                amounts[unit].slider.max = max;
-                amounts[unit].show(item.amount);
-            }
-            list.row.hidden = !last && item.kind === "none";
-        };
-    } else {
-        const current = () => (control.id in changes ? changes[control.id] : row.original);
-        // the background can be a gradient: a list of colors, each with its own opacity and place
-        const addStop = (items, i) => {
-            if (items.length === 1) {
-                // from this color to a lighter or darker one
-                const [only] = items;
-                const light = parseInt(only.color.slice(3, 5), 16) > 127; // green is the most of how bright it looks
-                const other = mixColors(only, { color: light ? "#000000" : "#ffffff", alpha: only.alpha }, 0.4);
-                items[0] = { ...only, at: 0 };
-                stops.insert(items, 1, { ...other, alpha: only.alpha || 1, at: 100 });
-                return;
-            }
-            // halfway to the next color (or from the one before, for the last), so the gradient looks the same at first
-            const order = [...items].sort((a, b) => a.at - b.at);
-            const n = Math.min(order.indexOf(items[i]), order.length - 2);
-            const [a, b] = [order[n], order[n + 1]];
-            stops.insert(items, items.indexOf(b), { ...mixColors(a, b), at: Math.round((a.at + b.at) / 2) });
-        };
-        const stops =
-            control.type === "fill"
-                ? itemList("stops", {
-                      one: "color",
-                      nameOf: ({ at }, i, last) => (last ? `Color ${i + 1} (${Math.round(at)}%)` : "One color"),
-                      add: ["Add a color to make a gradient", addStop],
-                  })
-                : null;
-        let opacity, position, angle;
-        if (stops) {
-            opacity = numberField("Background opacity", "%", 0, 100, [0, 100], n => stops.change({ alpha: n / 100 }));
-            position = numberField("Color position", "%", 0, 100, [-100, 200], n => stops.change({ at: n }));
-            angle = numberField("Gradient angle", "°", 0, 360, [0, 360], n => set({ ...current(), angle: n }));
-            stops.row.dataset.id = control.id + "-Gradient";
-            const opacityRow = extraRow(
-                "Background opacity",
-                "How see-through the background is: 0% is invisible, 100% is solid",
-                opacity,
-                "alpha",
-            );
-            opacityRow.dataset.id = "opacity";
-            const positionRow = extraRow("Color position", "Where in the gradient this color sits", position, "at");
-            const angleRow = extraRow("Gradient angle", "0° goes up, 90° right, 180° down, 270° left", angle, "angle");
-            positionRow.gradientOnly = angleRow.gradientOnly = true;
-            stops.place([opacityRow, positionRow], [angleRow]);
-        }
-        const paint = colorField((color, a) => {
-            if (stops) {
-                const value = current();
-                const kept = stops.item(value).alpha;
-                // a color picked for a background that's see-through would show nothing: make it solid
-                const alpha = a ?? (value.stops.length > 1 ? kept : kept || 1);
-                opacity.show(Math.round(alpha * 100));
-                stops.change({ color, alpha });
-            } else {
-                set(color);
-            }
-            showGradient(false);
-        });
-        // a gradient the controls can't show: its main color in the swatch, and a note that a color replaces it
-        const { hex } = paint;
-        const showGradient = on => {
-            hex.placeholder = on ? "gradient" : "";
-            if (on) hex.value = "";
-            hint.textContent = on ? "A gradient. Picking a color replaces it" : control.hint || "";
-            row.extras?.forEach(extra => (extra.hidden = on || (!!extra.gradientOnly && current().stops.length < 2)));
-        };
-        field = paint.field;
-        side = el("span");
-        show = value => {
-            if (stops) {
-                const { item, last } = stops.show(value);
-                paint.show(item.color);
-                opacity.show(Math.round(item.alpha * 100));
-                position.show(Math.round(item.at));
-                angle.show(value.angle);
-                stops.addButton.disabled = last >= 3;
-            } else {
-                paint.show(value);
-            }
-            showGradient(!(control.id in changes) && !!row.gradient);
-        };
-    }
+    // what the field of each type of control needs from this row
+    const kit = { control, row, hint, set, listen, input, current, numberField, colorField, extraRow, itemList };
+    const { field, side = el("span"), show } = (ROW_TYPES[control.type] ?? colorRow)(kit);
     side.classList.add("side");
 
     row.append(
@@ -1056,6 +799,275 @@ function makeRow(control) {
     row.show = show;
     row.original = null;
     return row;
+}
+
+// ================================================================
+// The field of each type of control: what the row shows, and how it shows a value
+// ================================================================
+// Each gets what it needs from makeRow's kit. Colors (and a theme's own colors) use colorRow
+const ROW_TYPES = {
+    font: selectRow,
+    choice: selectRow,
+    size: numberRow,
+    percent: numberRow,
+    seconds: numberRow,
+    shadow: shadowRow,
+    border: borderRow,
+    filter: filterRow,
+    fill: colorRow,
+};
+
+// A font or a choice: a list to pick from. A value the list doesn't have (from the theme) is added to it
+function selectRow({ control, input, listen, set }) {
+    const options = control.type === "font" ? FONTS.map(f => [f, f]) : control.options;
+    const list = input("select", control.label);
+    list.append(...options.map(([value, label]) => el("option", { value }, label)));
+    listen(list, () => set(list.value));
+    const show = value => {
+        if (![...list.options].some(o => o.value === value)) list.append(el("option", { value }, value));
+        list.value = value;
+    };
+    return { field: list, show };
+}
+
+// Sizes, percents and seconds: a slider with a box for the number
+function numberRow({ control, set, numberField }) {
+    const unit = control.type === "percent" ? "%" : control.type === "size" ? "px" : "s";
+    const number = numberField(
+        control.label,
+        unit,
+        control.min,
+        control.max,
+        control.limits,
+        set,
+        control.type === "seconds" ? 0.1 : 1,
+    );
+    return { field: number.slider, side: number.side, show: number.show };
+}
+
+// A shadow: a card for each layer, with its color, opacity, place and blur
+function shadowRow({ control, current, numberField, colorField, extraRow, itemList }) {
+    const fresh = { color: "#000000", alpha: 0.6, x: 0, y: 4, blur: 10, spread: 0, inset: false };
+    const list = itemList("layers", {
+        one: "shadow",
+        nameOf: (l, i) => `Shadow ${i + 1}`,
+        add: [
+            "Add a shadow under the others",
+            layers => {
+                if (layers.length === 1 && noShadow(layers[0])) layers.pop();
+                list.insert(layers, layers.length, fresh);
+            },
+        ],
+        blank: noShadow,
+        move: ["Move this shadow up", "Move this shadow down"],
+        copy: true,
+    });
+    const { change } = list;
+    const paint = colorField((color, alpha) => {
+        change(alpha === undefined ? { color } : { color, alpha });
+        show(current());
+    });
+    const opacity = numberField(`${control.label} opacity`, "%", 0, 100, [0, 100], n => change({ alpha: n / 100 }));
+    const x = numberField(`${control.label} X`, "px", -20, 20, [-200, 200], n => change({ x: n }));
+    const y = numberField(`${control.label} Y`, "px", -20, 20, [-200, 200], n => change({ y: n }));
+    const blur = numberField(`${control.label} Blur`, "px", 0, 40, [0, 200], n => change({ blur: n }));
+    const spread = control.spread
+        ? numberField(`${control.label} Spread`, "px", -20, 20, [-200, 200], n => change({ spread: n }))
+        : null;
+    list.row.dataset.id = control.id + "-Layer";
+    list.place([
+        extraRow("Shadow opacity", "How see-through the shadow is", opacity, "alpha"),
+        extraRow("Shadow X", "How far right the shadow sits (left if below 0)", x, "x"),
+        extraRow("Shadow Y", "How far down the shadow sits (up if below 0)", y, "y"),
+        extraRow("Shadow blur", "How soft the shadow's edge is", blur, "blur"),
+        ...(spread
+            ? [
+                  extraRow(
+                      "Shadow spread",
+                      "How much bigger the shadow is than the cover (smaller if below 0)",
+                      spread,
+                      "spread",
+                  ),
+              ]
+            : []),
+    ]);
+    const show = value => {
+        const { item } = list.show(value);
+        paint.show(item.color);
+        opacity.show(Math.round(item.alpha * 100));
+        x.show(item.x);
+        y.show(item.y);
+        blur.show(item.blur);
+        spread?.show(item.spread);
+    };
+    return { field: paint.field, show };
+}
+
+// A border: its color, width and opacity
+function borderRow({ control, row, set, current, numberField, colorField, extraRow }) {
+    const change = part => set({ ...current(), ...part });
+    const paint = colorField((color, alpha) => {
+        change(alpha === undefined ? { color } : { color, alpha });
+        show(current());
+    });
+    const width = numberField(`${control.label} width`, "px", 0, 20, [0, 100], n => change({ width: n }));
+    const opacity = numberField(`${control.label} opacity`, "%", 0, 100, [0, 100], n => change({ alpha: n / 100 }));
+    row.extras = [
+        extraRow("Border width", "How thick the border is (0 is none)", width, "width"),
+        extraRow("Border opacity", "How see-through the border is", opacity, "alpha"),
+    ];
+    row.partName = "color";
+    row.partOf = (value, key) => value[key];
+    row.withPart = (value, key, part) => ({ ...value, [key]: part });
+    // in the same frame as a shadow's rows
+    row.inFold = [el("div", { className: "item picked" }, el("div", { className: "item-rows" }, row, ...row.extras))];
+    const show = value => {
+        paint.show(value.color);
+        width.show(value.width);
+        opacity.show(Math.round(value.alpha * 100));
+    };
+    return { field: paint.field, show };
+}
+
+// The cover's filters: a card for each, with its kind and amount
+function filterRow({ control, row, listen, input, current, numberField, extraRow, itemList }) {
+    const nameOf = kind => FILTERS[kind]?.label ?? "Other";
+    const fresh = { kind: "brightness", amount: FILTERS.brightness.start, css: "" };
+    const list = itemList("filters", {
+        one: "filter",
+        nameOf: ({ kind }, i) => `${i + 1}. ${nameOf(kind)}`,
+        add: ["Add a filter, applied after the others", filters => list.insert(filters, filters.length, fresh)],
+        move: ["Apply this filter earlier", "Apply this filter later"],
+    });
+    const kinds = input("select", control.label);
+    listen(kinds, () => {
+        list.change({ kind: kinds.value, amount: FILTERS[kinds.value]?.start ?? 0 });
+        show(current());
+    });
+    const amount = n => list.change({ amount: n });
+    const amounts = {
+        "%": numberField("Filter amount", "%", 0, 200, [0, 1000], amount),
+        px: numberField("Filter amount", "px", 0, 20, [0, 200], amount),
+        "°": numberField("Filter amount", "°", 0, 360, [-360, 360], amount),
+    };
+    // one row per unit; only the one the picked filter uses is shown
+    const amountRows = Object.entries(amounts).map(([unit, number]) => {
+        const extra = extraRow("Filter amount", "How strong the filter is", number, "amount");
+        extra.unit = unit;
+        return extra;
+    });
+    list.row.dataset.id = control.id + "-Filter";
+    list.place(amountRows);
+
+    // the kind and its amount belong together: another kind has no amount to go back to, and resetting the kind
+    // brings its amount along
+    row.partName = "kind";
+    const { partOf, withPart } = row;
+    row.partOf = (value, part) => {
+        const mine = list.item(current());
+        return part === "amount" && partOf(value, "kind") !== mine.kind ? mine.amount : partOf(value, part);
+    };
+    row.withPart = (value, part, now) => {
+        const back = withPart(value, part, now);
+        return part === "kind" ? withPart(back, "amount", partOf(row.original, "amount")) : back;
+    };
+    const show = value => {
+        const { item, last } = list.show(value);
+        const listed = Object.keys(FILTERS);
+        if (item.kind === "other") listed.push("other");
+        kinds.replaceChildren(...listed.map(kind => el("option", { value: kind }, nameOf(kind))));
+        kinds.value = item.kind;
+        const { unit, max } = FILTERS[item.kind] ?? {};
+        amountRows.forEach(extra => (extra.hidden = extra.unit !== unit));
+        if (unit) {
+            amounts[unit].slider.max = max;
+            amounts[unit].show(item.amount);
+        }
+        list.row.hidden = !last && item.kind === "none";
+    };
+    return { field: kinds, show };
+}
+
+// A color, or a background ("fill") that can also be a gradient
+function colorRow({ control, row, hint, set, current, numberField, colorField, extraRow, itemList }) {
+    // the background can be a gradient: a list of colors, each with its own opacity and place
+    const addStop = (items, i) => {
+        if (items.length === 1) {
+            // from this color to a lighter or darker one
+            const [only] = items;
+            const light = parseInt(only.color.slice(3, 5), 16) > 127; // green is the most of how bright it looks
+            const other = mixColors(only, { color: light ? "#000000" : "#ffffff", alpha: only.alpha }, 0.4);
+            items[0] = { ...only, at: 0 };
+            stops.insert(items, 1, { ...other, alpha: only.alpha || 1, at: 100 });
+            return;
+        }
+        // halfway to the next color (or from the one before, for the last), so the gradient looks the same at first
+        const order = [...items].sort((a, b) => a.at - b.at);
+        const n = Math.min(order.indexOf(items[i]), order.length - 2);
+        const [a, b] = [order[n], order[n + 1]];
+        stops.insert(items, items.indexOf(b), { ...mixColors(a, b), at: Math.round((a.at + b.at) / 2) });
+    };
+    const stops =
+        control.type === "fill"
+            ? itemList("stops", {
+                  one: "color",
+                  nameOf: ({ at }, i, last) => (last ? `Color ${i + 1} (${Math.round(at)}%)` : "One color"),
+                  add: ["Add a color to make a gradient", addStop],
+              })
+            : null;
+    let opacity, position, angle;
+    if (stops) {
+        opacity = numberField("Background opacity", "%", 0, 100, [0, 100], n => stops.change({ alpha: n / 100 }));
+        position = numberField("Color position", "%", 0, 100, [-100, 200], n => stops.change({ at: n }));
+        angle = numberField("Gradient angle", "°", 0, 360, [0, 360], n => set({ ...current(), angle: n }));
+        stops.row.dataset.id = control.id + "-Gradient";
+        const opacityRow = extraRow(
+            "Background opacity",
+            "How see-through the background is: 0% is invisible, 100% is solid",
+            opacity,
+            "alpha",
+        );
+        opacityRow.dataset.id = "opacity";
+        const positionRow = extraRow("Color position", "Where in the gradient this color sits", position, "at");
+        const angleRow = extraRow("Gradient angle", "0° goes up, 90° right, 180° down, 270° left", angle, "angle");
+        positionRow.gradientOnly = angleRow.gradientOnly = true;
+        stops.place([opacityRow, positionRow], [angleRow]);
+    }
+    const paint = colorField((color, a) => {
+        if (stops) {
+            const value = current();
+            const kept = stops.item(value).alpha;
+            // a color picked for a background that's see-through would show nothing: make it solid
+            const alpha = a ?? (value.stops.length > 1 ? kept : kept || 1);
+            opacity.show(Math.round(alpha * 100));
+            stops.change({ color, alpha });
+        } else {
+            set(color);
+        }
+        showGradient(false);
+    });
+    // a gradient the controls can't show: its main color in the swatch, and a note that a color replaces it
+    const { hex } = paint;
+    const showGradient = on => {
+        hex.placeholder = on ? "gradient" : "";
+        if (on) hex.value = "";
+        hint.textContent = on ? "A gradient. Picking a color replaces it" : control.hint || "";
+        row.extras?.forEach(extra => (extra.hidden = on || (!!extra.gradientOnly && current().stops.length < 2)));
+    };
+    const show = value => {
+        if (stops) {
+            const { item, last } = stops.show(value);
+            paint.show(item.color);
+            opacity.show(Math.round(item.alpha * 100));
+            position.show(Math.round(item.at));
+            angle.show(value.angle);
+            stops.addButton.disabled = last >= 3;
+        } else {
+            paint.show(value);
+        }
+        showGradient(!(control.id in changes) && !!row.gradient);
+    };
+    return { field: paint.field, show };
 }
 
 // Each control shows the changed value, or the theme's own

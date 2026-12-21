@@ -324,7 +324,13 @@
     // the title, artist and album each have a font weight, picked from a list, starting from the theme's own
     const weights = () =>
         ["titleWeight", "artistWeight", "albumWeight"].map(id => box(id, "select")?.value ?? "none").join(" / ");
+    // the font list: the usual fonts, starting from the theme's own, which is added to the list when it isn't one of them
+    const fonts = () => {
+        const list = box("font", "select");
+        return list ? `${list.value} / ${list.options.length} / ${list.options[0].value}` : "hidden";
+    };
     await opened("default");
+    r.fontStart = fonts();
     r.weightStart = weights();
     r.weightNames = [...(box("titleWeight", "select")?.options ?? [])].map(o => o.textContent).join(", ");
     const heavy = box("titleWeight", "select");
@@ -337,6 +343,7 @@
     // a theme's --weight shows on all three; a weight the theme fixes on the artist hides that list
     await opened("cp2077-billboard");
     r.weightTheme = weights();
+    r.fontTheme = fonts();
 
     // the title, artist and album each have capitals, picked from a list, starting from the theme's own
     const capitals = () =>
