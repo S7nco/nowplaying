@@ -15,7 +15,7 @@ serves the overlay as a local web page, and ships with themes, an audio equalize
 - Live equalizer and music-reactive glows, driven by the player's audio.
 - Popup mode: appears when the song changes, then fades out.
 - A Theme Gallery to preview every theme, with search, folder and feature filters, favorites and test backgrounds. Click a theme to see it bigger, with the exact OBS size.
-- A Theme Editor to change a theme's colors, fonts and text style, sizes, shadows, borders, and popup timing, see it as you go, hold Compare to see the original, and save, rename, export or delete your own themes.
+- A Theme Editor to change a theme's colors, gradients, fonts and text style, sizes, shadows, borders, cover filters, and popup timing, see it as you go, hold Compare to see the original, and save, rename, export or delete your own themes.
 - A Settings page for the equalizer, players, network and starting with Windows, with no files to edit.
 - Light and dark mode for the Gallery, Editor and Settings pages, following your browser or Windows setting.
 - Themes are plain CSS files. Examples are included, and you can make your own ([how to make a theme](THEMES.md)).
@@ -81,7 +81,11 @@ Your favorites also appear in the tray menu, under **Open in Browser** and **Cop
 
 Change a theme and watch the preview update. It shows only the controls that theme responds to. Drag a slider, type an exact number or color code, and use **Undo**, **Redo** (Ctrl+Z, Ctrl+Y), ↺ beside a setting, or **Edit > Reset All**. Hold **Compare** to see the theme without your changes.
 
-The controls are grouped into **Text**, **Title**, **Artist**, **Album**, **Time**, **Cover**, **Progress bar**, **Panel**, **Popup** and the theme's own colors. Click a group's heading to fold it away, and it stays folded when you open another theme. Changing the overlay's width or height changes its OBS size too: the size to use is shown under the preview. Shadows and borders have extra rows under their color for opacity, offset, blur or width; set them to 0 to remove one. If a theme stacks several shadows, the controls change the first and keep the rest. The **Popup** group only appears for popup themes.
+Pick a part of the overlay at the top: **Text**, **Title**, **Artist**, **Album**, **Time**, **Cover**, **Progress bar**, **Panel**, **Theme colors**, or **Popup**. Only the parts the theme uses are shown, and a dot marks the ones you've changed.
+
+Shadows, borders, filters and the background are one line each, showing what they're set to. Click a line to open it. Each shadow, filter and gradient color has its own card: click a card to edit it, or remove it with **×**. Shadows and filters can also be moved, or switched **Off** without losing their settings (ones that are off aren't saved).
+
+Changing the overlay's width or height changes its OBS size too: the size to use is shown under the preview.
 
 The tab at the top shows the theme you're editing, and whether it's **custom** (one of yours) or **included**.
 
