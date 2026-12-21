@@ -1033,7 +1033,11 @@ function makeRow(control) {
         };
     } else if (control.type === "shadow") {
         const current = () => (control.id in changes ? changes[control.id] : row.original);
-        const change = part => set({ layers: [{ ...current().layers[0], ...part }, ...current().layers.slice(1)] });
+        let layer = 0;
+        const edit = (value, part) => ({
+            layers: value.layers.map((l, i) => (i === layer ? { ...l, ...part } : l)),
+        });
+        const change = part => set(edit(current(), part));
         const swatch = input("color", control.label);
         const opacity = numberField(`${control.label} opacity`, "%", 0, 100, [0, 100], n => change({ alpha: n / 100 }));
         const x = numberField(`${control.label} X`, "px", -20, 20, [-200, 200], n => change({ x: n }));
@@ -1043,7 +1047,25 @@ function makeRow(control) {
             ? numberField(`${control.label} Spread`, "px", -20, 20, [-200, 200], n => change({ spread: n }))
             : null;
         listen(swatch, () => change({ color: swatch.value }));
+        const picker = input("select", `${control.label} layer`);
+        picker.addEventListener("change", () => {
+            layer = Number(picker.value);
+            show(current());
+            updateButtons();
+        });
+        const layerRow = el(
+            "div",
+            { className: "control" },
+            el(
+                "span",
+                { className: "label", title: "Which of the shadows the color and the rows below change" },
+                "Layer",
+            ),
+            picker,
+        );
+        layerRow.dataset.id = control.id + "-Layer";
         row.extras = [
+            layerRow,
             extraRow("Shadow opacity", "How see-through the shadow is", opacity, "alpha"),
             extraRow("Shadow X", "How far right the shadow sits (left if below 0)", x, "x"),
             extraRow("Shadow Y", "How far down the shadow sits (up if below 0)", y, "y"),
@@ -1061,21 +1083,24 @@ function makeRow(control) {
         ];
         // each row is one part of the first layer
         row.partName = "color";
-        row.partOf = (value, key) => value.layers[0][key];
-        row.withPart = (value, key, part) => ({
-            layers: [{ ...value.layers[0], [key]: part }, ...value.layers.slice(1)],
-        });
+        row.partOf = (value, key) => value.layers[layer][key];
+        row.withPart = (value, key, part) => edit(value, { [key]: part });
         field = swatch;
         side = el("span");
         show = value => {
-            const first = value.layers[0];
+            const first = value.layers[layer];
             swatch.value = first.color;
             opacity.show(Math.round(first.alpha * 100));
             x.show(first.x);
             y.show(first.y);
             blur.show(first.blur);
             spread?.show(first.spread);
-            hint.textContent = value.layers.length > 1 ? "Several shadows. These change the first" : control.hint || "";
+            layerRow.hidden = value.layers.length < 2;
+            // the first shadow is drawn on top of the others
+            picker.replaceChildren(
+                ...value.layers.map((_, i) => el("option", { value: i }, i ? `Layer ${i + 1}` : "Layer 1 (top)")),
+            );
+            picker.value = layer;
         };
     } else if (control.type === "border") {
         const current = () => (control.id in changes ? changes[control.id] : row.original);

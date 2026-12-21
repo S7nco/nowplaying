@@ -456,6 +456,32 @@
     resetRow("coverShadow-Shadow spread");
     r.spreadReset = `${spread?.value} | ${changeBlock().match(/--artwork-shadow: [^;]+/)?.[0] ?? "not saved"}`;
 
+    // the Layer dropdown: shown only for several shadows, and the rows show, change, light up and reset the picked one
+    const layerPicker = () => document.querySelector('.control[data-id="coverShadow-Layer"]:not([hidden]) select');
+    const pickLayer = i => {
+        const list = layerPicker();
+        if (!list) return;
+        list.value = i;
+        list.dispatchEvent(new Event("change"));
+    };
+    const savedShadow = () => changeBlock().match(/--artwork-shadow: [^;]+/)?.[0] ?? "not saved";
+    const blurLit = () => lit(["coverShadow-Shadow blur"]);
+    await opened("default");
+    r.layerNone = layerPicker() ? "shown" : "hidden";
+    await opened("neon");
+    r.layerNames = [...(layerPicker()?.options ?? [])].map(o => o.textContent).join(", ");
+    pickLayer(1);
+    r.layerPicked = `${shadow("coverShadow")} | undo ${document.getElementById("undo").disabled ? "off" : "on"}`;
+    const second = shadowBox("coverShadow", "Shadow blur");
+    if (second) enter(second, 30);
+    r.layerChanged = savedShadow();
+    const onSecond = blurLit();
+    pickLayer(0);
+    r.layerLit = `${blurLit()} ${onSecond}`;
+    pickLayer(1);
+    resetRow("coverShadow-Shadow blur");
+    r.layerReset = `${second?.value} | ${savedShadow()}`;
+
     // popup timing: only for popup themes, in seconds with tenths, with a button to play the popup again
     const timing = () =>
         ["popupCardShowTime", "popupShowTime"].map(id => box(id, "input[type=number]")?.value ?? "hidden").join(" / ");
