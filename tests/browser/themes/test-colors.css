@@ -1,0 +1,7 @@
+/* For the browser checks: colors in the newer formats, which the browser doesn't turn into rgb() */
+:root {
+    --text: oklch(0.7 0.2 330);
+    --border: 2px solid color-mix(in srgb, red 50%, blue);
+    --artwork-shadow: 0 0 6px oklch(0.7 0.2 330 / 0.5), 0 4px 10px lab(50 40 20);
+    --panel-bg: color-mix(in srgb, red 50%, transparent);
+}

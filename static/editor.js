@@ -839,12 +839,23 @@ function readColor(css) {
     painter.fillStyle = "rgba(0, 0, 0, 0)";
     painter.fillStyle = css;
     if (painter.fillStyle.startsWith("#")) return { color: painter.fillStyle, alpha: 1 };
-    const [r, g, b, a] = painter.fillStyle.match(/[\d.]+/g).map(Number);
+    let [r, g, b, a] = painter.fillStyle.match(/[\d.]+/g).map(Number);
+    // the newer kinds, like oklch(), keep their own numbers: paint one pixel without the opacity, and look at that
+    if (!painter.fillStyle.startsWith("rgb")) {
+        const opacity = / \/ ([\d.]+)\)$/;
+        a = Number(painter.fillStyle.match(opacity)?.[1] ?? 1);
+        painter.fillStyle = painter.fillStyle.replace(opacity, ")");
+        painter.fillRect(0, 0, 1, 1);
+        [r, g, b] = painter.getImageData(0, 0, 1, 1).data;
+    }
     return {
         color: "#" + [r, g, b].map(v => v.toString(16).padStart(2, "0")).join(""),
         alpha: a,
     };
 }
+
+// A color as the browser gives it back: rgb(), or a newer kind (color-mix() comes back as one of these)
+const COLOR = /(?:rgba?|oklch|oklab|lch|lab|color)\([^)]*\)/;
 
 // What --panel-bg alone draws: its color, and its gradients as an image. Read from a hidden box that uses only the
 // variable, since a theme can draw more on the panel itself, like cassette's texture. That must not be saved as part of it
@@ -928,7 +939,7 @@ function themeValue(control) {
         const layers = css
             .split(/,(?![^(]*\))/)
             .map(layer => {
-                const found = layer.match(/rgba?\([^)]*\)/);
+                const found = layer.match(COLOR);
                 if (!found) return null;
                 const first = layer.slice(found.index + found[0].length);
                 const [x = 0, y = 0, blur = 0, spread = 0] = (first.match(/-?[\d.]+px/g) || []).map(n =>
@@ -942,7 +953,7 @@ function themeValue(control) {
         return { layers: layers.map((l, i) => ({ ...l, id: String(i), off: false })) };
     }
     if (control.type === "border") {
-        const found = css.match(/rgba?\([^)]*\)/);
+        const found = css.match(COLOR);
         const width = Math.round(parseFloat(css));
         const style = css.split(" ")[1];
         return { ...readColor(found[0]), width, style };
@@ -972,7 +983,7 @@ function themeValue(control) {
         // one the controls can't show: start from its main color. The last layer is the base (earlier ones are
         // highlights and textures on top), and its first fairly solid color is the main one
         const base = css.image.slice(css.image.lastIndexOf("gradient("));
-        const colors = (base.match(/rgba?\([^)]*\)/g) || []).map(readColor);
+        const colors = (base.match(new RegExp(COLOR, "g")) || []).map(readColor);
         const main = colors.find(c => c.alpha > 0.5) || colors[0] || { color: "#000000" };
         return solid({ color: main.color, alpha: 1 });
     }

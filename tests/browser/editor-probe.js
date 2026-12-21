@@ -5,9 +5,11 @@
         blocked = [];
     window.addEventListener("error", e => errors.push(e.message));
     // a check that breaks reports where, or the run would wait for this page until its time is up
-    window.addEventListener("unhandledrejection", e =>
-        fetch("/__result", { method: "POST", body: "STOPPED: " + (e.reason?.stack ?? e.reason) }),
-    );
+    let mayBreak = false; // true around a theme an earlier version couldn't open: its error is only noted
+    window.addEventListener("unhandledrejection", e => {
+        if (mayBreak) errors.push(e.reason?.message ?? String(e.reason));
+        else fetch("/__result", { method: "POST", body: "STOPPED: " + (e.reason?.stack ?? e.reason) });
+    });
     // the editor runs under the app's security rules here, so anything they'd block shows up
     document.addEventListener("securitypolicyviolation", e => blocked.push(e.violatedDirective));
 
@@ -989,6 +991,24 @@
     pickPart("Cover");
     if (codeFold) codeFold.open = true;
     r.codeWidth = Math.round(codeOf("coverShadow")?.getBoundingClientRect().width ?? 0);
+
+    // colors in the newer formats, like oklch(), are read as what they look like, in a theme and in the code box
+    const newBefore = errors.length;
+    mayBreak = true;
+    await opened("test-colors");
+    mayBreak = false;
+    const newColor = id => box(id, "input.hex")?.value ?? "missing";
+    r.newColors = [
+        ["text", "panelBorder", "coverBorder", "coverShadow", "background"].map(newColor).join(" "),
+        `${shadowBox("coverShadow", "Shadow opacity")?.value}%`,
+        `${cardsOf("coverShadow-Layer").length} shadows`,
+        `${document.querySelectorAll("#stage iframe").length} preview`,
+        `errors: ${errors.slice(newBefore).join("; ") || "none"}`,
+    ].join(" | ");
+    errors.length = newBefore;
+    await opened("default");
+    if (box("titleColor", "input.hex")) enter(box("titleColor", "input.hex"), "oklch(0.7 0.2 330)");
+    r.newColorTyped = `${newColor("titleColor")} ${css("#title", "color")}`;
 
     // storage that's blocked still shows the controls
     const errorsBefore = errors.length;
