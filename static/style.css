@@ -17,7 +17,7 @@
                     --gap, --border, --radius, --clip
 
     Artwork:        --artwork-width, --artwork-height, --artwork-radius, 
-                    --artwork-shadow, --artwork-border
+                    --artwork-shadow, --artwork-border, --artwork-filter
 
     Progress bar:   --accent, --bar-color, --track, --bar-height, --bar-radius
 
@@ -82,6 +82,7 @@ body {
     box-sizing: border-box;
     box-shadow: var(--artwork-shadow, none);
     border: var(--artwork-border, none);
+    filter: var(--artwork-filter, none);
 }
 
 #artwork[hidden] {

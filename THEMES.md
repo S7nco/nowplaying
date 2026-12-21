@@ -75,13 +75,14 @@ Long text scrolls on its own when it doesn't fit.
 
 ### Artwork
 
-| Variable           | Default | What it does                    |
-| ------------------ | ------- | ------------------------------- |
-| `--artwork-width`  | `160px` | Cover width                     |
-| `--artwork-height` | `160px` | Cover height                    |
-| `--artwork-radius` | `8px`   | Use _50%_ for a circle          |
-| `--artwork-shadow` | `none`  | Shadow or glow around the cover |
-| `--artwork-border` | `none`  | Border around the cover         |
+| Variable           | Default | What it does                                             |
+| ------------------ | ------- | -------------------------------------------------------- |
+| `--artwork-width`  | `160px` | Cover width                                              |
+| `--artwork-height` | `160px` | Cover height                                             |
+| `--artwork-radius` | `8px`   | Use _50%_ for a circle                                   |
+| `--artwork-shadow` | `none`  | Shadow or glow around the cover                          |
+| `--artwork-border` | `none`  | Border around the cover                                  |
+| `--artwork-filter` | `none`  | Filters on the cover, like `blur(4px)` or `grayscale(1)` |
 
 ### Progress Bar and Time
 

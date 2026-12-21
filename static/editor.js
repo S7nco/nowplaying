@@ -319,6 +319,15 @@ const CONTROLS = [
         vars: ["--artwork-border"],
         read: border("#artwork"),
     },
+    {
+        id: "coverFilter",
+        group: "Cover",
+        label: "Cover filter",
+        type: "filter",
+        about: "Changes how the cover looks, like blurred or black and white. Its shadow and border change with it",
+        vars: ["--artwork-filter"],
+        read: style("#artwork", "filter"),
+    },
     // Progress Bar Group Variables ==================================================
     {
         id: "barFill",
@@ -570,11 +579,24 @@ const FONTS = [
 const TRIALS = {
     color: ["rgb(1, 2, 3)", "rgb(4, 5, 6)"],
     fill: ["rgb(1, 2, 3)", "rgb(4, 5, 6)"],
+    filter: ["blur(1px)", "blur(3px)"],
     font: ["Courier New", "Impact"],
     size: ["11px", "47px"],
     percent: ["0", "1"],
     shadow: ["rgb(1, 2, 3) 1px 1px 1px", "rgb(4, 5, 6) 6px 6px 9px"],
     border: ["1px solid rgb(1, 2, 3)", "5px solid rgb(4, 5, 6)"],
+};
+
+// The cover's filters: the name to show, the unit, the end of the slider, and the amount one starts with
+const FILTERS = {
+    none: { label: "None" },
+    blur: { label: "Blur", unit: "px", max: 20, start: 4 },
+    brightness: { label: "Brightness", unit: "%", max: 200, start: 120 },
+    contrast: { label: "Contrast", unit: "%", max: 200, start: 120 },
+    saturate: { label: "Color strength", unit: "%", max: 200, start: 150 },
+    grayscale: { label: "Black and white", unit: "%", max: 100, start: 100 },
+    sepia: { label: "Sepia", unit: "%", max: 100, start: 60 },
+    "hue-rotate": { label: "Shift colors", unit: "°", max: 360, start: 90 },
 };
 
 // Shown when no song is playing
@@ -704,6 +726,14 @@ function cssValue(control, value) {
         return `${width}px ${style === "none" ? "solid" : style} ${cssValue({ alpha: true }, { color, alpha })}`;
     }
     if (control.type === "seconds") return value + "s";
+    if (control.type === "filter") {
+        const one = ({ kind, amount, css, off }) => {
+            if (off || kind === "none") return "";
+            const unit = FILTERS[kind]?.unit;
+            return unit ? `${kind}(${amount}${unit === "°" ? "deg" : unit})` : css;
+        };
+        return value.filters.map(one).filter(Boolean).join(" ") || "none";
+    }
     if (control.type === "fill") {
         // in the order they're placed, since CSS doesn't take a stop that sits before the one in front of it
         const stops = [...value.stops].sort((a, b) => a.at - b.at);
@@ -760,14 +790,14 @@ function mixColors(a, b, t = 0.5) {
     };
 }
 
-// Splits a CSS list at its commas, but not at the ones inside brackets
-function splitList(css) {
+// Splits a CSS list at its commas (or spaces), but not at the ones inside brackets
+function splitList(css, between = ",") {
     const parts = [""];
     let depth = 0;
     for (const c of css) {
         if (c === "(") depth++;
         if (c === ")") depth--;
-        if (c === "," && !depth) parts.push("");
+        if (c === between && !depth) parts.push("");
         else parts[parts.length - 1] += c;
     }
     return parts.map(part => part.trim());
@@ -838,6 +868,20 @@ function themeValue(control) {
     if (control.type === "seconds") {
         return parseFloat(css) || control.fallback;
     }
+    if (control.type === "filter") {
+        const filters = splitList(css, " ").map((part, i) => {
+            const [, kind, number] = part.match(/^([\w-]+)\((-?[\d.]+)(?:px|deg)?\)$/) || [];
+            const unit = FILTERS[kind]?.unit;
+            const item = { id: String(i), off: false };
+            if (part === "none") return { ...item, kind: "none", amount: 0, css: "" };
+            // one the controls don't have, like drop-shadow, is kept as it's written
+            if (!unit) return { ...item, kind: "other", amount: 0, css: part };
+            const amount = Math.round(number * (unit === "%" ? 100 : 1) * 100) / 100;
+            return { ...item, kind, amount, css: "" };
+        });
+        return { filters };
+    }
+
     if (control.type === "fill") {
         const solid = color => ({ stops: [{ ...color, at: 0, id: "0", off: false }], angle: 90, over: "" });
         if (!css.image.includes("gradient")) return solid(readColor(css.color));
@@ -882,6 +926,7 @@ const BOX = [
     "border-top-width",
     "border-top-color",
     "box-shadow",
+    "filter",
     "opacity",
     "fill",
     "stroke",
@@ -1300,6 +1345,80 @@ function makeRow(control) {
             swatch.value = value.color;
             width.show(value.width);
             opacity.show(Math.round(value.alpha * 100));
+        };
+    } else if (control.type === "filter") {
+        const list = itemList(
+            "filters",
+            "Filter",
+            "Which of the filters the rows show and change. They're applied from first to last",
+        );
+        const current = () => (control.id in changes ? changes[control.id] : row.original);
+        const kinds = input("select", control.label);
+        listen(kinds, () => {
+            list.change({ kind: kinds.value, amount: FILTERS[kinds.value]?.start ?? 0 });
+            show(current());
+        });
+        const amount = n => list.change({ amount: n });
+        const amounts = {
+            "%": numberField("Filter amount", "%", 0, 200, [0, 1000], amount),
+            px: numberField("Filter amount", "px", 0, 20, [0, 200], amount),
+            "°": numberField("Filter amount", "°", 0, 360, [-360, 360], amount),
+        };
+        // one row per unit; only the one the picked filter uses is shown
+        const amountRows = Object.entries(amounts).map(([unit, number]) => {
+            const extra = extraRow("Filter amount", "How strong the filter is", number, "amount");
+            extra.unit = unit;
+            return extra;
+        });
+        const add = list.button("+", "Add a filter", items =>
+            list.insert(items, items.length, { kind: "brightness", amount: FILTERS.brightness.start, css: "" }),
+        );
+        const up = list.button("↑", "Apply this filter earlier", (items, i) => list.swap(items, i, i - 1));
+        const down = list.button("↓", "Apply this filter later", (items, i) => list.swap(items, i, i + 1));
+        const off = list.button("Off", "Switch this filter off or on (one that's off isn't saved)", (items, i) => {
+            items[i] = { ...items[i], off: !items[i].off };
+        });
+        const remove = list.button("×", "Remove this filter", list.remove);
+        list.row.dataset.id = control.id + "-Filter";
+        list.buttons.append(add, up, down, off, remove);
+        row.extras = [list.row, ...amountRows];
+
+        // the kind and its amount belong together: another kind has no amount to go back to, and resetting the kind
+        // brings its amount along
+        row.partName = "kind";
+        const { partOf, withPart } = row;
+        row.partOf = (value, part) => {
+            const mine = list.item(current());
+            return part === "amount" && partOf(value, "kind") !== mine.kind ? mine.amount : partOf(value, part);
+        };
+        row.withPart = (value, part, now) => {
+            const back = withPart(value, part, now);
+            return part === "kind" ? withPart(back, "amount", partOf(row.original, "amount")) : back;
+        };
+        field = kinds;
+        side = el("span");
+        show = value => {
+            const name = kind => FILTERS[kind]?.label ?? "Other";
+            const { item, place, last } = list.show(
+                value,
+                ({ kind, off }, i) => `${i + 1}. ${name(kind)}${off ? " (off)" : ""}`,
+            );
+            const listed = Object.keys(FILTERS);
+            if (item.kind === "other") listed.push("other");
+            kinds.replaceChildren(...listed.map(kind => el("option", { value: kind }, name(kind))));
+            kinds.value = item.kind;
+            const { unit, max } = FILTERS[item.kind] ?? {};
+            amountRows.forEach(extra => (extra.hidden = extra.unit !== unit));
+            if (unit) {
+                amounts[unit].slider.max = max;
+                amounts[unit].show(item.amount);
+            }
+            list.row.hidden = !last && item.kind === "none";
+            up.disabled = place === 0;
+            down.disabled = place === last;
+            remove.disabled = last === 0;
+            off.classList.toggle("on", item.off);
+            off.setAttribute("aria-pressed", item.off);
         };
     } else {
         const swatch = input("color", control.label);

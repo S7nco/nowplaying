@@ -1,0 +1,4 @@
+/* For the browser checks: cover filters the editor must keep: one with its amount in decimals, and one it has no control for */
+:root {
+    --artwork-filter: blur(1.5px) drop-shadow(0 0 4px rgba(255, 0, 0, 0.5)) contrast(1.05);
+}

@@ -624,6 +624,54 @@
         r.fillKept = `${same} same ${wrong.join(" ; ")}`;
     }
 
+    // cover filters: a kind and an amount, or several, applied in order
+    const filterRow = id => document.querySelector(`.control[data-id="coverFilter${id}"]:not([hidden])`);
+    const filterKind = () => filterRow("")?.querySelector("select");
+    const filterAmount = () => filterRow("-Filter amount")?.querySelector("input[type=number]");
+    const filterButton = name =>
+        [...(filterRow("-Filter")?.querySelectorAll(".layer-button") ?? [])].find(b => b.title.startsWith(name));
+    const filterLit = () =>
+        [filterRow(""), filterRow("-Filter"), filterRow("-Filter amount")]
+            .map(e => (e?.classList.contains("changed") ? "lit" : "-"))
+            .join(" ");
+    const filterNow = () =>
+        [
+            filterKind()?.selectedOptions[0]?.textContent,
+            filterAmount()?.value ?? "no amount",
+            [...(filterRow("-Filter")?.querySelector("select").options ?? [])].map(o => o.textContent).join(", ") ||
+                "no list",
+            filterLit(),
+            changeBlock()
+                .match(/--artwork-filter: [^;]+/)?.[0]
+                .replace("--artwork-filter: ", "") ?? "not saved",
+        ].join(" | ");
+    const pickKind = kind => {
+        if (filterKind()) enter(filterKind(), kind);
+    };
+    await opened("default");
+    r.filterStart = filterNow();
+    pickKind("brightness");
+    r.filterPicked = `${filterNow()} | ${css("#artwork", "filter")}`;
+    if (filterAmount()) enter(filterAmount(), 80);
+    filterButton("Add")?.click();
+    pickKind("hue-rotate");
+    r.filterAdded = filterNow();
+    filterButton("Apply this filter earlier")?.click();
+    r.filterMoved = filterNow();
+    filterButton("Switch")?.click();
+    r.filterOff = filterNow();
+    filterRow("-Filter")?.querySelector(".reset-one").click();
+    filterRow("")?.querySelector(".reset-one").click();
+    r.filterReset = filterNow();
+    await opened("editorial");
+    r.filterTheme = filterNow();
+    if (filterAmount()) enter(filterAmount(), 50);
+    r.filterThemeAmount = filterNow();
+    await opened("test-filter");
+    r.filterOther = filterNow();
+    if (filterAmount()) enter(filterAmount(), 3);
+    r.filterOtherKept = `${filterNow()} | ${css("#artwork", "filter")}`;
+
     // popup timing: only for popup themes, in seconds with tenths, with a button to play the popup again
     const timing = () =>
         ["popupCardShowTime", "popupShowTime"].map(id => box(id, "input[type=number]")?.value ?? "hidden").join(" / ");

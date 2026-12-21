@@ -13,10 +13,9 @@
     --padding: 16px 20px;
     --border: 1px solid #1a1a1a;
     --artwork-radius: 0;
+    --artwork-filter: grayscale(1) contrast(1.05);
     --secondary-opacity: 1;
 }
-
-#artwork { filter: grayscale(1) contrast(1.05); }
 
 #label {
     display: block;
@@ -24,8 +23,16 @@
     letter-spacing: 3px;
     padding-bottom: 4px;
     margin-bottom: 6px;
-    border-bottom: 1px
+    border-bottom: 1px;
 }
 
-#artist { font-size: 14px; letter-spacing: 2px; text-transform: uppercase; }
-#album { font-size: 16px; font-style: italic; font-weight: 400; }
+#artist {
+    font-size: 14px;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+}
+#album {
+    font-size: 16px;
+    font-style: italic;
+    font-weight: 400;
+}
