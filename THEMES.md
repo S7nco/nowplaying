@@ -86,15 +86,18 @@ Long text scrolls on its own when it doesn't fit.
 
 ### Progress Bar and Time
 
-| Variable       | Default                    | What it does                                               |
-| -------------- | -------------------------- | ---------------------------------------------------------- |
-| `--accent`     | `white`                    | Main color, used by the title and bar when they aren't set |
-| `--bar-color`  | `--accent`                 | Color of the filled part                                   |
-| `--track`      | `rgba(255, 255, 255, 0.3)` | Color of the empty part                                    |
-| `--bar-height` | `8px`                      | Bar thickness                                              |
-| `--bar-radius` | `0`                        | Bar corner radius                                          |
-| `--time-size`  | `18px`                     | Size of the time text                                      |
-| `--time-color` | `--text`                   | Color of the time text                                     |
+| Variable         | Default                    | What it does                                               |
+| ---------------- | -------------------------- | ---------------------------------------------------------- |
+| `--accent`       | `white`                    | Main color, used by the title and bar when they aren't set |
+| `--bar-color`    | `--accent`                 | Color of the filled part                                   |
+| `--track`        | `rgba(255, 255, 255, 0.3)` | Color of the empty part                                    |
+| `--bar-height`   | `8px`                      | Bar thickness                                              |
+| `--bar-radius`   | `0`                        | Bar corner radius                                          |
+| `--time-size`    | `18px`                     | Size of the time text                                      |
+| `--time-color`   | `--text`                   | Color of the time text                                     |
+| `--time-weight`  | `normal`                   | Font weight of the time text                               |
+| `--time-spacing` | `normal`                   | Letter spacing of the time text                            |
+| `--time-opacity` | `1`                        | Opacity of the time text                                   |
 
 ### Popup Mode
 

@@ -296,6 +296,25 @@
     await opened("destiny-card");
     r.spacingTheme = spacing();
 
+    // the time has its own weight, spacing, opacity and color, starting from the theme's own
+    const timeIds = ["timeSize", "timeWeight", "timeLetterSpacing", "timeOpacity", "timeColor"];
+    const timeRow = id => box(id, "input[type=number]") ?? box(id, "select") ?? box(id, "input.hex");
+    const times = () => timeIds.map(id => timeRow(id)?.value ?? "none").join(" / ");
+    const timeLook = () => ["fontWeight", "letterSpacing", "opacity", "color"].map(p => css("#time", p)).join(" ");
+    await opened("ticker");
+    r.timeTicker = `${times()} | ${timeLook()}`;
+    await opened("neon");
+    r.timeNone = times();
+    await opened("time");
+    r.timeStart = `${times()} | ${timeLook()}`;
+    [25, "700", 2, 40, "#ffb86b"].forEach((value, i) => {
+        if (timeRow(timeIds[i])) enter(timeRow(timeIds[i]), value);
+    });
+    r.timeChanged = timeLook();
+    r.timeSaved = changeBlock()
+        .match(/--time-[\w-]+: [^;]+/g)
+        ?.join(", ");
+
     // the title, artist and album each have a font weight, picked from a list, starting from the theme's own
     const weights = () =>
         ["titleWeight", "artistWeight", "albumWeight"].map(id => box(id, "select")?.value ?? "none").join(" / ");

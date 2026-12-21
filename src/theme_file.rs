@@ -692,12 +692,12 @@ mod tests {
         assert!(!std::path::Path::new("static/themes/zz-test-escape.css").exists());
     }
 
-    // 0.4.0: eq and time have no :root block, so saving them failed
+    // 0.4.0: eq and time have no :root block, so saving them failed (time has one now)
     #[test]
     fn adds_root_if_missing() {
         let path = "static/themes/custom/zz-test-no-root.css";
         let result = theme_write(
-            "time",
+            "eq",
             "zz-test-no-root",
             &changes(serde_json::json!({ "--title-size": "40px", "--text": "#ffffff" })),
         );
@@ -708,7 +708,7 @@ mod tests {
         assert_eq!(result, Ok(()));
         let saved = saved.unwrap();
         // the original theme comes first, unchanged
-        let original = theme_text("time").unwrap();
+        let original = theme_text("eq").unwrap();
         assert!(saved.starts_with(&original), "{saved:?}");
         // then the new block, on its own lines and indented
         let added: Vec<&str> = saved[original.len()..].lines().map(str::trim_end).collect();

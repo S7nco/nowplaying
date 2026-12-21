@@ -21,7 +21,7 @@
 
     Progress bar:   --accent, --bar-color, --track, --bar-height, --bar-radius
 
-    Time:           --time-size, --time-color
+    Time:           --time-size, --time-color, --time-weight, --time-spacing, --time-opacity
     
     Popup mode:     --popup, --popup-card, --popup-card-time, --popup-show-time
                     (read by script.js)
@@ -188,6 +188,9 @@ body {
 #time {
     font-size: var(--time-size, 18px);
     color: var(--time-color, var(--text, white));
+    font-weight: var(--time-weight, inherit);
+    letter-spacing: var(--time-spacing, inherit);
+    opacity: var(--time-opacity, 1);
 }
 
 /* ---------- Optional parts (hidden until a theme turns them on) ---------- */
