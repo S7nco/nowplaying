@@ -184,6 +184,11 @@
     cursor: pointer;
 }
 
+.layer-button.on {
+    border-color: var(--accent);
+    color: var(--accent);
+}
+
 .layer-button:hover:not(:disabled) {
     border-color: var(--accent);
 }

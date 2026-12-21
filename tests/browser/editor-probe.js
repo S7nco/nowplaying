@@ -519,6 +519,24 @@
     resetRow("coverShadow-Layer");
     r.layerRemoveReset = `${layerNow()} | ${layerPicker()?.options.length}`;
 
+    // switching a shadow off leaves it out of the preview and of what's saved, but keeps it in the list
+    const layerNames = () => [...(layerPicker()?.options ?? [])].map(o => o.textContent).join(", ");
+    await opened("neon");
+    layerButton("Switch")?.click();
+    r.layerOff = `${layerNow()} | ${layerNames()} | ${css("#artwork", "boxShadow")}`;
+    layerButton("Switch")?.click();
+    r.layerOn = `${layerNow()} | ${layerNames()}`;
+    layerButton("Switch")?.click();
+    pickLayer(1);
+    layerButton("Switch")?.click();
+    r.layerAllOff = savedShadow();
+    resetRow("coverShadow-Layer");
+    r.layerOffReset = `${layerNow()} | ${layerNames()}`;
+    const layerParts = [...document.querySelectorAll('.control[data-id="coverShadow-Layer"] .layer-button')].map(b =>
+        b.getBoundingClientRect(),
+    );
+    r.layerButtonsFit = `${new Set(layerParts.map(b => b.top)).size} line`;
+
     // popup timing: only for popup themes, in seconds with tenths, with a button to play the popup again
     const timing = () =>
         ["popupCardShowTime", "popupShowTime"].map(id => box(id, "input[type=number]")?.value ?? "hidden").join(" / ");

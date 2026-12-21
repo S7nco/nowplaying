@@ -689,7 +689,8 @@ function cssValue(control, value) {
     if (control.type === "percent") return String(value / 100);
     if (control.type === "choice") return value;
     if (control.type === "shadow") {
-        const one = ({ color, alpha, x, y, blur, spread, inset }) => {
+        const one = ({ color, alpha, x, y, blur, spread, inset, off }) => {
+            if (off) return "";
             if (!x && !y && !blur && !spread) return "";
             // text shadows can't have a spread, so it's only written when there is one
             const size = `${x}px ${y}px ${blur}px${spread ? ` ${spread}px` : ""}`;
@@ -745,7 +746,7 @@ function themeValue(control) {
             .filter(Boolean);
         if (!layers.length) layers.push({ color: "#000000", alpha: 0.6, x: 0, y: 0, blur: 0, spread: 0, inset: false });
         // the id tells the layers apart when they are moved, added or removed
-        return { layers: layers.map((l, i) => ({ ...l, id: String(i) })) };
+        return { layers: layers.map((l, i) => ({ ...l, id: String(i), off: false })) };
     }
     if (control.type === "border") {
         const found = css.match(/rgba?\([^)]*\)/);
@@ -1074,7 +1075,7 @@ function makeRow(control) {
         };
         const insert = (layers, i, layer) => {
             picked = "new" + ++newLayers;
-            layers.splice(i, 0, { ...layer, id: picked });
+            layers.splice(i, 0, { ...layer, id: picked, off: false });
         };
         const swap = (layers, i, j) => ([layers[i], layers[j]] = [layers[j], layers[i]]);
         const fresh = { color: "#000000", alpha: 0.6, x: 0, y: 4, blur: 10, spread: 0, inset: false };
@@ -1086,6 +1087,9 @@ function makeRow(control) {
             layers.splice(i, 1);
             picked = layers[Math.min(i, layers.length - 1)].id;
         });
+        const off = layerButton("Off", "Switch this shadow off or on (one that's off isn't saved)", (layers, i) => {
+            layers[i] = { ...layers[i], off: !layers[i].off };
+        });
         const layerRow = el(
             "div",
             { className: "control" },
@@ -1094,7 +1098,7 @@ function makeRow(control) {
                 { className: "label", title: "Which of the shadows the color and the rows below change" },
                 "Shadow layer",
             ),
-            el("span", { className: "layers" }, picker, add, copy, up, down, remove),
+            el("span", { className: "layers" }, picker, add, copy, up, down, off, remove),
             resetButton("layers"),
         );
         layerRow.dataset.id = control.id + "-Layer";
@@ -1119,7 +1123,7 @@ function makeRow(control) {
         // each row is one part of the picked layer. The layer row is the list itself: which layers, in which order
         row.partName = "color";
         row.partOf = (value, key) => {
-            if (key === "layers") return value.layers.map(l => l.id);
+            if (key === "layers") return value.layers.map(({ id, off }) => ({ id, off }));
             const mine = current().layers[at(current())];
             // the same layer in "value". The theme doesn't have an added one, so that has nothing to go back to
             return (value.layers.find(l => l.id === mine.id) ?? mine)[key];
@@ -1128,7 +1132,12 @@ function makeRow(control) {
             if (key !== "layers") return edit(value, { [key]: part });
             // the theme's layers in its order, keeping what was changed in the ones still there
             const find = (list, id) => list.find(l => l.id === id);
-            return { layers: part.map(id => find(value.layers, id) ?? find(row.original.layers, id)) };
+            return {
+                layers: part.map(({ id, off }) => ({
+                    ...(find(value.layers, id) ?? find(row.original.layers, id)),
+                    off,
+                })),
+            };
         };
         field = swatch;
         side = el("span");
@@ -1145,13 +1154,19 @@ function makeRow(control) {
             // the first shadow is drawn on top of the others
             picker.replaceChildren(
                 ...value.layers.map((l, i) =>
-                    el("option", { value: l.id }, `Layer ${i + 1}${last && !i ? " (top)" : ""}`),
+                    el(
+                        "option",
+                        { value: l.id },
+                        `Layer ${i + 1}${last && !i ? " (top)" : ""}${l.off ? " (off)" : ""}`,
+                    ),
                 ),
             );
             picker.value = first.id;
             up.disabled = place === 0;
             down.disabled = place === last;
             remove.disabled = last === 0;
+            off.classList.toggle("on", first.off);
+            off.setAttribute("aria-pressed", first.off);
         };
     } else if (control.type === "border") {
         const current = () => (control.id in changes ? changes[control.id] : row.original);
