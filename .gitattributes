@@ -1,0 +1,8 @@
+# Text files are stored and checked out with LF line endings, on every PC and on GitHub
+* text=auto eol=lf
+
+# Binary files: never changed
+*.png binary
+*.jpg binary
+*.ico binary
+*.ttf binary
