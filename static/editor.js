@@ -675,6 +675,27 @@ function redo() {
     goTo(future.pop());
 }
 
+// a shadow with no place, blur or size can't be seen. A theme without a shadow has one of these, to start from
+const noShadow = ({ x, y, blur, spread }) => !x && !y && !blur && !spread;
+
+// What a closed line says its setting is, like "2 shadows"
+function inShort(type, value) {
+    const count = (list, one) => (list.length ? `${list.length} ${one}${list.length > 1 ? "s" : ""}` : "None");
+    if (type === "border") return value.width ? value.width + "px" : "None";
+    if (type === "shadow")
+        return count(
+            value.layers.filter(l => !l.off && !noShadow(l)),
+            "shadow",
+        );
+    if (type === "filter") {
+        const on = value.filters.filter(f => !f.off && f.kind !== "none");
+        return on.length === 1 ? (FILTERS[on[0].kind]?.label ?? "Other") : count(on, "filter");
+    }
+    const [first, ...more] = value.stops;
+    if (more.length) return count(value.stops, "color");
+    return first.alpha ? first.color : "None";
+}
+
 function updateButtons() {
     $("undo").disabled = !past.length;
     $("redo").disabled = !future.length;
@@ -689,7 +710,11 @@ function updateButtons() {
         };
         row.classList.toggle("changed", changed(row.partName));
         row.extras?.forEach(extra => extra.classList.toggle("changed", changed(extra.partName)));
+        if (!row.fold) return;
         row.fold?.classList.toggle("changed", id in changes);
+        // a gradient the controls can't show has no colors to count
+        const gradient = row.gradient && !(id in changes);
+        row.now.textContent = gradient ? "Gradient" : inShort(row.type, changes[id] ?? row.original);
     });
     // a dot on the parts with changes, since only one part shows at a time
     parts.forEach(({ button }, name) => {
@@ -1024,9 +1049,18 @@ function makeRow(control) {
     row.dataset.id = control.id;
     const hint = el("small", {}, control.hint || "");
 
+    // Whether a value is the theme's own again, so it isn't a change anymore. A background with one color left still has
+    // an angle that no longer does anything, so backgrounds compare what would be saved
+    const isTheme = value => {
+        if (row.gradient) return false; // its main color looks the same, but would replace the gradient
+        if (control.type === "fill") return cssValue(control, value) === cssValue(control, row.original);
+        return same(value, row.original);
+    };
+
     const set = value => {
         before ??= { ...changes };
-        changes = { ...changes, [control.id]: value };
+        const { [control.id]: removed, ...rest } = changes;
+        changes = isTheme(value) ? rest : { ...changes, [control.id]: value };
         applyAll();
         updateButtons();
     };
@@ -1155,7 +1189,7 @@ function makeRow(control) {
     // one button to add an item. The rows sit inside the picked card, and show and change that item.
     //   key: the list's name in the value       one: what an item is called      nameOf: the text on a card
     //   add: the Add button's hint and action   move: the hints for ↑ and ↓      copy: whether items can be duplicated
-    const itemList = (key, { one, nameOf, add, move, copy }) => {
+    const itemList = (key, { one, nameOf, add, move, copy, blank }) => {
         const current = () => (control.id in changes ? changes[control.id] : row.original);
         let picked = "0"; // the id of the picked item
         // where that item is now (the first one, if Undo or a reset took it away)
@@ -1176,6 +1210,7 @@ function makeRow(control) {
         const swap = (items, i, j) => ([items[i], items[j]] = [items[j], items[i]]);
         const remove = (items, i) => {
             const [gone] = items.splice(i, 1);
+            if (!items.length) items.push(row.original[key][0]); // back to the theme's blank one
             if (gone.id === picked) picked = items[Math.min(i, items.length - 1)].id;
         };
         // a button that changes the list: "act" gets a copy of the list and the place of its card's item ("id"),
@@ -1186,13 +1221,19 @@ function makeRow(control) {
             node.addEventListener("click", () => {
                 const items = [...current()[key]];
                 act(items, id ? items.findIndex(item => item.id === id) : at(current()));
-                set({ ...current(), [key]: items });
+                // the theme's own list again, like after removing the original of a copy: not a change
+                const back = same(bare(items), bare(row.original[key]));
+                set({ ...current(), [key]: back ? row.original[key] : items });
                 done();
                 show(current());
                 node.focus(); // a card that moves loses it
             });
             return node;
         };
+
+        // the only item can be removed too, when the theme has none and this one isn't blank already
+        const canEmpty = item => blank?.(row.original[key][0]) && !blank(item);
+        const bare = items => items.map(({ id, ...rest }) => rest);
 
         // the buttons on each card: the text, the hint, what it does, and when it's grayed out
         const tools = [
@@ -1204,7 +1245,7 @@ function makeRow(control) {
                 `Switch this ${one} off or on (one that's off isn't saved)`,
                 (items, i) => (items[i] = { ...items[i], off: !items[i].off }),
             ],
-            ["×", `Remove this ${one}`, remove, (i, last) => last === 0],
+            ["×", `Remove this ${one}`, remove, (i, last, item) => last === 0 && !canEmpty(item)],
         ].filter(Boolean);
         const makeCard = id => {
             const swatch = el("i");
@@ -1240,7 +1281,7 @@ function makeRow(control) {
                 name.setAttribute("aria-expanded", i === place);
                 buttons.forEach((node, n) => {
                     const [sign, , , grayed] = tools[n];
-                    node.disabled = !!grayed?.(i, last);
+                    node.disabled = !!grayed?.(i, last, item);
                     if (sign !== "Off") return;
                     node.classList.toggle("on", item.off);
                     node.setAttribute("aria-pressed", item.off);
@@ -1337,7 +1378,14 @@ function makeRow(control) {
         const list = itemList("layers", {
             one: "shadow",
             nameOf: (l, i) => `Shadow ${i + 1}`,
-            add: ["Add a shadow on top", layers => list.insert(layers, 0, fresh)],
+            add: [
+                "Add a shadow under the others",
+                layers => {
+                    if (layers.length === 1 && noShadow(layers[0])) layers.pop();
+                    list.insert(layers, layers.length, fresh);
+                },
+            ],
+            blank: noShadow,
             move: ["Move this shadow up", "Move this shadow down"],
             copy: true,
         });
@@ -1660,6 +1708,8 @@ function buildControls(text) {
         }
         rows.set(control.id, row);
         if (row.extras) {
+            row.type = control.type;
+            row.now = el("span", { className: "fold-now" });
             const fold = el(
                 "details",
                 { name: "setting", open: control.id === openSetting },
@@ -1667,6 +1717,7 @@ function buildControls(text) {
                     "summary",
                     { className: "fold-name", title: note(control.about, control.vars) },
                     shortLabel(control),
+                    row.now,
                 ),
             );
             fold.addEventListener("toggle", () => {

@@ -404,14 +404,15 @@
     const thick = shadowBox("panelBorder", "Border width");
     if (thick) enter(thick, 2);
     r.borderAdded = `${css("#overlay", "borderTopWidth")} ${css("#overlay", "borderTopStyle")} | ${changeBlock().match(/--border: [^;]+/)?.[0]}`;
-    if (thick) enter(thick, 0);
-    r.borderOff = `${css("#overlay", "borderTopStyle")} | ${changeBlock().match(/--border: [^;]+/)?.[0]}`;
     // a see-through border keeps its width and color when its opacity changes
     await opened("Halloween");
     r.borderTheme = borders();
     const solid = shadowBox("coverBorder", "Border opacity");
     if (solid) enter(solid, 100);
     r.borderSolid = changeBlock().match(/--artwork-border: [^;]+/)?.[0];
+    const gone = shadowBox("panelBorder", "Border width");
+    if (gone) enter(gone, 0);
+    r.borderOff = `${css("#overlay", "borderTopStyle")} | ${changeBlock().match(/--border: [^;]+/)?.[0]}`;
 
     // each row of a border, shadow or background lights up, and resets, only for its own part
     const lit = ids =>
@@ -631,8 +632,9 @@
         ]) {
             await opened(name);
             const start = read();
-            const angle = fillBox("Gradient angle");
-            if (angle) enter(angle, angle.value);
+            // as a change, since setting the same value again isn't one
+            changes = { background: rows.get("background").original };
+            applyAll();
             if (start !== "null" && fillSaved() !== "not saved" && read() === start) same++;
             else wrong.push(`${name}: ${start} -> ${read()}`);
         }
@@ -780,7 +782,7 @@
             e.checkVisibility(),
         );
         const picked = partButtons().filter(b => b.matches(".on"));
-        return `${picked.map(b => b.textContent).join(", ")}: ${seen.map(e => e.dataset.id ?? e.textContent).join(", ")}`;
+        return `${picked.map(b => b.textContent).join(", ")}: ${seen.map(e => e.dataset.id ?? e.firstChild.textContent).join(", ")}`;
     };
     const closeFolds = async () => {
         document.querySelectorAll("#controls details[name]").forEach(d => (d.open = false));
@@ -803,7 +805,7 @@
     // a dot on the parts and settings with changes, until they're undone
     const dots = () =>
         [...document.querySelectorAll(".part-button.changed, details.changed > summary")]
-            .map(e => e.textContent)
+            .map(e => e.firstChild.textContent)
             .join(", ") || "none";
     enter(box("titleSize", "input[type=number]"), 50);
     r.dots = dots();
@@ -820,11 +822,86 @@
     const openFolds = () =>
         folds()
             .filter(d => d.open)
-            .map(d => d.querySelector("summary").textContent)
+            .map(d => d.querySelector("summary").firstChild.textContent)
             .join(", ") || "none";
     r.lineNames = `${folds()
-        .map(d => d.querySelector("summary").textContent)
+        .map(d => d.querySelector("summary").firstChild.textContent)
         .join(", ")} | open: ${openFolds()}`;
+
+    // a value put back by hand, or an item added and removed again, isn't a change anymore
+    const left = () => `${dots()} | ${document.getElementById("compare").disabled ? "no changes" : "changes"}`;
+    await opened("default");
+    const backTo = box("titleSize", "input[type=number]");
+    const startSize = backTo.value;
+    enter(backTo, 50);
+    r.back = left();
+    enter(backTo, startSize);
+    r.back += ` / ${left()}`;
+    await opened("card");
+    fillButton("Add")?.click();
+    const turned = fillBox("Gradient angle");
+    if (turned) enter(turned, 45);
+    fillButton("Remove")?.click();
+    r.back += ` / ${left()}`;
+    layerButton("Add")?.click();
+    r.back += ` / ${left()}`;
+    layerButton("Remove")?.click();
+    r.back += ` / ${left()}`;
+    // a round gradient's main color, picked, does replace it
+    await opened("neon");
+    enter(box("background", "input[type=color]"), box("background", "input[type=color]").value);
+    r.back += ` / ${left()}`;
+    await opened("default");
+
+    // a theme without a shadow: the first one added takes the invisible one's place, and removing it is no change
+    const shadowNow = () =>
+        `${layerNames()}, remove ${layerButton("Remove")?.disabled ? "off" : "on"}, ${savedShadow()}, ${left()}`;
+    r.firstShadow = shadowNow();
+    layerButton("Add")?.click();
+    r.firstShadow += ` / ${shadowNow()}`;
+    layerButton("Add")?.click();
+    layerButton("Remove")?.click();
+    layerButton("Remove")?.click();
+    r.firstShadow += ` / ${shadowNow()}`;
+
+    // default's text has a shadow of its own: the added one is the second card, and its × takes it away again
+    const textCards = () => `${cardNames("textShadow-Layer")}, ${left()}`;
+    cardButton("textShadow-Layer", "Add")?.click();
+    r.secondShadow = textCards();
+    cardsOf("textShadow-Layer")[1]?.querySelector('[title^="Remove"]').click();
+    r.secondShadow += ` / ${textCards()}`;
+
+    // a copy is the same as the original, so removing either one is no change
+    await opened("neon");
+    layerButton("Duplicate")?.click();
+    pickLayer(1);
+    layerButton("Remove")?.click();
+    r.firstShadow += ` / ${left()}`;
+    await opened("default");
+
+    // each closed line says what it's set to, and follows the changes
+    const says = id => foldLine(id)?.querySelector(".fold-now")?.textContent;
+    const allSay = () =>
+        ["textShadow", "coverShadow", "coverBorder", "coverFilter", "background", "panelBorder"]
+            .map(id => says(id) ?? "hidden")
+            .join(", ");
+    r.says = allSay();
+    for (const name of ["neon", "editorial", "cassette"]) {
+        await opened(name);
+        r.says += ` | ${name}: ${allSay()}`;
+    }
+    await opened("neon");
+    layerButton("Switch")?.click();
+    const saysWidth = shadowBox("coverBorder", "Border width");
+    if (saysWidth) enter(saysWidth, 7);
+    enter(box("background", "input[type=color]"), "#123456");
+    r.saysChanged = allSay();
+    undoOnce();
+    undoOnce();
+    undoOnce();
+    r.saysChanged += ` | undone: ${allSay()}`;
+    await opened("default");
+
     // under its part's button, a setting's label leaves out the part's name
     const labels = selector => [...document.querySelectorAll(selector)].map(e => e.firstChild.textContent).join(", ");
     r.labels = ["titleSize", "secondaryOpacity", "barFill", "overlayWidth", "coverShadow", "coverFilter"]

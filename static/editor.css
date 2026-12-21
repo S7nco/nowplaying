@@ -152,6 +152,13 @@
     color: var(--accent);
 }
 
+/* what it;s set to, at the end of the line */
+.fold-now {
+    order: 1;
+    margin-left: auto;
+    color: var(--muted);
+}
+
 /* its rows, set in a little */
 .controls .fold-name ~ .control {
     grid-template-columns: 90px minmax(0, 1fr) 74px 24px;
