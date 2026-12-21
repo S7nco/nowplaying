@@ -467,7 +467,7 @@
     const savedShadow = () => changeBlock().match(/--artwork-shadow: [^;]+/)?.[0] ?? "not saved";
     const blurLit = () => lit(["coverShadow-Shadow blur"]);
     await opened("default");
-    r.layerNone = layerPicker() ? "shown" : "hidden";
+    r.layerNone = [...(layerPicker()?.options ?? [])].map(o => o.textContent).join(", ");
     await opened("neon");
     r.layerNames = [...(layerPicker()?.options ?? [])].map(o => o.textContent).join(", ");
     pickLayer(1);
@@ -481,6 +481,43 @@
     pickLayer(1);
     resetRow("coverShadow-Shadow blur");
     r.layerReset = `${second?.value} | ${savedShadow()}`;
+
+    // the layer buttons. Each row shows: which rows light up (Layer, blur), the picked layer's blur, and what's saved
+    const layerButton = name =>
+        [...document.querySelectorAll('.control[data-id="coverShadow-Layer"] .layer-button')].find(b =>
+            b.title.startsWith(name),
+        );
+    const layerNow = () =>
+        [
+            lit(["coverShadow-Layer", "coverShadow-Shadow blur"]),
+            shadowBox("coverShadow", "Shadow blur")?.value,
+            savedShadow().replace("--artwork-shadow: ", ""),
+        ].join(" | ");
+    const undoOnce = () => document.getElementById("undo").click();
+    await opened("neon");
+    r.layerLimits = ["Move this shadow up", "Move this shadow down", "Remove"]
+        .map(n => (layerButton(n)?.disabled ? "off" : "on"))
+        .join(" ");
+    layerButton("Add")?.click();
+    r.layerAdded = layerNow();
+    undoOnce();
+    r.layerAddUndone = `${layerNow()} | ${layerPicker()?.options.length}`;
+    layerButton("Duplicate")?.click();
+    r.layerCopied = `${layerNow()} | ${layerPicker()?.options.length}`;
+    undoOnce();
+    pickLayer(1);
+    layerButton("Move this shadow up")?.click();
+    r.layerMoved = layerNow();
+    const moved = shadowBox("coverShadow", "Shadow blur");
+    if (moved) enter(moved, 30);
+    r.layerMovedEdit = layerNow();
+    resetRow("coverShadow-Layer");
+    r.layerOrderReset = layerNow();
+    await opened("neon");
+    layerButton("Remove")?.click();
+    r.layerRemoved = `${layerNow()} | remove ${layerButton("Remove")?.disabled ? "off" : "on"}`;
+    resetRow("coverShadow-Layer");
+    r.layerRemoveReset = `${layerNow()} | ${layerPicker()?.options.length}`;
 
     // popup timing: only for popup themes, in seconds with tenths, with a button to play the popup again
     const timing = () =>

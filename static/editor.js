@@ -607,6 +607,7 @@ let copied = true; // false once there are changes that weren't copied or saved
 let frame = null;
 let shown = null; // the preview on screen; frame is the newest, which may still be loading
 const rows = new Map(); // control id -> its row on the page
+let newLayers = 0; // how many shadow layers were added, so each gets its own id
 
 const $ = id => document.getElementById(id);
 
@@ -1058,17 +1059,46 @@ function makeRow(control) {
             show(current());
             updateButtons();
         });
+        // a button that changes the list of layers: "act" gets a copy of the list and the picked layer's place in it
+        const layerButton = (text, title, act) => {
+            const button = el("button", { className: "layer-button", title }, text);
+            button.setAttribute("aria-label", title);
+            button.addEventListener("click", () => {
+                const layers = [...current().layers];
+                act(layers, at(current()));
+                set({ layers });
+                done();
+                show(current());
+            });
+            return button;
+        };
+        const insert = (layers, i, layer) => {
+            picked = "new" + ++newLayers;
+            layers.splice(i, 0, { ...layer, id: picked });
+        };
+        const swap = (layers, i, j) => ([layers[i], layers[j]] = [layers[j], layers[i]]);
+        const fresh = { color: "#000000", alpha: 0.6, x: 0, y: 4, blur: 10, spread: 0, inset: false };
+        const add = layerButton("+", "Add a shadow on top", layers => insert(layers, 0, fresh));
+        const copy = layerButton("⧉", "Duplicate this shadow", (layers, i) => insert(layers, i, layers[i]));
+        const up = layerButton("↑", "Move this shadow up", (layers, i) => swap(layers, i, i - 1));
+        const down = layerButton("↓", "Move this shadow down", (layers, i) => swap(layers, i, i + 1));
+        const remove = layerButton("×", "Remove this shadow", (layers, i) => {
+            layers.splice(i, 1);
+            picked = layers[Math.min(i, layers.length - 1)].id;
+        });
         const layerRow = el(
             "div",
             { className: "control" },
             el(
                 "span",
                 { className: "label", title: "Which of the shadows the color and the rows below change" },
-                "Layer",
+                "Shadow layer",
             ),
-            picker,
+            el("span", { className: "layers" }, picker, add, copy, up, down, remove),
+            resetButton("layers"),
         );
         layerRow.dataset.id = control.id + "-Layer";
+        layerRow.partName = "layers";
         row.extras = [
             layerRow,
             extraRow("Shadow opacity", "How see-through the shadow is", opacity, "alpha"),
@@ -1094,7 +1124,12 @@ function makeRow(control) {
             // the same layer in "value". The theme doesn't have an added one, so that has nothing to go back to
             return (value.layers.find(l => l.id === mine.id) ?? mine)[key];
         };
-        row.withPart = (value, key, part) => edit(value, { [key]: part });
+        row.withPart = (value, key, part) => {
+            if (key !== "layers") return edit(value, { [key]: part });
+            // the theme's layers in its order, keeping what was changed in the ones still there
+            const find = (list, id) => list.find(l => l.id === id);
+            return { layers: part.map(id => find(value.layers, id) ?? find(row.original.layers, id)) };
+        };
         field = swatch;
         side = el("span");
         show = value => {
@@ -1107,7 +1142,6 @@ function makeRow(control) {
             y.show(first.y);
             blur.show(first.blur);
             spread?.show(first.spread);
-            layerRow.hidden = value.layers.length < 2;
             // the first shadow is drawn on top of the others
             picker.replaceChildren(
                 ...value.layers.map((l, i) =>
@@ -1115,6 +1149,9 @@ function makeRow(control) {
                 ),
             );
             picker.value = first.id;
+            up.disabled = place === 0;
+            down.disabled = place === last;
+            remove.disabled = last === 0;
         };
     } else if (control.type === "border") {
         const current = () => (control.id in changes ? changes[control.id] : row.original);

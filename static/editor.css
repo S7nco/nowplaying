@@ -160,6 +160,39 @@
     margin-right: 3px;
 }
 
+/* the layer list and its buttons, over the slider and number columns */
+.control .layers {
+    grid-column: 2 / 4;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+}
+
+.control .layers select {
+    flex: 1 0 100%;
+}
+
+.layer-button {
+    width: 28px;
+    height: 26px;
+    padding: 0;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    background: var(--panel);
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+}
+
+.layer-button:hover:not(:disabled) {
+    border-color: var(--accent);
+}
+
+.layer-button:disabled {
+    opacity: 0.4;
+    cursor: default;
+}
+
 .reset-one {
     padding: 0;
     border: 0;
