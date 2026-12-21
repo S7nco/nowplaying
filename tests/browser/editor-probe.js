@@ -384,6 +384,15 @@
     }
     r.layersFirstOff = changeBlock().match(/--artwork-shadow: [^;]+/)?.[0];
 
+    // a shadow's spread and inset are kept when another part changes, and a spread alone still counts as a shadow
+    await opened("test-shadow");
+    const insetBlur = shadowBox("coverShadow", "Shadow blur");
+    if (insetBlur) enter(insetBlur, 12);
+    r.spreadKept = changeBlock().match(/--artwork-shadow: [^;]+/)?.[0];
+    r.spreadPreview = css("#artwork", "boxShadow");
+    if (insetBlur) enter(insetBlur, 0);
+    r.spreadAlone = changeBlock().match(/--artwork-shadow: [^;]+/)?.[0];
+
     // the panel and cover borders: a color, then rows for width and opacity, starting from the theme's own
     const borders = () => `${shadow("panelBorder")} | ${shadow("coverBorder")}`;
     await opened("default");

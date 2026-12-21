@@ -687,9 +687,11 @@ function cssValue(control, value) {
     if (control.type === "percent") return String(value / 100);
     if (control.type === "choice") return value;
     if (control.type === "shadow") {
-        const one = ({ color, alpha, x, y, blur }) => {
-            if (!x && !y && !blur) return "";
-            return `${x}px ${y}px ${blur}px ${cssValue({ alpha: true }, { color, alpha })}`;
+        const one = ({ color, alpha, x, y, blur, spread, inset }) => {
+            if (!x && !y && !blur && !spread) return "";
+            // text shadows can't have a spread, so it's only written when there is one
+            const size = `${x}px ${y}px ${blur}px${spread ? ` ${spread}px` : ""}`;
+            return `${inset ? "inset " : ""}${size} ${cssValue({ alpha: true }, { color, alpha })}`;
         };
         return value.layers.map(one).filter(Boolean).join(", ") || "none";
     }
@@ -733,11 +735,17 @@ function themeValue(control) {
                 const found = layer.match(/rgba?\([^)]*\)/);
                 if (!found) return null;
                 const first = layer.slice(found.index + found[0].length);
-                const [x = 0, y = 0, blur = 0] = (first.match(/-?[\d.]+px/g) || []).map(n => Math.round(parseFloat(n)));
-                return { ...readColor(found[0]), x, y, blur };
+                const [x = 0, y = 0, blur = 0, spread = 0] = (first.match(/-?[\d.]+px/g) || []).map(n =>
+                    Math.round(parseFloat(n)),
+                );
+                return { ...readColor(found[0]), x, y, blur, spread, inset: /\binset\b/.test(layer) };
             })
             .filter(Boolean);
-        return { layers: layers.length ? layers : [{ color: "#000000", alpha: 0.6, x: 0, y: 0, blur: 0 }] };
+        return {
+            layers: layers.length
+                ? layers
+                : [{ color: "#000000", alpha: 0.6, x: 0, y: 0, blur: 0, spread: 0, inset: false }],
+        };
     }
     if (control.type === "border") {
         const found = css.match(/rgba?\([^)]*\)/);

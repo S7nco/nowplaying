@@ -1,0 +1,4 @@
+/* For the browser checks: a cover shadow with two layers, using spread and inset, which editing must keep */
+:root {
+    --artwork-shadow: inset 0 0 6px 4px #ff0000, 0 4px 10px 2px rgba(0, 0, 0, 0.5);
+}

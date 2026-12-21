@@ -477,6 +477,8 @@ Test-Check "the text shadow shows the theme's --text-shadow, not the title's own
 Test-Check "a shadow with two layers shows the first, with a note (neon's cover)" ($edit.layersStart -eq "#ff3df2 100 0 0 6 | Several shadows. These change the first") $edit.layersStart
 Test-Check "changing a layered shadow changes the first layer and keeps the second" ($edit.layersChanged -eq "--artwork-shadow: 0px 0px 10px #ff3df2, 0px 0px 18px #ff3df2") $edit.layersChanged
 Test-Check "a first layer set to 0 leaves only the second, not none" ($edit.layersFirstOff -eq "--artwork-shadow: 0px 0px 18px #ff3df2") $edit.layersFirstOff
+Test-Check "changing a shadow keeps its spread and inset, in the preview and in what's saved (test-shadow)" ($edit.spreadKept -eq "--artwork-shadow: inset 0px 0px 12px 4px #ff0000, 0px 4px 10px 2px rgba(0, 0, 0, 0.5)" -and $edit.spreadPreview -eq "rgb(255, 0, 0) 0px 0px 12px 4px inset, rgba(0, 0, 0, 0.5) 0px 4px 10px 2px") "$($edit.spreadKept) | preview: $($edit.spreadPreview)"
+Test-Check "a shadow with only a spread is still saved as a shadow" ($edit.spreadAlone -eq "--artwork-shadow: inset 0px 0px 0px 4px #ff0000, 0px 4px 10px 2px rgba(0, 0, 0, 0.5)") $edit.spreadAlone
 Test-Check "the borders start from the theme's own: color, width and opacity (default: none)" ($edit.borderStart -eq "#ffffff 0 100 | #ffffff 0 100") $edit.borderStart
 Test-Check "giving a theme without a border a width adds a solid one, in the preview and in what's saved" ($edit.borderAdded -eq "2px solid | --border: 2px solid #ffffff") $edit.borderAdded
 Test-Check "a border width of 0 is saved as none" ($edit.borderOff -eq "none | --border: none") $edit.borderOff
