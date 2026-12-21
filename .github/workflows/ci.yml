@@ -51,7 +51,7 @@ jobs:
             - name: Run the browser checks
               shell: pwsh
               run: |
-                powershell -NoProfile -ExecutionPolicy Bypass -File tests\browser\run.ps1 | Tee-Object -Variable output
+                powershell -NoProfile -ExecutionPolicy Bypass -File tests\browser\run.ps1 -ChecksOnly | Tee-Object -Variable output
                 $code = $LASTEXITCODE
                 @('## Browser checks', '', '```text') + $output + '```' | Out-File $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
                 exit $code

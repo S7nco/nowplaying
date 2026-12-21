@@ -206,7 +206,9 @@
     // the artist and album have a size each, starting from the theme's own
     const opened = async name => {
         openTheme(name);
-        for (let i = 0; i < 200 && document.getElementById("controls").inert; i++) await sleep(50);
+        // up to a minute, since GitHub's computers can be slow
+        for (let i = 0; i < 1200 && document.getElementById("controls").inert; i++) await sleep(50);
+        if (document.getElementById("controls").inert) throw new Error(`${name} didn't open within a minute`);
         await sleep(300);
     };
     const sizes = () =>

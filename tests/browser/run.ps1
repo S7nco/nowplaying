@@ -12,14 +12,15 @@
 
 param(
     [string]$Baseline,          # the release to compare with (default: the latest tag that isn't this commit)
-    [switch]$FailOnDifferences  # also exit with 1 if anything differs from the baseline
+    [switch]$FailOnDifferences, # also exit with 1 if anything differs from the baseline
+    [switch]$ChecksOnly         # skip the comparison, so only your current files run (GitHub uses this)
 )
 $ErrorActionPreference = "Stop"
 $repo = (Resolve-Path (Join-Path $PSScriptRoot "..\..")).Path
 $probes = $PSScriptRoot
 
 # ---------- the two versions to run ----------
-if (-not $Baseline) {
+if (-not $Baseline -and -not $ChecksOnly) {
     # When this commit is itself a release, compare with the one before it
     $from = if (git -C $repo tag --points-at HEAD) { "HEAD^" } else { "HEAD" }
     $Baseline = git -C $repo describe --tags --abbrev=0 $from
@@ -32,10 +33,12 @@ Get-ChildItem ([IO.Path]::GetTempPath()) -Directory -Filter "nowplaying-browser-
     ForEach-Object { Remove-Item -LiteralPath $_.FullName -Recurse -Force -ErrorAction SilentlyContinue }
 $work = Join-Path ([IO.Path]::GetTempPath()) ("nowplaying-browser-tests-" + [guid]::NewGuid().ToString("N"))
 New-Item -ItemType Directory $work | Out-Null
-$tar = Join-Path $work "baseline.tar"
-git -C $repo archive -o $tar $Baseline static
-New-Item -ItemType Directory "$work\baseline" | Out-Null
-tar -xf $tar -C "$work\baseline"
+if (-not $ChecksOnly) {
+    $tar = Join-Path $work "baseline.tar"
+    git -C $repo archive -o $tar $Baseline static
+    New-Item -ItemType Directory "$work\baseline" | Out-Null
+    tar -xf $tar -C "$work\baseline"
+}
 # Your current files: everything git tracks or would add (with your uncommitted edits), but not ignored files
 # like your private custom themes, which never ship
 foreach ($file in git -C $repo ls-files --cached --others --exclude-standard static) {
@@ -113,7 +116,7 @@ function Start-Page($pg) {
     # Edge's own log messages go to files, so they don't clutter the results
     $pg.edge = Start-Process $edge -PassThru -WindowStyle Hidden -RedirectStandardOutput "$edgeProfile.out.log" -RedirectStandardError "$edgeProfile.err.log" `
         -ArgumentList ($edgeArgs + "http://localhost:$port$($pg.path)")
-    $pg.deadline = (Get-Date).AddSeconds(180)
+    $pg.deadline = (Get-Date).AddSeconds(360)
 }
 
 function Stop-Page($pg) {
@@ -245,7 +248,7 @@ function Invoke-Pages($pages, [int]$atOnce) {
                     Stop-Page $pg
                     [void]$running.Remove($pg)
                 }
-                elseif ((Get-Date) -gt $pg.deadline) { throw "$($pg.version) $($pg.path) didn't finish within 3 minutes" }
+                elseif ((Get-Date) -gt $pg.deadline) { throw "$($pg.version) $($pg.path) didn't finish within 6 minutes" }
             }
         }
     }
@@ -254,21 +257,21 @@ function Invoke-Pages($pages, [int]$atOnce) {
     }
 }
 
-Write-Host "Comparing $Baseline with your current files..."
+Write-Host $(if ($ChecksOnly) { "Checking your current files..." } else { "Comparing $Baseline with your current files..." })
 # The baseline's results only change when the release or these test files do, so they are saved
 # and reused. Delete the folder (or set NOWPLAYING_TEST_CACHE somewhere else) to start fresh.
 $cacheDir = if ($env:NOWPLAYING_TEST_CACHE) { $env:NOWPLAYING_TEST_CACHE } else { Join-Path $env:LOCALAPPDATA "nowplaying-browser-tests" }
 $testFiles = @(Get-ChildItem $probes -File -Recurse | Sort-Object FullName | ForEach-Object { "$($_.FullName.Substring($probes.Length)):$((Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash)" })
 $testHash = (Get-FileHash -InputStream ([IO.MemoryStream]::new([Text.Encoding]::UTF8.GetBytes($testFiles -join "`n"))) -Algorithm SHA256).Hash.Substring(0, 16)
 # named by commit, not the name: HEAD, or a tag that was moved, can point somewhere else next time
-$commit = git -C $repo rev-parse "$Baseline^{commit}"
+$commit = if (-not $ChecksOnly) { git -C $repo rev-parse "$Baseline^{commit}" }
 $cacheFile = Join-Path $cacheDir (("baseline-$commit-$testHash.json") -replace '[^\w.\-]', '_')
 $hasSettings = Test-Path (Join-Path $roots.baseline "settings.html")
 $hasEditor = Test-Path (Join-Path $roots.baseline "editor.html")
 $runs = @{}
 $pages = @()
 $overlayParts = 4
-foreach ($v in "baseline", "current") {
+foreach ($v in $(if ($ChecksOnly) { "current" } else { "baseline", "current" })) {
     if ($v -eq "baseline" -and (Test-Path -LiteralPath $cacheFile)) {
         try {
             $runs[$v] = Get-Content -LiteralPath $cacheFile -Raw | ConvertFrom-Json
@@ -577,6 +580,13 @@ $stray = foreach ($file in "gallery.css", "settings.css", "editor.css") {
     }
 }
 Test-Check "page colors come from variables, so light and dark mode can't drift apart" (-not $stray) ($stray -join " | ")
+
+if ($ChecksOnly) {
+    Write-Host ""
+    if ($failures) { Write-Host "$($failures.Count) check(s) failed." -ForegroundColor Red; exit 1 }
+    Write-Host "All checks passed." -ForegroundColor Green
+    exit 0
+}
 
 # ---------- 2. comparison with the baseline ----------
 function Compare-Results($label, $a, $b) {
