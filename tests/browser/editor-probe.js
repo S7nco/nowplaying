@@ -537,6 +537,93 @@
     );
     r.layerButtonsFit = `${new Set(layerParts.map(b => b.top)).size} line`;
 
+    // gradient backgrounds: one color is a plain background, more make a gradient
+    const fillBox = name =>
+        document.querySelector(`.control[data-id="background-${name}"]:not([hidden]) input[type=number]`);
+    const fillButton = name =>
+        [...document.querySelectorAll('.control[data-id="background-Gradient"] .layer-button')].find(b =>
+            b.title.startsWith(name),
+        );
+    const fillPicker = () => document.querySelector('.control[data-id="background-Gradient"]:not([hidden]) select');
+    const fillSaved = () =>
+        changeBlock()
+            .match(/--panel-bg: [^;]+/)?.[0]
+            .replace("--panel-bg: ", "") ?? "not saved";
+    const fillNow = () =>
+        [
+            [...(fillPicker()?.options ?? [])].map(o => o.textContent).join(", ") || "hidden",
+            box("background", "input[type=color]")?.value,
+            fillBox("Color position")?.value ?? "no position",
+            fillBox("Gradient angle")?.value ?? "no angle",
+        ].join(" | ");
+    const pickStop = i => {
+        const list = fillPicker();
+        if (!list) return;
+        list.selectedIndex = i;
+        list.dispatchEvent(new Event("change"));
+    };
+    await opened("cassette");
+    r.fillStart = fillNow();
+    pickStop(1);
+    enter(box("background", "input[type=color]"), "#123456");
+    r.fillPicked = `${fillNow()} | ${fillSaved()} | ${lit(["background", "opacity", "background-Color position", "background-Gradient angle"])}`;
+    const turn = fillBox("Gradient angle");
+    if (turn) enter(turn, 45);
+    fillButton("Add")?.click();
+    r.fillAdded = `${fillNow()} | ${fillSaved()}`;
+    const place = fillBox("Color position");
+    if (place) enter(place, 100);
+    resetRow("background-Gradient");
+    resetRow("background-Gradient angle");
+    r.fillReset = `${fillNow()} | ${fillSaved()}`;
+    // from a plain color to a gradient and back
+    await opened("card");
+    r.fillPlain = fillNow();
+    fillButton("Add")?.click();
+    r.fillMade = `${fillNow()} | ${fillSaved()}`;
+    fillButton("Remove")?.click();
+    r.fillBack = `${fillNow()} | ${fillSaved()}`;
+    // glows on top are kept; a stop that fades out stays see-through when its color changes
+    await opened("Halloween");
+    pickStop(2);
+    enter(box("background", "input[type=color]"), "#000001");
+    r.fillOver = css("#overlay", "backgroundImage");
+    await opened("destiny-strip");
+    pickStop(2);
+    enter(box("background", "input[type=color]"), "#ff0000");
+    r.fillFade = fillSaved();
+    // a round gradient can't be shown: as before, a color replaces it
+    await opened("neon");
+    r.fillRound = `${fillNow()} | ${document.querySelector('.control[data-id="background"] small')?.textContent}`;
+    enter(box("background", "input[type=color]"), "#123456");
+    r.fillRoundPicked = `${fillNow()} | ${fillSaved()}`;
+    fillButton("Add")?.click();
+    r.fillRoundAdded = fillNow();
+    // every theme's gradient, written back unchanged, reads the same
+    if (typeof readGradient === "function") {
+        const read = () => JSON.stringify(readGradient(panelFill(frame().contentDocument)));
+        const wrong = [];
+        let same = 0;
+        for (const name of [
+            "cp2077-billboard",
+            "destiny-card",
+            "destiny-strip",
+            "Halloween",
+            "winter",
+            "cassette",
+            "gradient",
+            "radio-tuner",
+        ]) {
+            await opened(name);
+            const start = read();
+            const angle = fillBox("Gradient angle");
+            if (angle) enter(angle, angle.value);
+            if (start !== "null" && fillSaved() !== "not saved" && read() === start) same++;
+            else wrong.push(`${name}: ${start} -> ${read()}`);
+        }
+        r.fillKept = `${same} same ${wrong.join(" ; ")}`;
+    }
+
     // popup timing: only for popup themes, in seconds with tenths, with a button to play the popup again
     const timing = () =>
         ["popupCardShowTime", "popupShowTime"].map(id => box(id, "input[type=number]")?.value ?? "hidden").join(" / ");

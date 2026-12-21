@@ -369,11 +369,10 @@ const CONTROLS = [
         id: "background",
         group: "Panel",
         label: "Background",
-        type: "color",
-        alpha: true,
+        type: "fill",
         about: "The panel behind the cover and text",
         vars: ["--panel-bg"],
-        read: style("#overlay", "backgroundColor"),
+        read: panelFill,
     },
     {
         id: "radius",
@@ -851,7 +850,7 @@ function themeValue(control) {
         const main = colors.find(c => c.alpha > 0.5) || colors[0] || { color: "#000000" };
         return solid({ color: main.color, alpha: 1 });
     }
-    return control.alpha ? readColor(css) : readColor(css).color;
+    return readColor(css).color;
 }
 
 // The variables, set on the preview
@@ -1031,11 +1030,15 @@ function makeRow(control) {
     const numberField = (label, unit, min, max, [low, high], onValue, step = 1) => {
         const snap = n => Number((Math.round(n / step + 1e-9) * step).toFixed(2));
         const slider = input("range", label, { min, max, step });
-        const box = input("number", `${label} in ${unit === "%" ? "percent" : unit === "s" ? "seconds" : "pixels"}`, {
-            min: low,
-            max: high,
-            step,
-        });
+        const box = input(
+            "number",
+            `${label} in ${{ "%": "percent", s: "seconds", "°": "degrees" }[unit] ?? "pixels"}`,
+            {
+                min: low,
+                max: high,
+                step,
+            },
+        );
         let last = 0;
         const take = n => {
             last = n;
@@ -1127,12 +1130,13 @@ function makeRow(control) {
         row.partName = "color";
         row.partOf = (value, part) => {
             if (part === key) return value[key].map(({ id, off }) => ({ id, off }));
+            if (part in value) return value[part]; // of the whole value, like a gradient's angle
             const mine = current()[key][at(current())];
             // the same item in "value". The theme doesn't have an added one, so that has nothing to go back to
             return (value[key].find(item => item.id === mine.id) ?? mine)[part];
         };
         row.withPart = (value, part, now) => {
-            if (part !== key) return edit(value, { [part]: now });
+            if (part !== key) return part in value ? { ...value, [part]: now } : edit(value, { [part]: now });
             // the theme's items in its order, keeping what was changed in the ones still there
             const find = (list, id) => list.find(item => item.id === id);
             const items = now.map(({ id, off }) => ({
@@ -1145,6 +1149,7 @@ function makeRow(control) {
         return {
             row: listRow,
             buttons,
+            item: value => value[key][at(value)],
             change: part => set(edit(current(), part)),
             // a button that changes the list: "act" gets a copy of the list and the picked item's place in it
             button: (text, title, act) => {
@@ -1301,54 +1306,80 @@ function makeRow(control) {
         const hex = input("text", control.label + " code", { className: "hex", spellcheck: false, maxLength: 40 });
         hex.title = "A hex code like #ffb86b, or any CSS color";
         const current = () => (control.id in changes ? changes[control.id] : row.original);
-        // the background's opacity has its own row, like the sizes
-        const opacity = control.alpha
-            ? numberField("Background opacity", "%", 0, 100, [0, 100], n =>
-                  set({ color: swatch.value, alpha: n / 100 }),
-              )
-            : null;
-        if (opacity) {
-            const opacityRow = el(
-                "div",
-                { className: "control" },
-                el(
-                    "span",
-                    {
-                        className: "label",
-                        title: note("How see-through the background is: 0% is invisible, 100% is solid", control.vars),
-                    },
-                    "Background opacity",
-                ),
-                opacity.slider,
-                opacity.side,
-                resetButton("alpha"),
+        // the background can be a gradient: a list of colors, each with its own opacity and place
+        const stops =
+            control.type === "fill"
+                ? itemList(
+                      "stops",
+                      "Gradient",
+                      "Add a color to make a gradient. The color, opacity and position are the picked one's",
+                  )
+                : null;
+        const stopName = ({ at }, i, last) => (last ? `Color ${i + 1} (${Math.round(at)}%)` : "One color");
+        let opacity, position, angle, add, remove;
+        if (stops) {
+            opacity = numberField("Background opacity", "%", 0, 100, [0, 100], n => stops.change({ alpha: n / 100 }));
+            position = numberField("Color position", "%", 0, 100, [-100, 200], n => {
+                stops.change({ at: n });
+                stops.show(current(), stopName);
+            });
+            angle = numberField("Gradient angle", "°", 0, 360, [0, 360], n => set({ ...current(), angle: n }));
+            add = stops.button("+", "Add a color", (items, i) => {
+                if (items.length === 1) {
+                    // from this color to a lighter or darker one
+                    const [only] = items;
+                    const light = parseInt(only.color.slice(3, 5), 16) > 127; // green is the most of how bright it looks
+                    const other = mixColors(only, { color: light ? "#000000" : "#ffffff", alpha: only.alpha }, 0.4);
+                    items[0] = { ...only, at: 0 };
+                    stops.insert(items, 1, { ...other, alpha: only.alpha || 1, at: 100 });
+                    return;
+                }
+                // halfway to the next color (or from the one before, for the last), so the gradient looks the same at first
+                const order = [...items].sort((a, b) => a.at - b.at);
+                const n = Math.min(order.indexOf(items[i]), order.length - 2);
+                const [a, b] = [order[n], order[n + 1]];
+                stops.insert(items, items.indexOf(b), { ...mixColors(a, b), at: Math.round((a.at + b.at) / 2) });
+            });
+            remove = stops.button("×", "Remove this color", stops.remove);
+            stops.row.dataset.id = control.id + "-Gradient";
+            stops.buttons.append(add, remove);
+            const opacityRow = extraRow(
+                "Background opacity",
+                "How see-through the background is: 0% is invisible, 100% is solid",
+                opacity,
+                "alpha",
             );
             opacityRow.dataset.id = "opacity";
-            opacityRow.partName = "alpha";
-            row.partName = "color";
-            row.partOf = (value, key) => value[key];
-            row.withPart = (value, key, part) => ({ ...value, [key]: part });
-            row.extras = [opacityRow];
+            const positionRow = extraRow("Color position", "Where in the gradient this color sits", position, "at");
+            const angleRow = extraRow("Gradient angle", "0° goes up, 90° right, 180° down, 270° left", angle, "angle");
+            positionRow.gradientOnly = angleRow.gradientOnly = true;
+            row.extras = [stops.row, opacityRow, positionRow, angleRow];
         }
         const put = (color, a) => {
             swatch.value = color;
             if (document.activeElement !== hex) hex.value = color;
             opacity?.show(Math.round(a * 100));
         };
-        // a color picked for a background that's see-through, or a gradient, would show nothing: make it solid
         const setColor = (color, a) => {
-            const kept = control.id in changes || !row.gradient ? current().alpha : 1;
-            const solid = a ?? (kept || 1);
-            put(color, solid);
-            set(opacity ? { color, alpha: solid } : color);
+            if (stops) {
+                const value = current();
+                const kept = stops.item(value).alpha;
+                // a color picked for a background that's see-through would show nothing: make it solid
+                const alpha = a ?? (value.stops.length > 1 ? kept : kept || 1);
+                put(color, alpha);
+                stops.change({ color, alpha });
+            } else {
+                put(color);
+                set(color);
+            }
             showGradient(false);
         };
-        // a gradient background: its main color in the swatch, and a note that a color replaces it
+        // a gradient the controls can't show: its main color in the swatch, and a note that a color replaces it
         const showGradient = on => {
             hex.placeholder = on ? "gradient" : "";
             if (on) hex.value = "";
             hint.textContent = on ? "A gradient. Picking a color replaces it" : control.hint || "";
-            row.extras?.forEach(extra => (extra.hidden = on));
+            row.extras?.forEach(extra => (extra.hidden = on || (!!extra.gradientOnly && current().stops.length < 2)));
         };
         listen(swatch, () => setColor(swatch.value));
         typing(hex);
@@ -1360,8 +1391,7 @@ function makeRow(control) {
                 hex.value = typed.color;
                 done();
             } else {
-                const value = current();
-                hex.value = opacity ? value.color : value;
+                hex.value = stops ? stops.item(current()).color : current();
                 showMessage("That isn't a color. Try a code like #ffb86b.");
             }
         });
@@ -1373,15 +1403,20 @@ function makeRow(control) {
         });
         field = el("span", { className: "color" }, swatch, hex);
         side = el("span");
-        show = (value, changed) => {
-            if (opacity) {
-                hex.value = value.color;
-                put(value.color, value.alpha);
+        show = value => {
+            if (stops) {
+                const { item, last } = stops.show(value, stopName);
+                hex.value = item.color;
+                put(item.color, item.alpha);
+                position.show(Math.round(item.at));
+                angle.show(value.angle);
+                add.disabled = last >= 3;
+                remove.disabled = last === 0;
             } else {
                 hex.value = value;
                 put(value);
             }
-            showGradient(!changed && !!row.gradient);
+            showGradient(!(control.id in changes) && !!row.gradient);
         };
     }
     side.classList.add("side");
@@ -1399,7 +1434,7 @@ function makeRow(control) {
 
 // Each control shows the changed value, or the theme's own
 function showValues() {
-    rows.forEach((row, id) => row.show(id in changes ? changes[id] : row.original, id in changes));
+    rows.forEach((row, id) => row.show(id in changes ? changes[id] : row.original));
 }
 
 // The groups folded away, as saved. Always a list, even if storage is blocked or holds something else
@@ -1450,17 +1485,9 @@ function buildControls(text) {
         }
         const row = makeRow(control);
         row.original = themeValue(control);
-        if (control.id === "background") {
-            // a gradient: start from its main color. The last layer is the base (earlier ones are
-            // highlights and textures on top), and its first fairly solid color is the main one
-            const image = doc.defaultView.getComputedStyle(doc.getElementById("overlay")).backgroundImage;
-            if (image.includes("gradient")) {
-                const base = image.slice(image.lastIndexOf("gradient("));
-                const colors = (base.match(/rgba?\([^)]*\)|#[0-9a-f]{3,8}/gi) || []).map(readColor);
-                const main = colors.find(c => c.alpha > 0.5) || colors[0] || { color: "#000000" };
-                row.gradient = image;
-                row.original = { color: main.color, alpha: 1 };
-            }
+        if (control.type === "fill") {
+            const css = control.read(doc);
+            row.gradient = css.image.includes("gradient") && !readGradient(css);
         }
         rows.set(control.id, row);
         section.append(row);
