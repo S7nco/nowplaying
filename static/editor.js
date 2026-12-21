@@ -1140,9 +1140,11 @@ function makeRow(control) {
 
     let field, side, show;
 
-    // For a control whose value holds a list, like a shadow's layers: a row with a dropdown to pick one item, and
-    // buttons to change the list. The other rows show and change the picked item. "key" is the list's name in the value
-    const itemList = (key, label, about) => {
+    // For a control whose value holds a list, like a shadow's layers: a card for each item with its own buttons, and
+    // one button to add an item. The rows sit inside the picked card, and show and change that item.
+    //   key: the list's name in the value       one: what an item is called      nameOf: the text on a card
+    //   add: the Add button's hint and action   move: the hints for ↑ and ↓      copy: whether items can be duplicated
+    const itemList = (key, { one, nameOf, add, move, copy }) => {
         const current = () => (control.id in changes ? changes[control.id] : row.original);
         let picked = "0"; // the id of the picked item
         // where that item is now (the first one, if Undo or a reset took it away)
@@ -1155,20 +1157,94 @@ function makeRow(control) {
             ...value,
             [key]: value[key].map((item, i) => (i === at(value) ? { ...item, ...part } : item)),
         });
-        const picker = input("select", label);
-        picker.addEventListener("change", () => {
-            picked = picker.value;
-            show(current());
-            updateButtons();
-        });
-        const buttons = el("span", { className: "layers" }, picker);
-        const listRow = el(
-            "div",
-            { className: "control" },
-            el("span", { className: "label", title: about }, label),
-            buttons,
-            resetButton(key),
-        );
+
+        const insert = (items, i, item) => {
+            picked = "new" + ++newItems;
+            items.splice(i, 0, { ...item, id: picked, off: false });
+        };
+        const swap = (items, i, j) => ([items[i], items[j]] = [items[j], items[i]]);
+        const remove = (items, i) => {
+            const [gone] = items.splice(i, 1);
+            if (gone.id === picked) picked = items[Math.min(i, items.length - 1)].id;
+        };
+        // a button that changes the list: "act" gets a copy of the list and the place of its card's item ("id"),
+        // or of the picked one
+        const button = (className, text, title, act, id) => {
+            const node = el("button", { className, title }, text);
+            node.setAttribute("aria-label", title);
+            node.addEventListener("click", () => {
+                const items = [...current()[key]];
+                act(items, id ? items.findIndex(item => item.id === id) : at(current()));
+                set({ ...current(), [key]: items });
+                done();
+                show(current());
+                node.focus(); // a card that moves loses it
+            });
+            return node;
+        };
+
+        // the buttons on each card: the text, the hint, what it does, and when it's grayed out
+        const tools = [
+            move && ["↑", move[0], (items, i) => swap(items, i, i - 1), i => i === 0],
+            move && ["↓", move[1], (items, i) => swap(items, i, i + 1), (i, last) => i === last],
+            copy && ["⧉", `Duplicate this ${one}`, (items, i) => insert(items, i, items[i])],
+            move && [
+                "Off",
+                `Switch this ${one} off or on (one that's off isn't saved)`,
+                (items, i) => (items[i] = { ...items[i], off: !items[i].off }),
+            ],
+            ["×", `Remove this ${one}`, remove, (i, last) => last === 0],
+        ].filter(Boolean);
+        const makeCard = id => {
+            const swatch = el("i");
+            const text = el("span");
+            const name = el("button", { className: "item-name" }, swatch, text);
+            name.addEventListener("click", () => {
+                picked = id;
+                show(current());
+                updateButtons();
+            });
+            const buttons = tools.map(([sign, title, act]) => {
+                const always = sign === "Off" || sign === "×"; // the others only show on the picked card
+                return button(always ? "layer-button" : "layer-button picked-only", sign, title, act, id);
+            });
+            const box = el("div", { className: "item" }, el("div", { className: "item-head" }, name, ...buttons));
+            return { box, swatch, text, name, buttons };
+        };
+
+        const made = new Map(); // the cards by their item's id
+        const inside = el("div", { className: "item-rows" }, row);
+        const cards = el("div", { className: "items" });
+        const showCards = value => {
+            const place = at(value);
+            const last = value[key].length - 1;
+            const boxes = value[key].map((item, i) => {
+                if (!made.has(item.id)) made.set(item.id, makeCard(item.id));
+                const { box, swatch, text, name, buttons } = made.get(item.id);
+                text.textContent = nameOf(item, i, last) + (item.off ? " (off)" : "");
+                swatch.hidden = !item.color;
+                swatch.style.background = item.color ?? "";
+                box.classList.toggle("picked", i === place);
+                box.classList.toggle("off", item.off);
+                name.setAttribute("aria-expanded", i === place);
+                buttons.forEach((node, n) => {
+                    const [sign, , , grayed] = tools[n];
+                    node.disabled = !!grayed?.(i, last);
+                    if (sign !== "Off") return;
+                    node.classList.toggle("on", item.off);
+                    node.setAttribute("aria-pressed", item.off);
+                });
+                return box;
+            });
+            // only when something moved: taking a slider out of the page would end the drag it's in
+            if (boxes.length !== cards.children.length || boxes.some((box, i) => box !== cards.children[i]))
+                cards.replaceChildren(...boxes);
+            if (inside.parentElement !== boxes[place]) boxes[place].append(inside);
+            return { item: value[key][place], last };
+        };
+
+        const addButton = button("add-item", `+ Add a ${one}`, add[0], add[1]);
+        const listRow = el("div", { className: "control" }, addButton, resetButton(key));
         listRow.partName = key;
 
         // each row is one part of the picked item. The list's own row is which items there are, in which order
@@ -1193,41 +1269,21 @@ function makeRow(control) {
 
         return {
             row: listRow,
-            buttons,
+            addButton,
+            insert,
             item: value => value[key][at(value)],
-            change: part => set(edit(current(), part)),
-            // a button that changes the list: "act" gets a copy of the list and the picked item's place in it
-            button: (text, title, act) => {
-                const node = el("button", { className: "layer-button", title }, text);
-                node.setAttribute("aria-label", title);
-                node.addEventListener("click", () => {
-                    const items = [...current()[key]];
-                    act(items, at(current()));
-                    set({ ...current(), [key]: items });
-                    done();
-                    show(current());
-                });
-                return node;
+            change: part => {
+                set(edit(current(), part));
+                showCards(current());
             },
-            insert: (items, i, item) => {
-                picked = "new" + ++newItems;
-                items.splice(i, 0, { ...item, id: picked, off: false });
+            // puts these rows inside the picked card, and gives what goes in the fold. "after" is for the whole value
+            place: (rows, after = []) => {
+                inside.append(...rows);
+                row.inFold = [cards, listRow, ...after];
+                row.extras = [listRow, ...rows, ...after];
             },
-            swap: (items, i, j) => ([items[i], items[j]] = [items[j], items[i]]),
-            remove: (items, i) => {
-                items.splice(i, 1);
-                picked = items[Math.min(i, items.length - 1)].id;
-            },
-            // fills the dropdown, and gives the picked item and its place
-            show: (value, nameOf) => {
-                const place = at(value);
-                const last = value[key].length - 1;
-                picker.replaceChildren(
-                    ...value[key].map((item, i) => el("option", { value: item.id }, nameOf(item, i, last))),
-                );
-                picker.value = value[key][place].id;
-                return { item: value[key][place], place, last };
-            },
+            // updates the cards, and gives the picked item and the last one's place
+            show: showCards,
         };
     };
 
@@ -1266,8 +1322,15 @@ function makeRow(control) {
             list.value = value;
         };
     } else if (control.type === "shadow") {
-        const list = itemList("layers", "Shadow layer", "Which of the shadows the color and the rows below change");
-        const { change, button, insert, swap } = list;
+        const fresh = { color: "#000000", alpha: 0.6, x: 0, y: 4, blur: 10, spread: 0, inset: false };
+        const list = itemList("layers", {
+            one: "shadow",
+            nameOf: (l, i) => `Shadow ${i + 1}`,
+            add: ["Add a shadow on top", layers => list.insert(layers, 0, fresh)],
+            move: ["Move this shadow up", "Move this shadow down"],
+            copy: true,
+        });
+        const { change } = list;
         const swatch = input("color", control.label);
         const opacity = numberField(`${control.label} opacity`, "%", 0, 100, [0, 100], n => change({ alpha: n / 100 }));
         const x = numberField(`${control.label} X`, "px", -20, 20, [-200, 200], n => change({ x: n }));
@@ -1277,19 +1340,8 @@ function makeRow(control) {
             ? numberField(`${control.label} Spread`, "px", -20, 20, [-200, 200], n => change({ spread: n }))
             : null;
         listen(swatch, () => change({ color: swatch.value }));
-        const fresh = { color: "#000000", alpha: 0.6, x: 0, y: 4, blur: 10, spread: 0, inset: false };
-        const add = button("+", "Add a shadow on top", layers => insert(layers, 0, fresh));
-        const copy = button("⧉", "Duplicate this shadow", (layers, i) => insert(layers, i, layers[i]));
-        const up = button("↑", "Move this shadow up", (layers, i) => swap(layers, i, i - 1));
-        const down = button("↓", "Move this shadow down", (layers, i) => swap(layers, i, i + 1));
-        const off = button("Off", "Switch this shadow off or on (one that's off isn't saved)", (layers, i) => {
-            layers[i] = { ...layers[i], off: !layers[i].off };
-        });
-        const remove = button("×", "Remove this shadow", list.remove);
         list.row.dataset.id = control.id + "-Layer";
-        list.buttons.append(add, copy, up, down, off, remove);
-        row.extras = [
-            list.row,
+        list.place([
             extraRow("Shadow opacity", "How see-through the shadow is", opacity, "alpha"),
             extraRow("Shadow X", "How far right the shadow sits (left if below 0)", x, "x"),
             extraRow("Shadow Y", "How far down the shadow sits (up if below 0)", y, "y"),
@@ -1304,26 +1356,17 @@ function makeRow(control) {
                       ),
                   ]
                 : []),
-        ];
+        ]);
         field = swatch;
         side = el("span");
         show = value => {
-            // the first shadow is drawn on top of the others
-            const { item, place, last } = list.show(
-                value,
-                (l, i, last) => `Layer ${i + 1}${last && !i ? " (top)" : ""}${l.off ? " (off)" : ""}`,
-            );
+            const { item } = list.show(value);
             swatch.value = item.color;
             opacity.show(Math.round(item.alpha * 100));
             x.show(item.x);
             y.show(item.y);
             blur.show(item.blur);
             spread?.show(item.spread);
-            up.disabled = place === 0;
-            down.disabled = place === last;
-            remove.disabled = last === 0;
-            off.classList.toggle("on", item.off);
-            off.setAttribute("aria-pressed", item.off);
         };
     } else if (control.type === "border") {
         const current = () => (control.id in changes ? changes[control.id] : row.original);
@@ -1347,11 +1390,14 @@ function makeRow(control) {
             opacity.show(Math.round(value.alpha * 100));
         };
     } else if (control.type === "filter") {
-        const list = itemList(
-            "filters",
-            "Filter",
-            "Which of the filters the rows show and change. They're applied from first to last",
-        );
+        const nameOf = kind => FILTERS[kind]?.label ?? "Other";
+        const fresh = { kind: "brightness", amount: FILTERS.brightness.start, css: "" };
+        const list = itemList("filters", {
+            one: "filter",
+            nameOf: ({ kind }, i) => `${i + 1}. ${nameOf(kind)}`,
+            add: ["Add a filter, applied after the others", filters => list.insert(filters, filters.length, fresh)],
+            move: ["Apply this filter earlier", "Apply this filter later"],
+        });
         const current = () => (control.id in changes ? changes[control.id] : row.original);
         const kinds = input("select", control.label);
         listen(kinds, () => {
@@ -1370,18 +1416,8 @@ function makeRow(control) {
             extra.unit = unit;
             return extra;
         });
-        const add = list.button("+", "Add a filter", items =>
-            list.insert(items, items.length, { kind: "brightness", amount: FILTERS.brightness.start, css: "" }),
-        );
-        const up = list.button("↑", "Apply this filter earlier", (items, i) => list.swap(items, i, i - 1));
-        const down = list.button("↓", "Apply this filter later", (items, i) => list.swap(items, i, i + 1));
-        const off = list.button("Off", "Switch this filter off or on (one that's off isn't saved)", (items, i) => {
-            items[i] = { ...items[i], off: !items[i].off };
-        });
-        const remove = list.button("×", "Remove this filter", list.remove);
         list.row.dataset.id = control.id + "-Filter";
-        list.buttons.append(add, up, down, off, remove);
-        row.extras = [list.row, ...amountRows];
+        list.place(amountRows);
 
         // the kind and its amount belong together: another kind has no amount to go back to, and resetting the kind
         // brings its amount along
@@ -1398,14 +1434,10 @@ function makeRow(control) {
         field = kinds;
         side = el("span");
         show = value => {
-            const name = kind => FILTERS[kind]?.label ?? "Other";
-            const { item, place, last } = list.show(
-                value,
-                ({ kind, off }, i) => `${i + 1}. ${name(kind)}${off ? " (off)" : ""}`,
-            );
+            const { item, last } = list.show(value);
             const listed = Object.keys(FILTERS);
             if (item.kind === "other") listed.push("other");
-            kinds.replaceChildren(...listed.map(kind => el("option", { value: kind }, name(kind))));
+            kinds.replaceChildren(...listed.map(kind => el("option", { value: kind }, nameOf(kind))));
             kinds.value = item.kind;
             const { unit, max } = FILTERS[item.kind] ?? {};
             amountRows.forEach(extra => (extra.hidden = extra.unit !== unit));
@@ -1414,11 +1446,6 @@ function makeRow(control) {
                 amounts[unit].show(item.amount);
             }
             list.row.hidden = !last && item.kind === "none";
-            up.disabled = place === 0;
-            down.disabled = place === last;
-            remove.disabled = last === 0;
-            off.classList.toggle("on", item.off);
-            off.setAttribute("aria-pressed", item.off);
         };
     } else {
         const swatch = input("color", control.label);
@@ -1426,42 +1453,36 @@ function makeRow(control) {
         hex.title = "A hex code like #ffb86b, or any CSS color";
         const current = () => (control.id in changes ? changes[control.id] : row.original);
         // the background can be a gradient: a list of colors, each with its own opacity and place
+        const addStop = (items, i) => {
+            if (items.length === 1) {
+                // from this color to a lighter or darker one
+                const [only] = items;
+                const light = parseInt(only.color.slice(3, 5), 16) > 127; // green is the most of how bright it looks
+                const other = mixColors(only, { color: light ? "#000000" : "#ffffff", alpha: only.alpha }, 0.4);
+                items[0] = { ...only, at: 0 };
+                stops.insert(items, 1, { ...other, alpha: only.alpha || 1, at: 100 });
+                return;
+            }
+            // halfway to the next color (or from the one before, for the last), so the gradient looks the same at first
+            const order = [...items].sort((a, b) => a.at - b.at);
+            const n = Math.min(order.indexOf(items[i]), order.length - 2);
+            const [a, b] = [order[n], order[n + 1]];
+            stops.insert(items, items.indexOf(b), { ...mixColors(a, b), at: Math.round((a.at + b.at) / 2) });
+        };
         const stops =
             control.type === "fill"
-                ? itemList(
-                      "stops",
-                      "Gradient",
-                      "Add a color to make a gradient. The color, opacity and position are the picked one's",
-                  )
+                ? itemList("stops", {
+                      one: "color",
+                      nameOf: ({ at }, i, last) => (last ? `Color ${i + 1} (${Math.round(at)}%)` : "One color"),
+                      add: ["Add a color to make a gradient", addStop],
+                  })
                 : null;
-        const stopName = ({ at }, i, last) => (last ? `Color ${i + 1} (${Math.round(at)}%)` : "One color");
-        let opacity, position, angle, add, remove;
+        let opacity, position, angle;
         if (stops) {
             opacity = numberField("Background opacity", "%", 0, 100, [0, 100], n => stops.change({ alpha: n / 100 }));
-            position = numberField("Color position", "%", 0, 100, [-100, 200], n => {
-                stops.change({ at: n });
-                stops.show(current(), stopName);
-            });
+            position = numberField("Color position", "%", 0, 100, [-100, 200], n => stops.change({ at: n }));
             angle = numberField("Gradient angle", "°", 0, 360, [0, 360], n => set({ ...current(), angle: n }));
-            add = stops.button("+", "Add a color", (items, i) => {
-                if (items.length === 1) {
-                    // from this color to a lighter or darker one
-                    const [only] = items;
-                    const light = parseInt(only.color.slice(3, 5), 16) > 127; // green is the most of how bright it looks
-                    const other = mixColors(only, { color: light ? "#000000" : "#ffffff", alpha: only.alpha }, 0.4);
-                    items[0] = { ...only, at: 0 };
-                    stops.insert(items, 1, { ...other, alpha: only.alpha || 1, at: 100 });
-                    return;
-                }
-                // halfway to the next color (or from the one before, for the last), so the gradient looks the same at first
-                const order = [...items].sort((a, b) => a.at - b.at);
-                const n = Math.min(order.indexOf(items[i]), order.length - 2);
-                const [a, b] = [order[n], order[n + 1]];
-                stops.insert(items, items.indexOf(b), { ...mixColors(a, b), at: Math.round((a.at + b.at) / 2) });
-            });
-            remove = stops.button("×", "Remove this color", stops.remove);
             stops.row.dataset.id = control.id + "-Gradient";
-            stops.buttons.append(add, remove);
             const opacityRow = extraRow(
                 "Background opacity",
                 "How see-through the background is: 0% is invisible, 100% is solid",
@@ -1472,7 +1493,7 @@ function makeRow(control) {
             const positionRow = extraRow("Color position", "Where in the gradient this color sits", position, "at");
             const angleRow = extraRow("Gradient angle", "0° goes up, 90° right, 180° down, 270° left", angle, "angle");
             positionRow.gradientOnly = angleRow.gradientOnly = true;
-            row.extras = [stops.row, opacityRow, positionRow, angleRow];
+            stops.place([opacityRow, positionRow], [angleRow]);
         }
         const put = (color, a) => {
             swatch.value = color;
@@ -1524,13 +1545,12 @@ function makeRow(control) {
         side = el("span");
         show = value => {
             if (stops) {
-                const { item, last } = stops.show(value, stopName);
+                const { item, last } = stops.show(value);
                 hex.value = item.color;
                 put(item.color, item.alpha);
                 position.show(Math.round(item.at));
                 angle.show(value.angle);
-                add.disabled = last >= 3;
-                remove.disabled = last === 0;
+                stops.addButton.disabled = last >= 3;
             } else {
                 hex.value = value;
                 put(value);
@@ -1617,7 +1637,7 @@ function buildControls(text) {
                 },
                 el("summary", { className: "fold-name", title: note(control.about, control.vars) }, control.label),
             );
-            fold.append(row, ...row.extras);
+            fold.append(...(row.inFold ?? [row, ...row.extras]));
             section.append(fold);
         } else {
             section.append(row);

@@ -460,20 +460,36 @@
     resetRow("coverShadow-Shadow spread");
     r.spreadReset = `${spread?.value} | ${changeBlock().match(/--artwork-shadow: [^;]+/)?.[0] ?? "not saved"}`;
 
-    // the Layer dropdown: shown only for several shadows, and the rows show, change, light up and reset the picked one
-    const layerPicker = () => document.querySelector('.control[data-id="coverShadow-Layer"]:not([hidden]) select');
-    const pickLayer = i => {
-        const list = layerPicker();
-        if (!list) return;
-        list.value = i;
-        list.dispatchEvent(new Event("change"));
-    };
+    // the cards of a list, like a shadow's layers. "id" is the row with the list's Add button
+    const cardsOf = id => [
+        ...(document
+            .querySelector(`.control[data-id="${id}"]:not([hidden])`)
+            ?.closest("details")
+            .querySelectorAll(".item") ?? []),
+    ];
+    const cardNames = id =>
+        cardsOf(id)
+            .map(card => card.querySelector(".item-name").textContent)
+            .join(", ");
+    const pickCard = (id, i) => cardsOf(id)[i]?.querySelector(".item-name").click();
+    // the picked card's button, or Add, by the start of its hint
+    const cardButton = (id, name) =>
+        [
+            ...cardsOf(id).flatMap(card =>
+                card.matches(".picked") ? [...card.querySelectorAll(".layer-button")] : [],
+            ),
+            document.querySelector(`.control[data-id="${id}"] .add-item`),
+        ].find(b => b?.title.startsWith(name));
+
+    // the shadow cards: the rows show, change, light up and reset the picked one
+    const pickLayer = i => pickCard("coverShadow-Layer", i);
+
     const savedShadow = () => changeBlock().match(/--artwork-shadow: [^;]+/)?.[0] ?? "not saved";
     const blurLit = () => lit(["coverShadow-Shadow blur"]);
     await opened("default");
-    r.layerNone = [...(layerPicker()?.options ?? [])].map(o => o.textContent).join(", ");
+    r.layerNone = cardNames("coverShadow-Layer");
     await opened("neon");
-    r.layerNames = [...(layerPicker()?.options ?? [])].map(o => o.textContent).join(", ");
+    r.layerNames = cardNames("coverShadow-Layer");
     pickLayer(1);
     r.layerPicked = `${shadow("coverShadow")} | undo ${document.getElementById("undo").disabled ? "off" : "on"}`;
     const second = shadowBox("coverShadow", "Shadow blur");
@@ -487,10 +503,7 @@
     r.layerReset = `${second?.value} | ${savedShadow()}`;
 
     // the layer buttons. Each row shows: which rows light up (Layer, blur), the picked layer's blur, and what's saved
-    const layerButton = name =>
-        [...document.querySelectorAll('.control[data-id="coverShadow-Layer"] .layer-button')].find(b =>
-            b.title.startsWith(name),
-        );
+    const layerButton = name => cardButton("coverShadow-Layer", name);
     const layerNow = () =>
         [
             lit(["coverShadow-Layer", "coverShadow-Shadow blur"]),
@@ -505,9 +518,9 @@
     layerButton("Add")?.click();
     r.layerAdded = layerNow();
     undoOnce();
-    r.layerAddUndone = `${layerNow()} | ${layerPicker()?.options.length}`;
+    r.layerAddUndone = `${layerNow()} | ${cardsOf("coverShadow-Layer").length}`;
     layerButton("Duplicate")?.click();
-    r.layerCopied = `${layerNow()} | ${layerPicker()?.options.length}`;
+    r.layerCopied = `${layerNow()} | ${cardsOf("coverShadow-Layer").length}`;
     undoOnce();
     pickLayer(1);
     layerButton("Move this shadow up")?.click();
@@ -521,10 +534,10 @@
     layerButton("Remove")?.click();
     r.layerRemoved = `${layerNow()} | remove ${layerButton("Remove")?.disabled ? "off" : "on"}`;
     resetRow("coverShadow-Layer");
-    r.layerRemoveReset = `${layerNow()} | ${layerPicker()?.options.length}`;
+    r.layerRemoveReset = `${layerNow()} | ${cardsOf("coverShadow-Layer").length}`;
 
     // switching a shadow off leaves it out of the preview and of what's saved, but keeps it in the list
-    const layerNames = () => [...(layerPicker()?.options ?? [])].map(o => o.textContent).join(", ");
+    const layerNames = () => cardNames("coverShadow-Layer");
     await opened("neon");
     layerButton("Switch")?.click();
     r.layerOff = `${layerNow()} | ${layerNames()} | ${css("#artwork", "boxShadow")}`;
@@ -538,35 +551,28 @@
     r.layerOffReset = `${layerNow()} | ${layerNames()}`;
     const layerFold = document.querySelector('.control[data-id="coverShadow-Layer"]')?.closest("details[name]");
     if (layerFold) layerFold.open = true; // a closed fold has no sizes to measure
-    const layerParts = [...document.querySelectorAll('.control[data-id="coverShadow-Layer"] .layer-button')].map(b =>
+    const layerParts = [...(layerFold?.querySelectorAll(".item.picked .layer-button") ?? [])].map(b =>
         b.getBoundingClientRect(),
     );
-    r.layerButtonsFit = `${new Set(layerParts.map(b => b.top)).size} line`;
+    r.layerButtonsFit = `${layerParts.length} buttons, ${new Set(layerParts.map(b => b.top)).size} line`;
 
     // gradient backgrounds: one color is a plain background, more make a gradient
     const fillBox = name =>
         document.querySelector(`.control[data-id="background-${name}"]:not([hidden]) input[type=number]`);
-    const fillButton = name =>
-        [...document.querySelectorAll('.control[data-id="background-Gradient"] .layer-button')].find(b =>
-            b.title.startsWith(name),
-        );
-    const fillPicker = () => document.querySelector('.control[data-id="background-Gradient"]:not([hidden]) select');
+    const fillButton = name => cardButton("background-Gradient", name);
     const fillSaved = () =>
         changeBlock()
             .match(/--panel-bg: [^;]+/)?.[0]
             .replace("--panel-bg: ", "") ?? "not saved";
     const fillNow = () =>
         [
-            [...(fillPicker()?.options ?? [])].map(o => o.textContent).join(", ") || "hidden",
+            cardNames("background-Gradient") || "hidden",
             box("background", "input[type=color]")?.value,
             fillBox("Color position")?.value ?? "no position",
             fillBox("Gradient angle")?.value ?? "no angle",
         ].join(" | ");
     const pickStop = i => {
-        const list = fillPicker();
-        if (!list) return;
-        list.selectedIndex = i;
-        list.dispatchEvent(new Event("change"));
+        pickCard("background-Gradient", i);
     };
     await opened("cassette");
     r.fillStart = fillNow();
@@ -634,8 +640,7 @@
     const filterRow = id => document.querySelector(`.control[data-id="coverFilter${id}"]:not([hidden])`);
     const filterKind = () => filterRow("")?.querySelector("select");
     const filterAmount = () => filterRow("-Filter amount")?.querySelector("input[type=number]");
-    const filterButton = name =>
-        [...(filterRow("-Filter")?.querySelectorAll(".layer-button") ?? [])].find(b => b.title.startsWith(name));
+    const filterButton = name => cardButton("coverFilter-Filter", name);
     const filterLit = () =>
         [filterRow(""), filterRow("-Filter"), filterRow("-Filter amount")]
             .map(e => (e?.classList.contains("changed") ? "lit" : "-"))
@@ -644,8 +649,7 @@
         [
             filterKind()?.selectedOptions[0]?.textContent,
             filterAmount()?.value ?? "no amount",
-            [...(filterRow("-Filter")?.querySelector("select").options ?? [])].map(o => o.textContent).join(", ") ||
-                "no list",
+            cardNames("coverFilter-Filter") || "no list",
             filterLit(),
             changeBlock()
                 .match(/--artwork-filter: [^;]+/)?.[0]
@@ -795,6 +799,35 @@
     foldLine("Cover border")?.querySelector("summary").click();
     await sleep(50);
     r.lineOpened += ` then ${openFolds()} | ${groups()}`;
+
+    // the picked card holds the rows, and the others only their name, Off and Remove, which work without picking them
+    await opened("neon");
+    const cardLook = () =>
+        cardsOf("coverShadow-Layer")
+            .map(card => {
+                const shown = [...card.querySelectorAll(".layer-button")].filter(
+                    b => getComputedStyle(b).display !== "none",
+                );
+                return `${card.querySelectorAll(".control").length} rows, ${shown.length} buttons`;
+            })
+            .join(" / ");
+    r.cardRows = cardLook();
+    pickLayer(1);
+    r.cardRows += ` | ${cardLook()}`;
+    cardsOf("coverShadow-Layer")[0]?.querySelector('[title^="Switch"]').click();
+    r.cardOther = `${layerNow()} | ${layerNames()}`;
+    // changing a row keeps it in place (or a drag would end), and a color shows on its card straight away
+    const cardFold = foldLine("Cover shadow");
+    if (cardFold) cardFold.open = true;
+    const typedBlur = shadowBox("coverShadow", "Shadow blur");
+    typedBlur.focus();
+    enter(typedBlur, 25);
+    const paint = box("coverShadow", "input[type=color]");
+    paint.value = "#00ff00";
+    paint.dispatchEvent(new Event("input"));
+    const cardColor = cardsOf("coverShadow-Layer")[1]?.querySelector("i");
+    r.cardLive = `${document.activeElement === typedBlur ? "focus kept" : "focus lost"} | ${cardColor && getComputedStyle(cardColor).backgroundColor}`;
+    paint.dispatchEvent(new Event("change"));
 
     // a saved fold list that isn't a list, or storage that's blocked, still shows the controls
     const errorsBefore = errors.length;
