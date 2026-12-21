@@ -12,13 +12,6 @@ const portBox = document.getElementById("port");
 const restartBox = document.getElementById("restart-box");
 let defaults = {};
 
-// Makes an element: el("span", { className: "badge" }, "Playing")
-function el(tag, props = {}, ...children) {
-    const node = Object.assign(document.createElement(tag), props);
-    node.append(...children);
-    return node;
-}
-
 // ==============================
 // Reading the settings
 // ==============================

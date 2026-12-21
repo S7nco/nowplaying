@@ -111,6 +111,8 @@ window.addEventListener("error", e => probeErrors.push(e.message));
         startup: document.getElementById("startup").checked,
         notice: document.getElementById("notice").hidden ? "" : document.getElementById("notice").textContent,
         detected: document.getElementById("detected").textContent.trim(),
+        pageBg: document.body.dataset.bg || "(none)",
+        sharedEl: typeof el,
     };
 
     // Move two sliders quickly: both must be saved (0.3.0 saved only the last one)

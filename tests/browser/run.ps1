@@ -390,10 +390,12 @@ Test-Check "a second Copy URL click restarts its 'Copied!' time (0.3.2 kept the 
 Test-Check "without the clipboard API, the enlarged view copies from a box inside it (0.3.1 couldn't)" ($now.gallery.copyFocusWithoutClipboard -eq "TEXTAREA in the view") $now.gallery.copyFocusWithoutClipboard
 Test-Check "a copy that fails doesn't say Copied! (0.3.1 did)" ($now.gallery.copyLabelWhenItFails -and $now.gallery.copyLabelWhenItFails -ne "Copied!") $now.gallery.copyLabelWhenItFails
 Test-Check "on this PC, the gallery links to Settings" ($now.gallery.settingsLink -eq "settings.html") $now.gallery.settingsLink
+Test-Check "the gallery shows the saved preview background, and its dot is lit" ($now.gallery.previewBg -match '^(\w+) / \1$') $now.gallery.previewBg
 Test-Check "no script errors in the gallery" (-not $now.gallery.errors) $now.gallery.errors
 Test-Check "two EQ sliders moved quickly are both saved (0.3.0 lost one)" ($now.settings.twoSlidersSaved -match 'eq_ceil_db":-20' -and $now.settings.twoSlidersSaved -match 'eq_floor_db":-90') $now.settings.twoSlidersSaved
 Test-Check "'Saved' clears after a couple of seconds" (-not $now.settings.statusLater) $now.settings.statusLater
 Test-Check "no script errors on the settings page" (-not $now.settings.errors) $now.settings.errors
+Test-Check "the settings page has the shared helpers, but not the preview background" ($now.settings.sharedEl -eq "function" -and $now.settings.pageBg -eq "(none)") "el: $($now.settings.sharedEl) / background: $($now.settings.pageBg)"
 Test-Check "values typed into config.toml that won't work are shown (0.3.4 never checked them)" ($now.settings.notice -match "app_id_match: test problem") $now.settings.notice
 Test-Check "opened from another device, the settings page says why and shows nothing else" ($now.refused.notice -match "only available on the PC" -and $now.refused.panelsShown -eq 0 -and -not $now.refused.errors) ($now.refused | ConvertTo-Json -Compress)
 Test-Check "a hidden settings tab asks for nothing and closes the levels connection, then catches up when shown (0.5.0 kept polling)" ($now.hidden.whileHidden -eq "asked: nothing / open sockets: 0 / new sockets: 0" -and $now.hidden.shownAgain -eq "open sockets: 1 / settings: true / detected: true" -and $now.hidden.quickSwitch -eq "open sockets: 1 / levels asked: 0" -and -not $now.hidden.errors) ($now.hidden | ConvertTo-Json -Compress)
@@ -414,6 +416,7 @@ Test-Check "Reset All can be undone" ($edit.resetAll -eq $true -and $edit.resetA
 Test-Check "the menus open under their buttons, also when the page is scrolled" ($edit.menusUnder -eq "fileMenu at 0: under, editMenu at 0: under, previewMenu at 0: under, fileMenu at 60: under, editMenu at 60: under, previewMenu at 60: under") $edit.menusUnder
 Test-Check "picking a menu item closes the menu, but a background dot keeps it open" ($edit.menuItem -eq $true -and $edit.menuDot -eq "open / white / white") "item: $($edit.menuItem) | dot: $($edit.menuDot)"
 Test-Check "File > Open lists the themes beside the menu, and picking one closes both" ($edit.openMenu -eq "open open / beside / themes" -and $edit.openPicked -eq "closed closed / asks") "$($edit.openMenu) | $($edit.openPicked)"
+Test-Check "on this PC, the editor links to Settings" ($edit.settingsLink -eq "settings.html") $edit.settingsLink
 Test-Check "the bar shows which theme is being edited" ($edit.themeName -eq "default / included") $edit.themeName
 
 $save = $now.saving

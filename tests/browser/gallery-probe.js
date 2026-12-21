@@ -37,6 +37,7 @@
     r.customize = card.querySelector(".customize")?.getAttribute("href") === "editor.html#" + card.dataset.name;
     const link = document.getElementById("settingsLink");
     r.settingsLink = link && link.offsetWidth ? link.getAttribute("href") : "(none)";
+    r.previewBg = `${document.body.dataset.bg} / ${document.querySelector(".sw.on")?.dataset.bg}`;
 
     const search = async q => {
         const s = document.getElementById("search");

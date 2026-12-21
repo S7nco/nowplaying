@@ -191,14 +191,6 @@ function fallbackCopy(text, button) {
 // Cards and Sections
 // ====================================================
 
-// Makes an element: el("a", { className: "open", href: "/" }, "Open")
-// Props are set as properties; children can be elements or text
-function el(tag, props = {}, ...children) {
-    const node = Object.assign(document.createElement(tag), props);
-    node.append(...children);
-    return node;
-}
-
 // "vinyl-eq-bars" -> "Vinyl Eq Bars"
 function themeLabel(name) {
     return name.replace(/[-_]/g, " ").replace(/\b\w/g, c => c.toUpperCase());
@@ -493,35 +485,6 @@ document.getElementById("playToggle").addEventListener("click", e => {
     e.target.textContent = playing ? "Playing" : "Paused";
     applyPlayingAll();
 });
-
-// =======================================
-// Preview Background
-// =======================================
-const BG_KEY = "nowplaying-gallery-bg";
-
-function setPreviewBg(name) {
-    document.body.dataset.bg = name;
-    document.querySelectorAll(".sw").forEach(c => c.classList.toggle("on", c.dataset.bg === name));
-    try {
-        localStorage.setItem(BG_KEY, name);
-    } catch (e) {}
-}
-
-document.querySelectorAll(".sw").forEach(chip => chip.addEventListener("click", () => setPreviewBg(chip.dataset.bg)));
-
-let savedBg = "dark";
-try {
-    savedBg = localStorage.getItem(BG_KEY) || "dark";
-} catch (e) {}
-setPreviewBg(savedBg);
-
-// =================================
-// Settings Link
-// =================================
-// Settings only opens on the PC running Now Playing, by these names, so only offer it then
-if (["localhost", "127.0.0.1", "[::1]"].includes(location.hostname)) {
-    document.getElementById("settingsLink").hidden = false;
-}
 
 fetch("/themes.json")
     .then(r => r.json())

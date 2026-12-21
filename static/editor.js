@@ -684,12 +684,6 @@ let newItems = 0; // how many list items (shadow layers) were added, so each get
 const $ = id => document.getElementById(id);
 const capital = text => text.replace(/^./, c => c.toUpperCase());
 
-function el(tag, props = {}, ...children) {
-    const node = Object.assign(document.createElement(tag), props);
-    node.append(...children);
-    return node;
-}
-
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
 // One step that Undo can take back. "before" is what the changes were before it
@@ -2235,22 +2229,6 @@ window.addEventListener("beforeunload", e => {
     if (unsaved()) e.preventDefault();
 });
 
-// preview background, the same choice as the gallery's
-const BG_KEY = "nowplaying-gallery-bg";
-function setPreviewBg(name) {
-    document.body.dataset.bg = name;
-    document.querySelectorAll(".sw").forEach(c => c.classList.toggle("on", c.dataset.bg === name));
-    try {
-        localStorage.setItem(BG_KEY, name);
-    } catch (e) {}
-}
-document.querySelectorAll(".sw").forEach(sw => sw.addEventListener("click", () => setPreviewBg(sw.dataset.bg)));
-let savedBg = "dark";
-try {
-    savedBg = localStorage.getItem(BG_KEY) || "dark";
-} catch (e) {}
-setPreviewBg(savedBg);
-
 window.addEventListener("resize", fit);
 
 loadThemes()
@@ -2262,11 +2240,3 @@ loadThemes()
     .catch(() => {
         showMessage("Couldn't load the theme list. Is Now Playing running?");
     });
-
-// =================================
-// Settings Link
-// =================================
-// Settings only opens on the PC running Now Playing, by these names, so only offer it then
-if (["localhost", "127.0.0.1", "[::1]"].includes(location.hostname)) {
-    document.getElementById("settingsLink").hidden = false;
-}

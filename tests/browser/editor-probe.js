@@ -179,6 +179,8 @@
         r.menuItem = pick("editMenu", "#copyCss") === `closed / ${bg}`;
         // a background dot keeps its menu open, so several can be tried
         r.menuDot = pick("previewMenu", '.sw[data-bg="white"]') + " / " + localStorage.getItem("nowplaying-gallery-bg");
+        const settings = document.getElementById("settingsLink");
+        r.settingsLink = settings && !settings.hidden ? settings.getAttribute("href") : "(none)";
         document.getElementById("previewMenu").hidePopover();
 
         // File > Open: the list opens beside its item and keeps File open. Picking a theme closes both
