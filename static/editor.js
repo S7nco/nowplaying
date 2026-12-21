@@ -607,7 +607,7 @@ let copied = true; // false once there are changes that weren't copied or saved
 let frame = null;
 let shown = null; // the preview on screen; frame is the newest, which may still be loading
 const rows = new Map(); // control id -> its row on the page
-let newLayers = 0; // how many shadow layers were added, so each gets its own id
+let newItems = 0; // how many list items (shadow layers) were added, so each gets its own id
 
 const $ = id => document.getElementById(id);
 
@@ -997,6 +997,96 @@ function makeRow(control) {
     };
 
     let field, side, show;
+
+    // For a control whose value holds a list, like a shadow's layers: a row with a dropdown to pick one item, and
+    // buttons to change the list. The other rows show and change the picked item. "key" is the list's name in the value
+    const itemList = (key, label, about) => {
+        const current = () => (control.id in changes ? changes[control.id] : row.original);
+        let picked = "0"; // the id of the picked item
+        // where that item is now (the first one, if Undo or a reset took it away)
+        const at = value => {
+            const place = value[key].findIndex(item => item.id === picked);
+            return Math.max(0, place);
+        };
+        // a copy of the value with parts of the picked item replaced
+        const edit = (value, part) => ({
+            ...value,
+            [key]: value[key].map((item, i) => (i === at(value) ? { ...item, ...part } : item)),
+        });
+        const picker = input("select", label);
+        picker.addEventListener("change", () => {
+            picked = picker.value;
+            show(current());
+            updateButtons();
+        });
+        const buttons = el("span", { className: "layers" }, picker);
+        const listRow = el(
+            "div",
+            { className: "control" },
+            el("span", { className: "label", title: about }, label),
+            buttons,
+            resetButton(key),
+        );
+        listRow.partName = key;
+
+        // each row is one part of the picked item. The list's own row is which items there are, in which order
+        row.partName = "color";
+        row.partOf = (value, part) => {
+            if (part === key) return value[key].map(({ id, off }) => ({ id, off }));
+            const mine = current()[key][at(current())];
+            // the same item in "value". The theme doesn't have an added one, so that has nothing to go back to
+            return (value[key].find(item => item.id === mine.id) ?? mine)[part];
+        };
+        row.withPart = (value, part, now) => {
+            if (part !== key) return edit(value, { [part]: now });
+            // the theme's items in its order, keeping what was changed in the ones still there
+            const find = (list, id) => list.find(item => item.id === id);
+            const items = now.map(({ id, off }) => ({
+                ...(find(value[key], id) ?? find(row.original[key], id)),
+                off,
+            }));
+            return { ...value, [key]: items };
+        };
+
+        return {
+            row: listRow,
+            buttons,
+            change: part => set(edit(current(), part)),
+            // a button that changes the list: "act" gets a copy of the list and the picked item's place in it
+            button: (text, title, act) => {
+                const node = el("button", { className: "layer-button", title }, text);
+                node.setAttribute("aria-label", title);
+                node.addEventListener("click", () => {
+                    const items = [...current()[key]];
+                    act(items, at(current()));
+                    set({ ...current(), [key]: items });
+                    done();
+                    show(current());
+                });
+                return node;
+            },
+            insert: (items, i, item) => {
+                picked = "new" + ++newItems;
+                items.splice(i, 0, { ...item, id: picked, off: false });
+            },
+            swap: (items, i, j) => ([items[i], items[j]] = [items[j], items[i]]),
+            remove: (items, i) => {
+                items.splice(i, 1);
+                picked = items[Math.min(i, items.length - 1)].id;
+            },
+            // fills the dropdown, and gives the picked item and its place
+            show: (value, nameOf) => {
+                const place = at(value);
+                const last = value[key].length - 1;
+                picker.replaceChildren(
+                    ...value[key].map((item, i) => el("option", { value: item.id }, nameOf(item, i, last))),
+                );
+                picker.value = value[key][place].id;
+                return { item: value[key][place], place, last };
+            },
+        };
+    };
+
     if (control.type === "font") {
         const list = input("select", control.label);
         list.append(...FONTS.map(f => el("option", { value: f }, f)));
@@ -1032,19 +1122,8 @@ function makeRow(control) {
             list.value = value;
         };
     } else if (control.type === "shadow") {
-        const current = () => (control.id in changes ? changes[control.id] : row.original);
-        let picked = "0"; // the id of the layer the rows show and change
-        // where that layer is now (the first one, if Undo or a reset took it away)
-        const at = value =>
-            Math.max(
-                0,
-                value.layers.findIndex(l => l.id === picked),
-            );
-        // a copy of the shadow with parts of the picked layer replaced
-        const edit = (value, part) => ({
-            layers: value.layers.map((l, i) => (i === at(value) ? { ...l, ...part } : l)),
-        });
-        const change = part => set(edit(current(), part));
+        const list = itemList("layers", "Shadow layer", "Which of the shadows the color and the rows below change");
+        const { change, button, insert, swap } = list;
         const swatch = input("color", control.label);
         const opacity = numberField(`${control.label} opacity`, "%", 0, 100, [0, 100], n => change({ alpha: n / 100 }));
         const x = numberField(`${control.label} X`, "px", -20, 20, [-200, 200], n => change({ x: n }));
@@ -1054,57 +1133,19 @@ function makeRow(control) {
             ? numberField(`${control.label} Spread`, "px", -20, 20, [-200, 200], n => change({ spread: n }))
             : null;
         listen(swatch, () => change({ color: swatch.value }));
-        const picker = input("select", `${control.label} layer`);
-        picker.addEventListener("change", () => {
-            picked = picker.value;
-            show(current());
-            updateButtons();
-        });
-        // a button that changes the list of layers: "act" gets a copy of the list and the picked layer's place in it
-        const layerButton = (text, title, act) => {
-            const button = el("button", { className: "layer-button", title }, text);
-            button.setAttribute("aria-label", title);
-            button.addEventListener("click", () => {
-                const layers = [...current().layers];
-                act(layers, at(current()));
-                set({ layers });
-                done();
-                show(current());
-            });
-            return button;
-        };
-        const insert = (layers, i, layer) => {
-            picked = "new" + ++newLayers;
-            layers.splice(i, 0, { ...layer, id: picked, off: false });
-        };
-        const swap = (layers, i, j) => ([layers[i], layers[j]] = [layers[j], layers[i]]);
         const fresh = { color: "#000000", alpha: 0.6, x: 0, y: 4, blur: 10, spread: 0, inset: false };
-        const add = layerButton("+", "Add a shadow on top", layers => insert(layers, 0, fresh));
-        const copy = layerButton("⧉", "Duplicate this shadow", (layers, i) => insert(layers, i, layers[i]));
-        const up = layerButton("↑", "Move this shadow up", (layers, i) => swap(layers, i, i - 1));
-        const down = layerButton("↓", "Move this shadow down", (layers, i) => swap(layers, i, i + 1));
-        const remove = layerButton("×", "Remove this shadow", (layers, i) => {
-            layers.splice(i, 1);
-            picked = layers[Math.min(i, layers.length - 1)].id;
-        });
-        const off = layerButton("Off", "Switch this shadow off or on (one that's off isn't saved)", (layers, i) => {
+        const add = button("+", "Add a shadow on top", layers => insert(layers, 0, fresh));
+        const copy = button("⧉", "Duplicate this shadow", (layers, i) => insert(layers, i, layers[i]));
+        const up = button("↑", "Move this shadow up", (layers, i) => swap(layers, i, i - 1));
+        const down = button("↓", "Move this shadow down", (layers, i) => swap(layers, i, i + 1));
+        const off = button("Off", "Switch this shadow off or on (one that's off isn't saved)", (layers, i) => {
             layers[i] = { ...layers[i], off: !layers[i].off };
         });
-        const layerRow = el(
-            "div",
-            { className: "control" },
-            el(
-                "span",
-                { className: "label", title: "Which of the shadows the color and the rows below change" },
-                "Shadow layer",
-            ),
-            el("span", { className: "layers" }, picker, add, copy, up, down, off, remove),
-            resetButton("layers"),
-        );
-        layerRow.dataset.id = control.id + "-Layer";
-        layerRow.partName = "layers";
+        const remove = button("×", "Remove this shadow", list.remove);
+        list.row.dataset.id = control.id + "-Layer";
+        list.buttons.append(add, copy, up, down, off, remove);
         row.extras = [
-            layerRow,
+            list.row,
             extraRow("Shadow opacity", "How see-through the shadow is", opacity, "alpha"),
             extraRow("Shadow X", "How far right the shadow sits (left if below 0)", x, "x"),
             extraRow("Shadow Y", "How far down the shadow sits (up if below 0)", y, "y"),
@@ -1120,53 +1161,25 @@ function makeRow(control) {
                   ]
                 : []),
         ];
-        // each row is one part of the picked layer. The layer row is the list itself: which layers, in which order
-        row.partName = "color";
-        row.partOf = (value, key) => {
-            if (key === "layers") return value.layers.map(({ id, off }) => ({ id, off }));
-            const mine = current().layers[at(current())];
-            // the same layer in "value". The theme doesn't have an added one, so that has nothing to go back to
-            return (value.layers.find(l => l.id === mine.id) ?? mine)[key];
-        };
-        row.withPart = (value, key, part) => {
-            if (key !== "layers") return edit(value, { [key]: part });
-            // the theme's layers in its order, keeping what was changed in the ones still there
-            const find = (list, id) => list.find(l => l.id === id);
-            return {
-                layers: part.map(({ id, off }) => ({
-                    ...(find(value.layers, id) ?? find(row.original.layers, id)),
-                    off,
-                })),
-            };
-        };
         field = swatch;
         side = el("span");
         show = value => {
-            const place = at(value);
-            const last = value.layers.length - 1;
-            const first = value.layers[place];
-            swatch.value = first.color;
-            opacity.show(Math.round(first.alpha * 100));
-            x.show(first.x);
-            y.show(first.y);
-            blur.show(first.blur);
-            spread?.show(first.spread);
             // the first shadow is drawn on top of the others
-            picker.replaceChildren(
-                ...value.layers.map((l, i) =>
-                    el(
-                        "option",
-                        { value: l.id },
-                        `Layer ${i + 1}${last && !i ? " (top)" : ""}${l.off ? " (off)" : ""}`,
-                    ),
-                ),
+            const { item, place, last } = list.show(
+                value,
+                (l, i, last) => `Layer ${i + 1}${last && !i ? " (top)" : ""}${l.off ? " (off)" : ""}`,
             );
-            picker.value = first.id;
+            swatch.value = item.color;
+            opacity.show(Math.round(item.alpha * 100));
+            x.show(item.x);
+            y.show(item.y);
+            blur.show(item.blur);
+            spread?.show(item.spread);
             up.disabled = place === 0;
             down.disabled = place === last;
             remove.disabled = last === 0;
-            off.classList.toggle("on", first.off);
-            off.setAttribute("aria-pressed", first.off);
+            off.classList.toggle("on", item.off);
+            off.setAttribute("aria-pressed", item.off);
         };
     } else if (control.type === "border") {
         const current = () => (control.id in changes ? changes[control.id] : row.original);
