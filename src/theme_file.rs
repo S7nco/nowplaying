@@ -261,7 +261,7 @@ fn valid_variable(var: &str) -> bool {
 /// Checks that "rgba(1, 2, 3, 0.5)" is a valid variable value
 fn valid_value(val: &str) -> bool {
     !val.is_empty()
-        && val.len() <= 300
+        && val.len() <= 2000
         && !val.contains([';', '{', '}', '\n', '\r', '\\'])
         && !val.contains("/*")
         && !val.contains("*/")
@@ -353,9 +353,13 @@ mod tests {
         ] {
             assert!(!valid_value(bad), "{bad:?}");
         }
-        // right at the limit: 300 chars fit, 301 don't
-        assert!(valid_value(&"a".repeat(300)));
-        assert!(!valid_value(&"a".repeat(301)));
+        // right at the limit: 2000 chars fit, 2001 don't
+        assert!(valid_value(&"a".repeat(2000)));
+        assert!(!valid_value(&"a".repeat(2001)));
+        // ten shadow layers, which 300 chars couldn't hold
+        assert!(valid_value(
+            &["0px 4px 10px 2px rgba(255, 61, 242, 0.55)"; 10].join(", ")
+        ));
     }
 
     // Each case; the CSS, and where each :root block's { and } are
