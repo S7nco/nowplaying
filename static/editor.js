@@ -570,6 +570,7 @@ const FONTS = [
 // Two different values per variable: if the preview looks different between them, the theme uses it
 const TRIALS = {
     color: ["rgb(1, 2, 3)", "rgb(4, 5, 6)"],
+    fill: ["rgb(1, 2, 3)", "rgb(4, 5, 6)"],
     font: ["Courier New", "Impact"],
     size: ["11px", "47px"],
     percent: ["0", "1"],
@@ -704,6 +705,16 @@ function cssValue(control, value) {
         return `${width}px ${style === "none" ? "solid" : style} ${cssValue({ alpha: true }, { color, alpha })}`;
     }
     if (control.type === "seconds") return value + "s";
+    if (control.type === "fill") {
+        // in the order they're placed, since CSS doesn't take a stop that sits before the one in front of it
+        const stops = [...value.stops].sort((a, b) => a.at - b.at);
+        const colors = stops.map(stop => cssValue({ alpha: true }, stop));
+        const base =
+            stops.length > 1
+                ? `linear-gradient(${value.angle}deg, ${colors.map((c, i) => `${c} ${stops[i].at}%`).join(", ")})`
+                : colors[0];
+        return value.over ? `${value.over}, ${base}` : base;
+    }
     const alpha = control.alpha ? value.alpha : (control.keepAlpha ?? 1);
     const hex = control.alpha ? value.color : value;
     if (alpha === 1) return hex;
@@ -722,6 +733,77 @@ function readColor(css) {
         color: "#" + [r, g, b].map(v => v.toString(16).padStart(2, "0")).join(""),
         alpha: a,
     };
+}
+
+// What --panel-bg alone draws: its color, and its gradients as an image. Read from a hidden box that uses only the
+// variable, since a theme can draw more on the panel itself, like cassette's texture. That must not be saved as part of it
+function panelFill(doc) {
+    const overlay = doc.getElementById("overlay");
+    const box = doc.createElement("div");
+    box.style.display = "none";
+    box.style.background = "var(--panel-bg)";
+    overlay.append(box);
+    // a theme that doesn't set it gets the overlay's own color
+    const from = doc.defaultView.getComputedStyle(variable("--panel-bg")(doc) ? box : overlay);
+    const fill = { color: from.backgroundColor, image: from.backgroundImage };
+    box.remove();
+    return fill;
+}
+
+// A color between two others: "t" is how far from the first (0) to the second (1)
+function mixColors(a, b, t = 0.5) {
+    const channel = ({ color }, i) => parseInt(color.slice(1 + i * 2, 3 + i * 2), 16);
+    const between = (from, to) => from + (to - from) * t;
+    const mixed = [0, 1, 2].map(i => Math.round(between(channel(a, i), channel(b, i))));
+    return {
+        color: "#" + mixed.map(v => v.toString(16).padStart(2, "0")).join(""),
+        alpha: Math.round(between(a.alpha, b.alpha) * 100) / 100,
+    };
+}
+
+// Splits a CSS list at its commas, but not at the ones inside brackets
+function splitList(css) {
+    const parts = [""];
+    let depth = 0;
+    for (const c of css) {
+        if (c === "(") depth++;
+        if (c === ")") depth--;
+        if (c === "," && !depth) parts.push("");
+        else parts[parts.length - 1] += c;
+    }
+    return parts.map(part => part.trim());
+}
+
+// A background's linear gradient as { stops, angle, over }, where "over" is the glows and textures on top of it.
+// Null for one the controls can't show, like a round gradient
+function readGradient({ color, image }) {
+    const layers = splitList(image);
+    // a file's address comes out complete, with this PC's port, which must not end up in a theme
+    if (image.includes("url(")) return null;
+    const plain = readColor(color);
+    if (plain.alpha) return { stops: [{ ...plain, at: 0, id: "0", off: false }], angle: 90, over: image };
+    const inside = layers.pop().match(/^linear-gradient\((.*)\)$/)?.[1];
+    if (!inside) return null;
+    const parts = splitList(inside);
+    let angle = 180;
+    const sides = { "to top": 0, "to right": 90, "to bottom": 180, "to left": 270 };
+    if (parts[0] in sides) angle = sides[parts.shift()];
+    else if (/^-?[\d.]+deg$/.test(parts[0])) angle = ((Math.round(parseFloat(parts.shift())) % 360) + 360) % 360;
+    const found = parts.map(part => part.match(/^(rgba?\([^)]*\))(?: (-?[\d.]+)%)?$/));
+    if (found.length < 2 || found.includes(null)) return null;
+    const at = found.map(match => (match[2] === undefined ? null : Number(match[2])));
+    at[0] ??= 0;
+    at[at.length - 1] ??= 100;
+    // the ones without a place are spread evenly between their neighbors, and none sits before the one in front of it
+    for (let i = 1; i < at.length; i++) {
+        if (at[i] === null) {
+            const next = at.findIndex((place, j) => j > i && place !== null);
+            at[i] = at[i - 1] + (at[next] - at[i - 1]) / (next - i + 1);
+        }
+        at[i] = Math.max(at[i], at[i - 1]);
+    }
+    const stops = found.map((match, i) => ({ ...readColor(match[1]), at: at[i], id: String(i), off: false }));
+    return { stops, angle, over: layers.join(", ") };
 }
 
 // What the theme itself uses, before any changes
@@ -756,6 +838,18 @@ function themeValue(control) {
     }
     if (control.type === "seconds") {
         return parseFloat(css) || control.fallback;
+    }
+    if (control.type === "fill") {
+        const solid = color => ({ stops: [{ ...color, at: 0, id: "0", off: false }], angle: 90, over: "" });
+        if (!css.image.includes("gradient")) return solid(readColor(css.color));
+        const gradient = readGradient(css);
+        if (gradient) return gradient;
+        // one the controls can't show: start from its main color. The last layer is the base (earlier ones are
+        // highlights and textures on top), and its first fairly solid color is the main one
+        const base = css.image.slice(css.image.lastIndexOf("gradient("));
+        const colors = (base.match(/rgba?\([^)]*\)/g) || []).map(readColor);
+        const main = colors.find(c => c.alpha > 0.5) || colors[0] || { color: "#000000" };
+        return solid({ color: main.color, alpha: 1 });
     }
     return control.alpha ? readColor(css) : readColor(css).color;
 }
