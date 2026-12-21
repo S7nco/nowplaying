@@ -950,6 +950,27 @@
     r.cardLive = `${document.activeElement === typedBlur ? "focus kept" : "focus lost"} | ${cardColor && getComputedStyle(cardColor).backgroundColor}`;
     paint.dispatchEvent(new Event("change"));
 
+    // shadows and borders take color codes too: a code with an opacity sets both, and other text is refused
+    await opened("neon");
+    const codeOf = id => box(id, "input.hex");
+    const typeCodes = (id, name, opacity) => {
+        const saved = () => changeBlock().match(new RegExp(`${name}: [^;]+`))?.[0] ?? "not saved";
+        const steps = [codeOf(id)?.value];
+        for (const code of ["ffb86b", "rgba(0, 255, 0, 0.5)", "banana"]) {
+            if (codeOf(id)) enter(codeOf(id), code);
+            steps.push(`${codeOf(id)?.value} ${shadowBox(id, opacity)?.value}% ${saved()}`);
+        }
+        undoOnce();
+        steps.push(`${codeOf(id)?.value} ${box(id, "input[type=color]")?.value}`);
+        return steps.join(" / ");
+    };
+    r.shadowCodes = typeCodes("coverShadow", "--artwork-shadow", "Shadow opacity");
+    r.borderCodes = typeCodes("coverBorder", "--artwork-border", "Border opacity");
+    const codeFold = foldLine("coverShadow");
+    pickPart("Cover");
+    if (codeFold) codeFold.open = true;
+    r.codeWidth = Math.round(codeOf("coverShadow")?.getBoundingClientRect().width ?? 0);
+
     // storage that's blocked still shows the controls
     const errorsBefore = errors.length;
     const [get, set] = [Storage.prototype.getItem, Storage.prototype.setItem];

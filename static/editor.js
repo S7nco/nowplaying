@@ -1167,6 +1167,36 @@ function makeRow(control) {
         };
     };
 
+    // A color button with a box next to it for the color's code. "onColor" gets the color, and how see-through it is
+    // when a typed code says so (without that, the opacity should stay as it is)
+    const colorField = onColor => {
+        const swatch = input("color", control.label);
+        const hex = input("text", control.label + " code", { className: "hex", spellcheck: false, maxLength: 40 });
+        hex.title = "A hex code like #ffb86b, or any CSS color";
+        const show = color => (swatch.value = hex.value = color);
+        listen(swatch, () => {
+            show(swatch.value);
+            onColor(swatch.value);
+        });
+        typing(hex);
+        hex.addEventListener("change", () => {
+            const typed = typedColor(hex.value);
+            if (typed) {
+                show(typed.color);
+                onColor(typed.color, typed.alpha < 1 ? typed.alpha : undefined);
+                done();
+            } else {
+                hex.value = swatch.value; // the color it still has
+                showMessage("That isn't a color. Try a code like #ffb86b.");
+            }
+        });
+        hex.addEventListener("input", () => showMessage(""));
+        hex.addEventListener("keydown", e => {
+            if (e.key === "Enter") hex.select();
+        });
+        return { hex, show, field: el("span", { className: "color" }, swatch, hex) };
+    };
+
     // a row under the control for one more part of it, like the background's opacity
     const extraRow = (label, about, number, part) => {
         const extra = el(
@@ -1390,7 +1420,11 @@ function makeRow(control) {
             copy: true,
         });
         const { change } = list;
-        const swatch = input("color", control.label);
+        const current = () => (control.id in changes ? changes[control.id] : row.original);
+        const paint = colorField((color, alpha) => {
+            change(alpha === undefined ? { color } : { color, alpha });
+            show(current());
+        });
         const opacity = numberField(`${control.label} opacity`, "%", 0, 100, [0, 100], n => change({ alpha: n / 100 }));
         const x = numberField(`${control.label} X`, "px", -20, 20, [-200, 200], n => change({ x: n }));
         const y = numberField(`${control.label} Y`, "px", -20, 20, [-200, 200], n => change({ y: n }));
@@ -1398,7 +1432,6 @@ function makeRow(control) {
         const spread = control.spread
             ? numberField(`${control.label} Spread`, "px", -20, 20, [-200, 200], n => change({ spread: n }))
             : null;
-        listen(swatch, () => change({ color: swatch.value }));
         list.row.dataset.id = control.id + "-Layer";
         list.place([
             extraRow("Shadow opacity", "How see-through the shadow is", opacity, "alpha"),
@@ -1416,11 +1449,11 @@ function makeRow(control) {
                   ]
                 : []),
         ]);
-        field = swatch;
+        field = paint.field;
         side = el("span");
         show = value => {
             const { item } = list.show(value);
-            swatch.value = item.color;
+            paint.show(item.color);
             opacity.show(Math.round(item.alpha * 100));
             x.show(item.x);
             y.show(item.y);
@@ -1430,10 +1463,12 @@ function makeRow(control) {
     } else if (control.type === "border") {
         const current = () => (control.id in changes ? changes[control.id] : row.original);
         const change = part => set({ ...current(), ...part });
-        const swatch = input("color", control.label);
+        const paint = colorField((color, alpha) => {
+            change(alpha === undefined ? { color } : { color, alpha });
+            show(current());
+        });
         const width = numberField(`${control.label} width`, "px", 0, 20, [0, 100], n => change({ width: n }));
         const opacity = numberField(`${control.label} opacity`, "%", 0, 100, [0, 100], n => change({ alpha: n / 100 }));
-        listen(swatch, () => change({ color: swatch.value }));
         row.extras = [
             extraRow("Border width", "How thick the border is (0 is none)", width, "width"),
             extraRow("Border opacity", "How see-through the border is", opacity, "alpha"),
@@ -1445,10 +1480,10 @@ function makeRow(control) {
         row.inFold = [
             el("div", { className: "item picked" }, el("div", { className: "item-rows" }, row, ...row.extras)),
         ];
-        field = swatch;
+        field = paint.field;
         side = el("span");
         show = value => {
-            swatch.value = value.color;
+            paint.show(value.color);
             width.show(value.width);
             opacity.show(Math.round(value.alpha * 100));
         };
@@ -1511,9 +1546,6 @@ function makeRow(control) {
             list.row.hidden = !last && item.kind === "none";
         };
     } else {
-        const swatch = input("color", control.label);
-        const hex = input("text", control.label + " code", { className: "hex", spellcheck: false, maxLength: 40 });
-        hex.title = "A hex code like #ffb86b, or any CSS color";
         const current = () => (control.id in changes ? changes[control.id] : row.original);
         // the background can be a gradient: a list of colors, each with its own opacity and place
         const addStop = (items, i) => {
@@ -1558,65 +1590,39 @@ function makeRow(control) {
             positionRow.gradientOnly = angleRow.gradientOnly = true;
             stops.place([opacityRow, positionRow], [angleRow]);
         }
-        const put = (color, a) => {
-            swatch.value = color;
-            if (document.activeElement !== hex) hex.value = color;
-            opacity?.show(Math.round(a * 100));
-        };
-        const setColor = (color, a) => {
+        const paint = colorField((color, a) => {
             if (stops) {
                 const value = current();
                 const kept = stops.item(value).alpha;
                 // a color picked for a background that's see-through would show nothing: make it solid
                 const alpha = a ?? (value.stops.length > 1 ? kept : kept || 1);
-                put(color, alpha);
+                opacity.show(Math.round(alpha * 100));
                 stops.change({ color, alpha });
             } else {
-                put(color);
                 set(color);
             }
             showGradient(false);
-        };
+        });
         // a gradient the controls can't show: its main color in the swatch, and a note that a color replaces it
+        const { hex } = paint;
         const showGradient = on => {
             hex.placeholder = on ? "gradient" : "";
             if (on) hex.value = "";
             hint.textContent = on ? "A gradient. Picking a color replaces it" : control.hint || "";
             row.extras?.forEach(extra => (extra.hidden = on || (!!extra.gradientOnly && current().stops.length < 2)));
         };
-        listen(swatch, () => setColor(swatch.value));
-        typing(hex);
-        hex.addEventListener("change", () => {
-            const typed = typedColor(hex.value);
-            if (typed) {
-                // keeps the opacity, unless the code says how see-through it is
-                setColor(typed.color, typed.alpha < 1 ? typed.alpha : undefined);
-                hex.value = typed.color;
-                done();
-            } else {
-                hex.value = stops ? stops.item(current()).color : current();
-                showMessage("That isn't a color. Try a code like #ffb86b.");
-            }
-        });
-        hex.addEventListener("input", () => {
-            showMessage("");
-        });
-        hex.addEventListener("keydown", e => {
-            if (e.key === "Enter") hex.select();
-        });
-        field = el("span", { className: "color" }, swatch, hex);
+        field = paint.field;
         side = el("span");
         show = value => {
             if (stops) {
                 const { item, last } = stops.show(value);
-                hex.value = item.color;
-                put(item.color, item.alpha);
+                paint.show(item.color);
+                opacity.show(Math.round(item.alpha * 100));
                 position.show(Math.round(item.at));
                 angle.show(value.angle);
                 stops.addButton.disabled = last >= 3;
             } else {
-                hex.value = value;
-                put(value);
+                paint.show(value);
             }
             showGradient(!(control.id in changes) && !!row.gradient);
         };
