@@ -82,19 +82,48 @@
     width: 100%;
 }
 
-/* a heading over each group of control */
-.controls summary.group {
-    margin: 14px 0 2px;
-    color: var(--muted);
-    font-size: 11px;
-    font-weight: 600;
-    letter-spacing: 0.12em;
-    text-transform: uppercase;
+/* the parts of the overlay: only the picked one's settings show */
+.parts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    padding: 8px 0;
+}
+
+.part-button {
+    padding: 4px 10px;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    background: none;
+    color: inherit;
+    font: inherit;
+    font-size: 12px;
     cursor: pointer;
 }
 
-.controls details:first-child summary.group {
-    margin-top: 8px;
+.part-button:hover {
+    border-color: var(--line-strong);
+}
+
+.part-button.on {
+    border-color: var(--accent);
+    color: var(--accent);
+}
+
+/* a dot on what has changes */
+.part-button.changed::after,
+.changed > .fold-name::after {
+    content: "";
+    display: inline-block;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--accent);
+}
+
+.part-button.changed::after {
+    margin-left: 6px;
+    vertical-align: middle;
 }
 
 /* a setting with several rows, like a shadow: one line that opens them */

@@ -15,7 +15,7 @@ const border = selector => doc => {
 // a variable straight from the theme's :root, for settings that change no style (like popup timing)
 const variable = name => doc => doc.defaultView.getComputedStyle(doc.documentElement).getPropertyValue(name).trim();
 
-// The headings, in the order they're shown
+// The parts of the overlay, in the order of their buttons
 const GROUPS = ["Text", "Title", "Artist", "Album", "Time", "Cover", "Progress bar", "Panel", "Theme colors", "Popup"];
 
 // "min" and "max" are a size slider's range; "limits" is how far a typed number may go
@@ -629,6 +629,9 @@ let copied = true; // false once there are changes that weren't copied or saved
 let frame = null;
 let shown = null; // the preview on screen; frame is the newest, which may still be loading
 const rows = new Map(); // control id -> its row on the page
+const parts = new Map(); // the part's name -> its button at the top and the section with its settings
+let openPart = GROUPS[0]; // the part and the setting that were opened last, to show them again on the next theme
+let openSetting = "";
 let newItems = 0; // how many list items (shadow layers) were added, so each gets its own id
 
 const $ = id => document.getElementById(id);
@@ -685,6 +688,12 @@ function updateButtons() {
         };
         row.classList.toggle("changed", changed(row.partName));
         row.extras?.forEach(extra => extra.classList.toggle("changed", changed(extra.partName)));
+        row.fold?.classList.toggle("changed", id in changes);
+    });
+    // a dot on the parts with changes, since only one part shows at a time
+    parts.forEach(({ button }, name) => {
+        const changed = controls.some(c => c.group === name && c.id in changes);
+        button.classList.toggle("changed", changed);
     });
 }
 
@@ -1576,15 +1585,16 @@ function showValues() {
     rows.forEach((row, id) => row.show(id in changes ? changes[id] : row.original));
 }
 
-// The groups folded away, as saved. Always a list, even if storage is blocked or holds something else
-function foldedGroups() {
-    try {
-        const list = JSON.parse(localStorage.getItem("nowplaying-editor-closed") || "[]");
-        return Array.isArray(list) ? list : [];
-    } catch (e) {
-        return [];
-    }
+// Shows one part's settings, and hides the others
+function showPart(name) {
+    parts.forEach(({ button, section }, part) => {
+        button.classList.toggle("on", part === name);
+        button.setAttribute("aria-pressed", part === name);
+        section.hidden = part !== name;
+    });
 }
+
+const severalRows = control => ["shadow", "border", "filter", "fill"].includes(control.type);
 
 function buildControls(text) {
     const doc = frame.contentDocument;
@@ -1598,30 +1608,30 @@ function buildControls(text) {
             c.vars.some(name => later.has(name)) ? { ...c, hint: "The theme also sets this at some sizes" } : c,
         );
     controls = workingControls(doc, all)
-        .sort((a, b) => GROUPS.indexOf(a.group) - GROUPS.indexOf(b.group))
+        // by part, with the settings that open to several rows last
+        .sort((a, b) => GROUPS.indexOf(a.group) - GROUPS.indexOf(b.group) || severalRows(a) - severalRows(b))
         // a see-through color, like the bar track's, stays as see-through when changed
         .map(c =>
             c.type !== "color" || c.alpha ? c : { ...c, keepAlpha: c.keepAlpha ?? (readColor(c.read(doc)).alpha || 1) },
         );
     $("replayPopup").disabled = variable("--popup")(doc) !== "1";
-    let group = "";
-    let section;
-    const closed = foldedGroups();
+    parts.clear();
+    const bar = el("div", { className: "parts" });
+    $("controls").append(bar);
     for (const control of controls) {
-        if (control.group !== group) {
-            group = control.group;
-            section = el("details", { open: !closed.includes(group) }, el("summary", { className: "group" }, group));
-            section.addEventListener("toggle", e => {
-                const name = e.target.querySelector("summary").textContent;
-                let list = foldedGroups();
-                list = list.filter(n => n !== name);
-                if (!e.target.open) list.push(name);
-                try {
-                    localStorage.setItem("nowplaying-editor-closed", JSON.stringify(list));
-                } catch {}
+        const name = control.group;
+        if (!parts.has(name)) {
+            const button = el("button", { className: "part-button" }, name);
+            button.addEventListener("click", () => {
+                openPart = name;
+                showPart(name);
             });
+            const section = el("div");
+            parts.set(name, { button, section });
+            bar.append(button);
             $("controls").append(section);
         }
+        const { section } = parts.get(name);
         const row = makeRow(control);
         row.original = themeValue(control);
         if (control.type === "fill") {
@@ -1632,17 +1642,22 @@ function buildControls(text) {
         if (row.extras) {
             const fold = el(
                 "details",
-                {
-                    name: "setting",
-                },
+                { name: "setting", open: control.id === openSetting },
                 el("summary", { className: "fold-name", title: note(control.about, control.vars) }, control.label),
             );
+            fold.addEventListener("toggle", () => {
+                if (fold.open) openSetting = control.id;
+                else if (openSetting === control.id) openSetting = "";
+            });
             fold.append(...(row.inFold ?? [row, ...row.extras]));
+            row.fold = fold;
             section.append(fold);
         } else {
             section.append(row);
         }
     }
+    // a theme without that part shows its first one
+    showPart(parts.has(openPart) ? openPart : controls[0]?.group);
     showValues();
     updateButtons();
 }

@@ -550,7 +550,10 @@
     resetRow("coverShadow-Layer");
     r.layerOffReset = `${layerNow()} | ${layerNames()}`;
     const layerFold = document.querySelector('.control[data-id="coverShadow-Layer"]')?.closest("details[name]");
-    if (layerFold) layerFold.open = true; // a closed fold has no sizes to measure
+
+    // a closed fold, or a part that isn't picked, has no sizes to measure
+    if (layerFold) layerFold.open = true;
+    [...document.querySelectorAll(".part-button")].find(b => b.textContent === "Cover")?.click();
     const layerParts = [...(layerFold?.querySelectorAll(".item.picked .layer-button") ?? [])].map(b =>
         b.getBoundingClientRect(),
     );
@@ -765,21 +768,51 @@
     await opened("editorial");
     r.percentSolid = faded();
 
-    // a group folded by clicking its heading stays folded on the next theme, until it's opened again
-    const groups = () =>
-        [...document.querySelectorAll("#controls > details")]
-            .map(d => d.querySelector("summary").textContent + (d.open ? "" : " (folded)"))
-            .join(", ");
-    const heading = name => [...document.querySelectorAll("#controls summary")].find(s => s.textContent === name);
+    // the parts at the top: only the picked one's settings show, also on the next theme that has it
+    const partButtons = () => [...document.querySelectorAll(".part-button")];
+    const pickPart = name =>
+        partButtons()
+            .find(b => b.textContent === name)
+            ?.click();
+    // which part is picked, and the settings that can be seen
+    const partNow = () => {
+        const seen = [...document.querySelectorAll("#controls .control, #controls summary")].filter(e =>
+            e.checkVisibility(),
+        );
+        const picked = partButtons().filter(b => b.matches(".on"));
+        return `${picked.map(b => b.textContent).join(", ")}: ${seen.map(e => e.dataset.id ?? e.textContent).join(", ")}`;
+    };
+    const closeFolds = async () => {
+        document.querySelectorAll("#controls details[name]").forEach(d => (d.open = false));
+        await sleep(50);
+    };
+    await closeFolds();
     await opened("default");
-    heading("Cover")?.click();
-    await sleep(100);
+    r.partNames = partButtons()
+        .map(b => b.textContent)
+        .join(", ");
+    pickPart("Cover");
+    r.partPicked = partNow();
     await opened("neon");
-    r.foldKept = groups();
-    heading("Cover")?.click();
-    await sleep(100);
+    r.partStays = partNow();
+    await opened("cp2077-radio-pop");
+    r.partGone = partNow().split(":")[0];
     await opened("default");
-    r.foldOpened = groups();
+    r.partBack = partNow().split(":")[0];
+
+    // a dot on the parts and settings with changes, until they're undone
+    const dots = () =>
+        [...document.querySelectorAll(".part-button.changed, details.changed > summary")]
+            .map(e => e.textContent)
+            .join(", ") || "none";
+    enter(box("titleSize", "input[type=number]"), 50);
+    r.dots = dots();
+    const dotted = shadowBox("coverBorder", "Border width");
+    if (dotted) enter(dotted, 3);
+    r.dots += ` | ${dots()}`;
+    undoOnce();
+    undoOnce();
+    r.dots += ` | ${dots()}`;
 
     // a setting with several rows is one line, and opening one closes the one that was open
     const folds = () => [...document.querySelectorAll("#controls details[name]")];
@@ -798,7 +831,11 @@
     r.lineOpened = openFolds();
     foldLine("Cover border")?.querySelector("summary").click();
     await sleep(50);
-    r.lineOpened += ` then ${openFolds()} | ${groups()}`;
+    r.lineOpened += ` then ${openFolds()}`;
+    // it's still open on the next theme, or after a save
+    await opened("neon");
+    r.lineOpened += ` | next theme: ${openFolds()}`;
+    await closeFolds();
 
     // the picked card holds the rows, and the others only their name, Off and Remove, which work without picking them
     await opened("neon");
@@ -818,6 +855,7 @@
     r.cardOther = `${layerNow()} | ${layerNames()}`;
     // changing a row keeps it in place (or a drag would end), and a color shows on its card straight away
     const cardFold = foldLine("Cover shadow");
+    pickPart("Cover");
     if (cardFold) cardFold.open = true;
     const typedBlur = shadowBox("coverShadow", "Shadow blur");
     typedBlur.focus();
@@ -829,29 +867,16 @@
     r.cardLive = `${document.activeElement === typedBlur ? "focus kept" : "focus lost"} | ${cardColor && getComputedStyle(cardColor).backgroundColor}`;
     paint.dispatchEvent(new Event("change"));
 
-    // a saved fold list that isn't a list, or storage that's blocked, still shows the controls
+    // storage that's blocked still shows the controls
     const errorsBefore = errors.length;
-    r.foldBadSaved = [];
-    for (const saved of ["not json", "5", "{}", "null", '"Cover"']) {
-        localStorage.setItem("nowplaying-editor-closed", saved);
-        await opened("default");
-        heading("Text")?.click();
-        heading("Text")?.click();
-        await sleep(100);
-        r.foldBadSaved.push(`${saved}: ${ids().length ? "controls" : "no controls"}`);
-    }
-    r.foldBadSaved = r.foldBadSaved.join(" | ");
-    localStorage.removeItem("nowplaying-editor-closed");
     const [get, set] = [Storage.prototype.getItem, Storage.prototype.setItem];
     Storage.prototype.getItem = Storage.prototype.setItem = () => {
         throw new DOMException("blocked", "SecurityError");
     };
     await opened("default");
-    heading("Cover")?.click();
-    await sleep(100);
-    r.foldBlocked = `${ids().length ? "controls" : "no controls"} / ${groups()}`;
+    pickPart("Title");
+    r.storageBlocked = `${partNow()} | errors: ${errors.slice(errorsBefore).join("; ") || "none"}`;
     [Storage.prototype.getItem, Storage.prototype.setItem] = [get, set];
-    r.foldStorageErrors = errors.slice(errorsBefore).join("; ");
     errors.length = errorsBefore;
 
     // File > Open: the arrow keys only move the highlight (0.5.3 opened every theme they passed).
