@@ -1161,6 +1161,20 @@
     const wideBox = frame().contentDocument.getElementById("overlay").getBoundingClientRect();
     r.wideFits = `${Math.round(wideBox.width)} wide: ${wideBox.right <= frame().clientWidth ? "fits" : `cut off at ${frame().clientWidth}`}`;
 
+    // the equalizer's bars and look: offered when the theme shows the equalizer, and they change the preview
+    const barsRows = () => ["eqBars", "eqSteps"].map(id => box(id, "select")?.value ?? "none").join(" / ");
+    r.barsOffered = `test-wide: ${barsRows()}`;
+    await opened("eq");
+    r.barsOffered += `, eq: ${barsRows()}`;
+    choose("eqBars", "select", "32");
+    choose("eqSteps", "select", "0");
+    await sleep(300);
+    r.barsChanged = `${frame().contentDocument.querySelectorAll("#eq span").length} bars / ${barsRows()} / ${
+        changeBlock()
+            .match(/--eq-[\w-]+: \w+/g)
+            ?.join(", ") ?? "not saved"
+    }`;
+
     r.errors = errors.join("; ");
     r.blocked = blocked.join("; ");
     await fetch("/__result", { method: "POST", body: JSON.stringify(r) });

@@ -31,6 +31,9 @@ const partSwitch = (id, group, label, about, name) => ({
     read: doc => variable(name)(doc) || "auto",
 });
 
+// Whether the theme shows the equalizer, for the settings of its bars
+const eqShown = doc => doc.defaultView.getComputedStyle(doc.getElementById("eq")).display !== "none";
+
 // The parts of the overlay, in the order of their buttons
 const GROUPS = ["Text", "Title", "Artist", "Album", "Time", "Cover", "Progress bar", "Panel", "Theme colors", "Popup"];
 
@@ -526,6 +529,31 @@ const CONTROLS = [
         // only for themes that style the equalizer's bars: without that, it shows nothing
         when: doc =>
             [...(doc.getElementById("theme-link").sheet?.cssRules ?? [])].some(rule => rule.cssText.includes("#eq")),
+    },
+    {
+        id: "eqBars",
+        group: "Panel",
+        label: "Equalizer bars",
+        type: "choice",
+        options: ["8", "16", "32", "48", "64", "96", "128"].map(n => [n, n]),
+        about: "How many bars the equalizer has. With any other number than 8, they follow 64 finer bands",
+        vars: ["--eq-bars"],
+        read: doc => variable("--eq-bars")(doc) || "8",
+        when: eqShown,
+    },
+    {
+        id: "eqSteps",
+        group: "Panel",
+        label: "Equalizer look",
+        type: "choice",
+        options: [
+            ["16", "Blocks"],
+            ["0", "Smooth"],
+        ],
+        about: "Whether the bars move in blocks or smoothly",
+        vars: ["--eq-steps"],
+        read: doc => variable("--eq-steps")(doc) || "16",
+        when: eqShown,
     },
     // Popup Group Variables ==================================================
     {

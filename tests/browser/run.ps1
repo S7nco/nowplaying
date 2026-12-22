@@ -588,6 +588,8 @@ Test-Check "Undo switches a part back, and a part can be switched off" ($edit.sw
 Test-Check "a switch's choices fit in its dropdown, not cut off" ($edit.switchFits -eq "fits") $edit.switchFits
 Test-Check "the equalizer's switch is only offered in themes that style it" ($edit.eqSwitch -eq "default: none, eq: offered") $edit.eqSwitch
 Test-Check "a wide overlay isn't cut off in the preview (test-wide, 1280px)" ($edit.wideFits -eq "1280 wide: fits") $edit.wideFits
+Test-Check "the equalizer's bars and look are offered only when the theme shows it, starting from the theme's own (eq: 8, blocks)" ($edit.barsOffered -eq "test-wide: none / none, eq: 8 / 16") $edit.barsOffered
+Test-Check "picking 32 smooth bars changes the preview and what's saved" ($edit.barsChanged -eq "32 bars / 32 / 0 / --eq-bars: 32, --eq-steps: 0") $edit.barsChanged
 Test-Check "a dot marks the parts and settings with changes, until they're undone" ($edit.dots -eq "Title | Title, Cover, Border | none") $edit.dots
 Test-Check "a second shadow is added as Shadow 2, and its x takes it away with no change left (default)" ($edit.secondShadow -eq "Shadow 1, Shadow 2, Text, Shadow | changes / Shadow 1, none | no changes") $edit.secondShadow
 Test-Check "a value put back by hand, or an item added and removed again, isn't a change anymore" ($edit.back -eq "Title | changes / none | no changes / none | no changes / Cover, Shadow | changes / none | no changes / Panel, Background | changes") $edit.back
