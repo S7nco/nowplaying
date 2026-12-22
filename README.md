@@ -12,12 +12,12 @@ serves the overlay as a local web page, and ships with themes, an audio equalize
 
 - Song title, artist, album, cover art, and a progress bar with optional elapsed / total time.
 - Works with the Apple Music app for Windows and the Spotify desktop app, and follows whichever one is playing (when nothing is playing, it stays on the one you last used). Other apps that show up in Windows' media controls can be added in Settings (tested with Windows Media Player and YouTube in Firefox).
-- Live equalizer and music-reactive glows, driven by the player's audio.
+- Live equalizer with 8 to 256 bars, in blocks or smooth, and music-reactive glows, driven by the player's audio.
 - Popup mode: appears when the song changes, then fades out.
 - A Theme Gallery to preview every theme, with search, folder and feature filters, favorites and test backgrounds. Click a theme to see it bigger, with the exact OBS size.
-- A Theme Editor to change a theme's colors, gradients, fonts and text style, sizes, shadows, borders, cover filters, and popup timing, see it as you go, hold Compare to see the original, and save, rename, export or delete your own themes.
-- A Settings page for the equalizer, players, network and starting with Windows, with no files to edit.
-- Light and dark mode for the Gallery, Editor and Settings pages, following your browser or Windows setting.
+- A Theme Editor to show or hide parts of the overlay and change a theme's colors, equalizer bars, gradients, fonts and text style, sizes, shadows, borders, cover filters, and popup timing, see it as you go, hold Compare to see the original, and save, rename, export or delete your own themes.
+- A Settings page for the equalizer, players, network, starting with Windows and the page look, with no files to edit.
+- Auto, Light, Dark and Black looks for the Gallery, Editor and Settings pages, picked in Settings (Auto follows Windows).
 - Themes are plain CSS files. Examples are included, and you can make your own ([how to make a theme](THEMES.md)).
 - Runs quietly in the system tray, with a status line showing the current song.
 - Written in Rust. Uses a few MB of memory and almost no CPU.
@@ -83,6 +83,8 @@ Change a theme and watch the preview update. It shows only the controls that the
 
 Pick a part of the overlay at the top: **Text**, **Title**, **Artist**, **Album**, **Time**, **Cover**, **Progress bar**, **Panel**, **Theme colors**, or **Popup**. Only the parts the theme uses are shown, and a dot marks the ones you've changed.
 
+Most parts start with a **Show** switch, such as **Show the title**, to hide that part of the overlay. When the equalizer is showing, **Panel** also has **Equalizer bars** (8 to 128) and **Equalizer look** (Blocks or Smooth).
+
 Shadows, borders, filters and the background are one line each, showing what they're set to. Click a line to open it. Each shadow, filter and gradient color has its own card: click a card to edit it, or remove it with **×**. Shadows and filters can also be moved, or switched **Off** without losing their settings (ones that are off aren't saved).
 
 Changing the overlay's width or height changes its OBS size too: the size to use is shown under the preview.
@@ -111,6 +113,7 @@ Right-click the tray icon and choose **Settings**, or open `http://localhost:500
 - **Browsers:** if you add one, such as Firefox, any video or audio it reports to Windows can show on the overlay, not just music, and the equalizer reacts to all of the browser's sound
 - **Network:** choose who can connect, change the port, and add other names for this PC. If a change needs a restart, a **Restart Now** button appears
 - **Startup:** start Now Playing when you sign in to Windows
+- **Appearance:** choose how the Gallery, Editor and Settings pages look: Auto (follows Windows), Light, Dark, or Black, a true black page that's easier on OLED screens. This one is saved in your browser, not in `config.toml`
 
 Settings can only be opened on the PC running Now Playing at `http://localhost:5000/settings.html`.
 
@@ -169,7 +172,7 @@ Themes with glows may also add empty space around the overlay (`--offset`). Make
 Themes are CSS files:
 
 - `static/themes/examples/` holds the example themes. Each one shows off a single feature (equalizer, popup mode, time display, blurred cover background, artwork size, beat pulse, bass meter, and so on).
-- `static/themes/styles/` holds finished styles.
+- `static/themes/styles/` holds finished styles, such as Strip: 64 smooth equalizer bars along the bottom of the screen.
 - `static/themes/game-inspired/` holds themes inspired by games.
 - `static/themes/seasonal/` holds seasonal themes.
 - `static/themes/custom/` is for your own themes. Name the file with letters, numbers, `-` and `_` only, e.g. `my-theme.css`.
@@ -245,7 +248,7 @@ Now Playing runs entirely on your PC. It doesn't send anything to the internet: 
 - `static\cover.jpg`: the current song's cover, for the overlay
 - **Start with Windows**, if you turn it on, adds a `NowPlaying` entry to your Windows startup list in the registry. Turning it off removes it.
 
-The Theme Gallery also remembers your favorites and preview background in your browser.
+The Theme Gallery also remembers your favorites and preview background in your browser. The Settings page saves your page look (Auto/Light/Dark/Black) in your browser too.
 
 **Who can connect.** By default, only this PC. Other websites open in your browser can't read what you're playing or change anything. With `bind_address = "0.0.0.0"`, other devices on your network can view the overlay and gallery, but only this PC can change anything or see the settings (see Network Note).
 
