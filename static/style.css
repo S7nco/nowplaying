@@ -203,6 +203,36 @@ body {
     display: none;
 }
 
+/* ---------- Parts switched on or off (--show-cover: 1 or 0, and so on) ---------- */
+/* script.js lists them in data-show and data-hide. It only shows a part the theme hides, so one the theme
+   already shows keeps its own layout */
+#overlay[data-hide~="cover"] #artwork,
+#overlay[data-hide~="title"] #title,
+#overlay[data-hide~="artist"] #artist,
+#overlay[data-hide~="album"] #album,
+#overlay[data-hide~="bar"] #progress,
+#overlay[data-hide~="time"] #time,
+#overlay[data-hide~="eq"] #eq {
+    display: none !important;
+}
+
+#overlay[data-show~="cover"] #artwork:not([hidden]),
+#overlay[data-show~="title"] #title,
+#overlay[data-show~="artist"] #artist,
+#overlay[data-show~="album"] #album,
+#overlay[data-show~="bar"] #progress {
+    display: block;
+}
+
+#overlay[data-show~="time"] #time {
+    display: flex;
+    justify-content: space-between;
+}
+
+#overlay[data-show~="eq"] #eq {
+    display: flex;
+}
+
 /* ---------- Scrolling Text (Marquee) ---------- */
 
 .marquee {

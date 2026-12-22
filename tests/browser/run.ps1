@@ -95,7 +95,7 @@ function Start-Page($pg) {
         Copy-Item -LiteralPath $pg.root $copy -Recurse
         $pg.root = $copy
     }
-    # the editor checks get the test themes in tests\browser\themes as custom themes, in a copy of their own so the gallery never lists them
+    # the editor and overlay checks get the test themes in tests\browser\themes as custom themes, in a copy of their own so the gallery never lists them
     if ($pg.testThemes) {
         $copy = Join-Path $work ("files-" + [guid]::NewGuid().ToString("N"))
         Copy-Item -LiteralPath $pg.root $copy -Recurse
@@ -284,7 +284,7 @@ foreach ($v in $(if ($ChecksOnly) { "current" } else { "baseline", "current" }))
     }
     $runs[$v] = @{}
     # the 32 themes take longest, so they're checked in parts that run side by side
-    foreach ($n in 1..$overlayParts) { $pages += New-Page "overlay $n" $v "/__probe/overlay-probe.html?part=$n/$overlayParts" }
+    foreach ($n in 1..$overlayParts) { $pages += New-Page "overlay $n" $v "/__probe/overlay-probe.html?part=$n/$overlayParts" -testThemes }
     $pages += New-Page gallery $v "/gallery.html"
     $pages += New-Page galleryHash $v "/gallery.html#HALLOWEEN"
     if ($v -eq "current" -or $hasSettings) { $pages += New-Page settings $v "/settings.html" }
@@ -312,15 +312,16 @@ foreach ($pg in $pages) { $runs[$pg.version][$pg.key] = $pg.result | ConvertFrom
 # the overlay parts back into one result, themes in their usual order
 foreach ($v in @($runs.Keys)) {
     if ($runs[$v] -isnot [hashtable]) { continue }   # saved from an earlier run: already one
-    $themes = [ordered]@{}; $energy = [ordered]@{}
+    $themes = [ordered]@{}; $energy = [ordered]@{}; $partsShown = [ordered]@{};
     $themeNames = $runs[$v]["overlay 1"].themeNames
     foreach ($n in 1..$overlayParts) {
         $one = $runs[$v]["overlay $n"]
         foreach ($row in $one.themes.PSObject.Properties) { $themes[$row.Name] = $row.Value }
         foreach ($row in $one.energyVars.PSObject.Properties) { $energy[$row.Name] = $row.Value }
+        foreach ($row in $one.partsShown.PSObject.Properties) { $partsShown[$row.Name] = $row.Value }
         $runs[$v].Remove("overlay $n")
     }
-    $runs[$v].overlay = [pscustomobject]@{ themes = [pscustomobject]$themes; energyVars = [pscustomobject]$energy; themeNames = $themeNames }
+    $runs[$v].overlay = [pscustomobject]@{ themes = [pscustomobject]$themes; energyVars = [pscustomobject]$energy; themeNames = $themeNames; partsShown = [pscustomobject]$partsShown; }
 }
 if ($runs.baseline -is [hashtable]) {
     try {
@@ -375,6 +376,11 @@ $bad = @($now.overlay.energyVars.PSObject.Properties | Where-Object {
         $_.Value -ne $expected
     } | ForEach-Object { "$($_.Name) $($_.Value)" })
 Test-Check "--energy follows the music, and is set only for themes that use it" ($bad.Count -eq 0 -and @($now.overlay.energyVars.PSObject.Properties).Count -eq $themeRows.Count) ($bad -join ", ")
+$parts = $now.overlay.partsShown
+Test-Check "parts can be switched on and off: a hidden album and times shown, the cover and bar hidden (test-parts)" ($parts.'test-parts'.parts -eq "title artist album time" -and $parts.'test-parts'.switches -eq "album time | cover bar") ($parts.'test-parts' | ConvertTo-Json -Compress)
+$bad = @($parts.PSObject.Properties | Where-Object { $_.Name -ne "test-parts" -and $_.Value.switches -ne " | " } | ForEach-Object { "$($_.Name): $($_.Value.switches)" })
+Test-Check "themes without switches keep every part as they have it" ($bad.Count -eq 0 -and @($parts.PSObject.Properties).Count -gt $themeRows.Count) ($bad -join ", ")
+
 $names = $now.overlay.themeNames
 Test-Check "theme names work in any capitalization (0.3.0 needed the exact case)" ($names.'upper NEON'.theme -like "*neon.css" -and $names.'lower halloween'.theme -like "*Halloween.css") "NEON -> $($names.'upper NEON'.theme), halloween -> $($names.'lower halloween'.theme)"
 Test-Check "an unknown theme still starts with the base style" ($names.unknown.started -and $names.unknown.theme -eq "(none)") ($names.unknown | ConvertTo-Json -Compress)

@@ -121,6 +121,22 @@ The album card is skipped when the player sends no album, so the popup goes stra
 
 The equalizer (_#eq_) turns the music levels on by itself when a theme shows it.
 
+### Showing and Hiding Parts
+
+Each one is _1_ to show the part or _0_ to hide it. Left out, the part stays as the theme has it.
+
+| Variable        | Part                                                                            |
+| --------------- | ------------------------------------------------------------------------------- |
+| `--show-cover`  | The cover                                                                       |
+| `--show-title`  | The title                                                                       |
+| `--show-artist` | The artist                                                                      |
+| `--show-album`  | The album                                                                       |
+| `--show-bar`    | The progress bar                                                                |
+| `--show-time`   | The times                                                                       |
+| `--show-eq`     | The equalizer. It only shows something in themes that style its bars, like _eq_ |
+
+A part the theme hides, shown with _1_, gets a plain layout: the times sit at both ends of a row, and the equalizer's bars side by side. A theme that shows the title and artist on one line (_#line_, like _ticker_) shows them twice if you switch the title or artist on.
+
 ## Values the overlay sets for you
 
 Don't set these in a theme. Read them in your CSS.
@@ -157,7 +173,7 @@ Besides the variables, you can write normal CSS for these.
 | `#label`, `#station`                    | `#label` holds "NOW PLAYING", and `#station` the popup's first card. Both are hidden by default                                   |
 | `#extra-1` to `#extra-8`                | Eight spare, empty elements for drawing shapes. Each one also has _::before_ and _::after_, so you can draw up to 24 more shapes. |
 
-Hidden elements stay hidden until your theme shows them, for example _#time { display: block; }_
+Hidden elements stay hidden until your theme shows them, for example _#time { display: block; }_ or _--show-time: 1_
 
 ### Drawing with the spare elements
 

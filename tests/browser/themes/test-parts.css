@@ -1,0 +1,12 @@
+/* For the browser checks: parts switched on and off. The theme hides the album, and the times are hidden by default:
+   the switches show both. The cover and the progress bar are switched off, and the rest stays as the theme has it */
+:root {
+    --show-cover: 0;
+    --show-bar: 0;
+    --show-album: 1;
+    --show-time: 1;
+}
+
+#album {
+    display: none;
+}

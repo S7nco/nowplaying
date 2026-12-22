@@ -9,7 +9,9 @@
             const folders = await (await fetch("/themes.json")).json();
             // ?part=2/4: only the second quarter of the themes, so the parts can run side by side
             const [part, parts] = (new URLSearchParams(location.search).get("part") || "1/1").split("/").map(Number);
-            const all = folders.flatMap(f => f.themes);
+            // the test themes (test-...) are only for the checks at the end, not compared with the last release
+            const all = folders.flatMap(f => f.themes).filter(name => !name.startsWith("test-"));
+            const tests = part > 1 ? [] : folders.flatMap(f => f.themes).filter(name => name.startsWith("test-"));
             const size = Math.ceil(all.length / parts);
             const names = all.slice((part - 1) * size, part * size);
             const long = "A very long song title that keeps going and going so it has to scroll inside every theme box";
@@ -178,8 +180,23 @@
             }
 
             const themes = {};
+
             // --energy after loud music: kept apart from the rows above, which are compared with the last release
             const energyVars = {};
+
+            // the parts that show, and the switches the overlay set: also kept apart, as they're new in 0.6
+            const partsShown = {};
+
+            const recordParts = (name, f) => {
+                const shows = id =>
+                    f.contentWindow.getComputedStyle(f.contentDocument.getElementById(id)).display !== "none";
+                const o = f.contentDocument.getElementById("overlay");
+                partsShown[name] = {
+                    parts: ["artwork", "title", "artist", "album", "progress", "time", "eq"].filter(shows).join(" "),
+                    switches: `${o.dataset.show ?? ""} | ${o.dataset.hide ?? ""}`,
+                };
+            };
+
             for (const name of names) {
                 const f = await open("theme=" + encodeURIComponent(name));
                 const rows = { "s0 before any data": snap(f) };
@@ -189,20 +206,31 @@
                     rows[label] = snap(f);
                 }
                 themes[name] = rows;
+                recordParts(name, f);
                 f.contentWindow.applySpectrum([0.9, 0.9, 0.9, 0.9, 0.9, 0.9, 0.9, 0.9]);
                 const energy = f.contentDocument.getElementById("overlay").style.getPropertyValue("--energy");
                 energyVars[name] = energy === "" ? "unset" : parseFloat(energy) > 0.5 ? "set" : "stuck at " + energy;
                 f.remove();
             }
 
+            for (const name of tests) {
+                const f = await open("theme=" + encodeURIComponent(name));
+                f.contentWindow.applyNowPlaying(scenarios[0][1]);
+                await settle(f);
+                recordParts(name, f);
+                f.remove();
+            }
+
             // Theme names in the address. Keys avoid differing only by case (PowerShell 5 can't read those)
             const names2 = {};
-            for (const [key, query] of part > 1 ? [] : [
-                ["exact neon", "neon"],
-                ["upper NEON", "NEON"],
-                ["lower halloween", "halloween"],
-                ["unknown", "no-such-theme"],
-            ]) {
+            for (const [key, query] of part > 1
+                ? []
+                : [
+                      ["exact neon", "neon"],
+                      ["upper NEON", "NEON"],
+                      ["lower halloween", "halloween"],
+                      ["unknown", "no-such-theme"],
+                  ]) {
                 const f = await open("theme=" + query);
                 names2[key] = {
                     theme: f.contentDocument.getElementById("theme-link").getAttribute("href") || "(none)",
@@ -211,7 +239,10 @@
                 f.remove();
             }
 
-            await fetch("/__result", { method: "POST", body: JSON.stringify({ themes, energyVars, themeNames: names2 }) });
+            await fetch("/__result", {
+                method: "POST",
+                body: JSON.stringify({ themes, energyVars, partsShown, themeNames: names2 }),
+            });
         })();
     </script>
 </body>

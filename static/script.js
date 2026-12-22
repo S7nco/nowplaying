@@ -539,13 +539,55 @@ function showPopup(albumText) {
 }
 
 // ============================================================
+// Parts switched on or off: --show-cover: 1 shows the cover, 0 hides it, and so on
+// ============================================================
+const PARTS = {
+    cover: "artwork",
+    title: "title",
+    artist: "artist",
+    album: "album",
+    bar: "progress",
+    time: "time",
+    eq: "eq",
+};
+
+// Lists the switched parts in data-show and data-hide, for style.css. "Show" is only for a part the theme hides,
+// so one it already shows keeps its own layout. Runs at the start, and again when the editor changes a switch
+function applyParts() {
+    delete overlayEl.dataset.show;
+    delete overlayEl.dataset.hide;
+    const show = [];
+    const hide = [];
+    for (const [part, id] of Object.entries(PARTS)) {
+        const setting = cssSetting(`--show-${part}`);
+        const node = document.getElementById(id);
+        // as the theme has it, whether or not this song has a cover
+        const hidden = node.hidden;
+        node.hidden = false;
+        if (setting === "0") hide.push(part);
+        else if (setting === "1" && getComputedStyle(node).display === "none") show.push(part);
+        node.hidden = hidden;
+    }
+    if (show.length) overlayEl.dataset.show = show.join(" ");
+    if (hide.length) overlayEl.dataset.hide = hide.join(" ");
+
+    // the equalizer (or a theme asking with --spectrum) needs the music levels. Once the socket is open,
+    // closing it makes it connect again and ask for them
+    if (!useSpectrum && (getComputedStyle(eqEl).display !== "none" || cssSetting("--spectrum") === "1")) {
+        useSpectrum = true;
+        buildRing();
+        socket?.close();
+    }
+}
+window.applyParts = applyParts;
+
+// ============================================================
 // Start
 // ============================================================
 
 // Runs once the theme has loaded (or failed to load)
 function start() {
-    useSpectrum = getComputedStyle(eqEl).display !== "none" || cssSetting("--spectrum") === "1";
-    if (useSpectrum) buildRing();
+    applyParts();
     useProgress = themeReads("--progress");
     useEnergy = themeReads("--energy");
     overlayEl.dataset.phase = PREVIEW ? "track" : popupConfig().enabled ? "hidden" : "visible"; // always set a phase
