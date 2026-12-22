@@ -455,6 +455,23 @@ function note(about, vars) {
     return about ? `${about} ${names}` : names;
 }
 
+// An input with a name for screen readers, or a select (its props are set on it)
+function input(type, label, props = {}) {
+    const node = el(type === "select" ? "select" : "input", type === "select" ? props : { type, ...props });
+    node.setAttribute("aria-label", label);
+    return node;
+}
+
+// a box being typed in keeps its own Ctrl+Z until the value is taken (Enter, or leaving it)
+function typing(box) {
+    box.addEventListener("input", () => {
+        box.dataset.typing = "1";
+    });
+    box.addEventListener("change", () => {
+        delete box.dataset.typing;
+    });
+}
+
 // A row: label, the field, its number, and ↺. The background gets a second row for its opacity
 function makeRow(control) {
     let before = null; // the changes when a drag or typing started, so it's all one step
@@ -478,11 +495,13 @@ function makeRow(control) {
         applyAll();
         updateButtons();
     };
+
     const done = () => {
         if (before) record(before);
         before = null;
         $("output").hidden = true;
     };
+
     // drag or pick: shows straight away, and becomes one Undo step when let go
     const listen = (input, onValue) => {
         input.addEventListener("input", () => onValue());
@@ -491,20 +510,7 @@ function makeRow(control) {
             done();
         });
     };
-    const input = (type, label, props = {}) => {
-        const node = el(type === "select" ? "select" : "input", type === "select" ? props : { type, ...props });
-        node.setAttribute("aria-label", label);
-        return node;
-    };
-    // a box being typed in keeps its own Ctrl+Z until the value is taken (Enter, or leaving it)
-    const typing = box => {
-        box.addEventListener("input", () => {
-            box.dataset.typing = "1";
-        });
-        box.addEventListener("change", () => {
-            delete box.dataset.typing;
-        });
-    };
+
     const resetButton = part => {
         const button = el(
             "button",
@@ -627,161 +633,20 @@ function makeRow(control) {
         return extra;
     };
 
-    // For a control whose value holds a list, like a shadow's layers: a card for each item with its own buttons, and
-    // one button to add an item. The rows sit inside the picked card, and show and change that item.
-    //   key: the list's name in the value       one: what an item is called      nameOf: the text on a card
-    //   add: the Add button's hint and action   move: the hints for ↑ and ↓      copy: whether items can be duplicated
-    const itemList = (key, { one, nameOf, add, move, copy, blank }) => {
-        let picked = "0"; // the id of the picked item
-        // where that item is now (the first one, if Undo or a reset took it away)
-        const at = value => {
-            const place = value[key].findIndex(item => item.id === picked);
-            return Math.max(0, place);
-        };
-        // a copy of the value with parts of the picked item replaced
-        const edit = (value, part) => ({
-            ...value,
-            [key]: value[key].map((item, i) => (i === at(value) ? { ...item, ...part } : item)),
-        });
-
-        const insert = (items, i, item) => {
-            picked = "new" + ++newItems;
-            items.splice(i, 0, { ...item, id: picked, off: false });
-        };
-        const swap = (items, i, j) => ([items[i], items[j]] = [items[j], items[i]]);
-        const remove = (items, i) => {
-            const [gone] = items.splice(i, 1);
-            if (!items.length) items.push(row.original[key][0]); // back to the theme's blank one
-            if (gone.id === picked) picked = items[Math.min(i, items.length - 1)].id;
-        };
-        // a button that changes the list: "act" gets a copy of the list and the place of its card's item ("id"),
-        // or of the picked one
-        const button = (className, text, title, act, id) => {
-            const node = el("button", { className, title }, text);
-            node.setAttribute("aria-label", title);
-            node.addEventListener("click", () => {
-                const items = [...current()[key]];
-                act(items, id ? items.findIndex(item => item.id === id) : at(current()));
-                // the theme's own list again, like after removing the original of a copy: not a change
-                const back = same(bare(items), bare(row.original[key]));
-                set({ ...current(), [key]: back ? row.original[key] : items });
-                done();
-                row.show(current());
-                node.focus(); // a card that moves loses it
-            });
-            return node;
-        };
-
-        // the only item can be removed too, when the theme has none and this one isn't blank already
-        const canEmpty = item => blank?.(row.original[key][0]) && !blank(item);
-        const bare = items => items.map(({ id, ...rest }) => rest);
-
-        // the buttons on each card: the text, the hint, what it does, and when it's grayed out
-        const tools = [
-            move && ["↑", move[0], (items, i) => swap(items, i, i - 1), i => i === 0],
-            move && ["↓", move[1], (items, i) => swap(items, i, i + 1), (i, last) => i === last],
-            copy && ["⧉", `Duplicate this ${one}`, (items, i) => insert(items, i, items[i])],
-            move && [
-                "Off",
-                `Switch this ${one} off or on (one that's off isn't saved)`,
-                (items, i) => (items[i] = { ...items[i], off: !items[i].off }),
-            ],
-            ["×", `Remove this ${one}`, remove, (i, last, item) => last === 0 && !canEmpty(item)],
-        ].filter(Boolean);
-        const makeCard = id => {
-            const swatch = el("i");
-            const text = el("span");
-            const name = el("button", { className: "item-name" }, swatch, text);
-            name.addEventListener("click", () => {
-                picked = id;
-                row.show(current());
-                updateButtons();
-            });
-            const buttons = tools.map(([sign, title, act]) => {
-                const always = sign === "Off" || sign === "×"; // the others only show on the picked card
-                return button(always ? "layer-button" : "layer-button picked-only", sign, title, act, id);
-            });
-            const box = el("div", { className: "item" }, el("div", { className: "item-head" }, name, ...buttons));
-            return { box, swatch, text, name, buttons };
-        };
-
-        const made = new Map(); // the cards by their item's id
-        const inside = el("div", { className: "item-rows" }, row);
-        const cards = el("div", { className: "items" });
-        const showCards = value => {
-            const place = at(value);
-            const last = value[key].length - 1;
-            const boxes = value[key].map((item, i) => {
-                if (!made.has(item.id)) made.set(item.id, makeCard(item.id));
-                const { box, swatch, text, name, buttons } = made.get(item.id);
-                text.textContent = nameOf(item, i, last) + (item.off ? " (off)" : "");
-                swatch.hidden = !item.color;
-                swatch.style.background = item.color ?? "";
-                box.classList.toggle("picked", i === place);
-                box.classList.toggle("off", item.off);
-                name.setAttribute("aria-expanded", i === place);
-                buttons.forEach((node, n) => {
-                    const [sign, , , grayed] = tools[n];
-                    node.disabled = !!grayed?.(i, last, item);
-                    if (sign !== "Off") return;
-                    node.classList.toggle("on", item.off);
-                    node.setAttribute("aria-pressed", item.off);
-                });
-                return box;
-            });
-            // only when something moved: taking a slider out of the page would end the drag it's in
-            if (boxes.length !== cards.children.length || boxes.some((box, i) => box !== cards.children[i]))
-                cards.replaceChildren(...boxes);
-            if (inside.parentElement !== boxes[place]) boxes[place].append(inside);
-            return { item: value[key][place], last };
-        };
-
-        const addButton = button("add-item", `+ Add a ${one}`, add[0], add[1]);
-        const listRow = el("div", { className: "control" }, addButton, resetButton(key));
-        listRow.partName = key;
-
-        // each row is one part of the picked item. The list's own row is which items there are, in which order
-        row.partName = "color";
-        row.partOf = (value, part) => {
-            if (part === key) return value[key].map(({ id, off }) => ({ id, off }));
-            if (part in value) return value[part]; // of the whole value, like a gradient's angle
-            const mine = current()[key][at(current())];
-            // the same item in "value". The theme doesn't have an added one, so that has nothing to go back to
-            return (value[key].find(item => item.id === mine.id) ?? mine)[part];
-        };
-        row.withPart = (value, part, now) => {
-            if (part !== key) return part in value ? { ...value, [part]: now } : edit(value, { [part]: now });
-            // the theme's items in its order, keeping what was changed in the ones still there
-            const find = (list, id) => list.find(item => item.id === id);
-            const items = now.map(({ id, off }) => ({
-                ...(find(value[key], id) ?? find(row.original[key], id)),
-                off,
-            }));
-            return { ...value, [key]: items };
-        };
-
-        return {
-            row: listRow,
-            addButton,
-            insert,
-            item: value => value[key][at(value)],
-            change: part => {
-                set(edit(current(), part));
-                showCards(current());
-            },
-            // puts these rows inside the picked card, and gives what goes in the fold. "after" is for the whole value
-            place: (rows, after = []) => {
-                inside.append(...rows);
-                row.inFold = [cards, listRow, ...after];
-                row.extras = [listRow, ...rows, ...after];
-            },
-            // updates the cards, and gives the picked item and the last one's place
-            show: showCards,
-        };
-    };
-
     // what the field of each type of control needs from this row
-    const kit = { control, row, hint, set, listen, input, current, numberField, colorField, extraRow, itemList };
+    const kit = {
+        control,
+        row,
+        hint,
+        set,
+        done,
+        listen,
+        current,
+        resetButton,
+        numberField,
+        colorField,
+        extraRow,
+    };
     const { field, side = el("span"), show } = (ROW_TYPES[control.type] ?? colorRow)(kit);
     side.classList.add("side");
 
@@ -801,6 +666,161 @@ function makeRow(control) {
     return row;
 }
 
+// For a control whose value holds a list, like a shadow's layers: a card for each item with its own buttons, and
+// one button to add an item. The rows sit inside the picked card, and show and change that item.
+//   key: the list's name in the value       one: what an item is called      nameOf: the text on a card
+//   add: the Add button's hint and action   move: the hints for ↑ and ↓      copy: whether items can be duplicated
+//   kit: what makeRow gives the field of its row
+function itemList(kit, key, { one, nameOf, add, move, copy, blank }) {
+    const { row, set, done, current, resetButton } = kit;
+    let picked = "0"; // the id of the picked item
+    // where that item is now (the first one, if Undo or a reset took it away)
+    const at = value => {
+        const place = value[key].findIndex(item => item.id === picked);
+        return Math.max(0, place);
+    };
+    // a copy of the value with parts of the picked item replaced
+    const edit = (value, part) => ({
+        ...value,
+        [key]: value[key].map((item, i) => (i === at(value) ? { ...item, ...part } : item)),
+    });
+
+    const insert = (items, i, item) => {
+        picked = "new" + ++newItems;
+        items.splice(i, 0, { ...item, id: picked, off: false });
+    };
+    const swap = (items, i, j) => ([items[i], items[j]] = [items[j], items[i]]);
+    const remove = (items, i) => {
+        const [gone] = items.splice(i, 1);
+        if (!items.length) items.push(row.original[key][0]); // back to the theme's blank one
+        if (gone.id === picked) picked = items[Math.min(i, items.length - 1)].id;
+    };
+    // a button that changes the list: "act" gets a copy of the list and the place of its card's item ("id"),
+    // or of the picked one
+    const button = (className, text, title, act, id) => {
+        const node = el("button", { className, title }, text);
+        node.setAttribute("aria-label", title);
+        node.addEventListener("click", () => {
+            const items = [...current()[key]];
+            act(items, id ? items.findIndex(item => item.id === id) : at(current()));
+            // the theme's own list again, like after removing the original of a copy: not a change
+            const back = same(bare(items), bare(row.original[key]));
+            set({ ...current(), [key]: back ? row.original[key] : items });
+            done();
+            row.show(current());
+            node.focus(); // a card that moves loses it
+        });
+        return node;
+    };
+
+    // the only item can be removed too, when the theme has none and this one isn't blank already
+    const canEmpty = item => blank?.(row.original[key][0]) && !blank(item);
+    const bare = items => items.map(({ id, ...rest }) => rest);
+
+    // the buttons on each card: the text, the hint, what it does, and when it's grayed out
+    const tools = [
+        move && ["↑", move[0], (items, i) => swap(items, i, i - 1), i => i === 0],
+        move && ["↓", move[1], (items, i) => swap(items, i, i + 1), (i, last) => i === last],
+        copy && ["⧉", `Duplicate this ${one}`, (items, i) => insert(items, i, items[i])],
+        move && [
+            "Off",
+            `Switch this ${one} off or on (one that's off isn't saved)`,
+            (items, i) => (items[i] = { ...items[i], off: !items[i].off }),
+        ],
+        ["×", `Remove this ${one}`, remove, (i, last, item) => last === 0 && !canEmpty(item)],
+    ].filter(Boolean);
+    const makeCard = id => {
+        const swatch = el("i");
+        const text = el("span");
+        const name = el("button", { className: "item-name" }, swatch, text);
+        name.addEventListener("click", () => {
+            picked = id;
+            row.show(current());
+            updateButtons();
+        });
+        const buttons = tools.map(([sign, title, act]) => {
+            const always = sign === "Off" || sign === "×"; // the others only show on the picked card
+            return button(always ? "layer-button" : "layer-button picked-only", sign, title, act, id);
+        });
+        const box = el("div", { className: "item" }, el("div", { className: "item-head" }, name, ...buttons));
+        return { box, swatch, text, name, buttons };
+    };
+
+    const made = new Map(); // the cards by their item's id
+    const inside = el("div", { className: "item-rows" }, row);
+    const cards = el("div", { className: "items" });
+    const showCards = value => {
+        const place = at(value);
+        const last = value[key].length - 1;
+        const boxes = value[key].map((item, i) => {
+            if (!made.has(item.id)) made.set(item.id, makeCard(item.id));
+            const { box, swatch, text, name, buttons } = made.get(item.id);
+            text.textContent = nameOf(item, i, last) + (item.off ? " (off)" : "");
+            swatch.hidden = !item.color;
+            swatch.style.background = item.color ?? "";
+            box.classList.toggle("picked", i === place);
+            box.classList.toggle("off", item.off);
+            name.setAttribute("aria-expanded", i === place);
+            buttons.forEach((node, n) => {
+                const [sign, , , grayed] = tools[n];
+                node.disabled = !!grayed?.(i, last, item);
+                if (sign !== "Off") return;
+                node.classList.toggle("on", item.off);
+                node.setAttribute("aria-pressed", item.off);
+            });
+            return box;
+        });
+        // only when something moved: taking a slider out of the page would end the drag it's in
+        if (boxes.length !== cards.children.length || boxes.some((box, i) => box !== cards.children[i]))
+            cards.replaceChildren(...boxes);
+        if (inside.parentElement !== boxes[place]) boxes[place].append(inside);
+        return { item: value[key][place], last };
+    };
+
+    const addButton = button("add-item", `+ Add a ${one}`, add[0], add[1]);
+    const listRow = el("div", { className: "control" }, addButton, resetButton(key));
+    listRow.partName = key;
+
+    // each row is one part of the picked item. The list's own row is which items there are, in which order
+    row.partName = "color";
+    row.partOf = (value, part) => {
+        if (part === key) return value[key].map(({ id, off }) => ({ id, off }));
+        if (part in value) return value[part]; // of the whole value, like a gradient's angle
+        const mine = current()[key][at(current())];
+        // the same item in "value". The theme doesn't have an added one, so that has nothing to go back to
+        return (value[key].find(item => item.id === mine.id) ?? mine)[part];
+    };
+    row.withPart = (value, part, now) => {
+        if (part !== key) return part in value ? { ...value, [part]: now } : edit(value, { [part]: now });
+        // the theme's items in its order, keeping what was changed in the ones still there
+        const find = (list, id) => list.find(item => item.id === id);
+        const items = now.map(({ id, off }) => ({
+            ...(find(value[key], id) ?? find(row.original[key], id)),
+            off,
+        }));
+        return { ...value, [key]: items };
+    };
+
+    return {
+        row: listRow,
+        addButton,
+        insert,
+        item: value => value[key][at(value)],
+        change: part => {
+            set(edit(current(), part));
+            showCards(current());
+        },
+        // puts these rows inside the picked card, and gives what goes in the fold. "after" is for the whole value
+        place: (rows, after = []) => {
+            inside.append(...rows);
+            row.inFold = [cards, listRow, ...after];
+            row.extras = [listRow, ...rows, ...after];
+        },
+        // updates the cards, and gives the picked item and the last one's place
+        show: showCards,
+    };
+}
+
 // ================================================================
 // The field of each type of control: what the row shows, and how it shows a value
 // ================================================================
@@ -818,7 +838,7 @@ const ROW_TYPES = {
 };
 
 // A font or a choice: a list to pick from. A value the list doesn't have (from the theme) is added to it
-function selectRow({ control, input, listen, set }) {
+function selectRow({ control, listen, set }) {
     const options = control.type === "font" ? FONTS.map(f => [f, f]) : control.options;
     const list = input("select", control.label);
     list.append(...options.map(([value, label]) => el("option", { value }, label)));
@@ -846,9 +866,10 @@ function numberRow({ control, set, numberField }) {
 }
 
 // A shadow: a card for each layer, with its color, opacity, place and blur
-function shadowRow({ control, current, numberField, colorField, extraRow, itemList }) {
+function shadowRow(kit) {
+    const { control, current, numberField, colorField, extraRow } = kit;
     const fresh = { color: "#000000", alpha: 0.6, x: 0, y: 4, blur: 10, spread: 0, inset: false };
-    const list = itemList("layers", {
+    const list = itemList(kit, "layers", {
         one: "shadow",
         nameOf: (l, i) => `Shadow ${i + 1}`,
         add: [
@@ -930,10 +951,11 @@ function borderRow({ control, row, set, current, numberField, colorField, extraR
 }
 
 // The cover's filters: a card for each, with its kind and amount
-function filterRow({ control, row, listen, input, current, numberField, extraRow, itemList }) {
+function filterRow(kit) {
+    const { control, row, listen, current, numberField, extraRow } = kit;
     const nameOf = kind => FILTERS[kind]?.label ?? "Other";
     const fresh = { kind: "brightness", amount: FILTERS.brightness.start, css: "" };
-    const list = itemList("filters", {
+    const list = itemList(kit, "filters", {
         one: "filter",
         nameOf: ({ kind }, i) => `${i + 1}. ${nameOf(kind)}`,
         add: ["Add a filter, applied after the others", filters => list.insert(filters, filters.length, fresh)],
@@ -989,7 +1011,8 @@ function filterRow({ control, row, listen, input, current, numberField, extraRow
 }
 
 // A color, or a background ("fill") that can also be a gradient
-function colorRow({ control, row, hint, set, current, numberField, colorField, extraRow, itemList }) {
+function colorRow(kit) {
+    const { control, row, hint, set, current, numberField, colorField, extraRow } = kit;
     // the background can be a gradient: a list of colors, each with its own opacity and place
     const addStop = (items, i) => {
         if (items.length === 1) {
@@ -1009,7 +1032,7 @@ function colorRow({ control, row, hint, set, current, numberField, colorField, e
     };
     const stops =
         control.type === "fill"
-            ? itemList("stops", {
+            ? itemList(kit, "stops", {
                   one: "color",
                   nameOf: ({ at }, i, last) => (last ? `Color ${i + 1} (${Math.round(at)}%)` : "One color"),
                   add: ["Add a color to make a gradient", addStop],
