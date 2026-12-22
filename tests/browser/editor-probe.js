@@ -1121,10 +1121,22 @@
     await opened("default");
     pickPart("Time"); // as a person would, to reach the switch
     r.switchStart = timeShown();
+
+    // the switch's longest choice ("As the theme has it") fits, with room for the arrow
+    const fits = list => {
+        if (!list) return "hidden";
+        const pen = document.createElement("canvas").getContext("2d");
+        pen.font = getComputedStyle(list).font;
+        const widest = Math.max(...[...list.options].map(o => pen.measureText(o.textContent).width));
+        return list.clientWidth >= widest + 30 ? "fits" : `cut off (${list.clientWidth}px for ${Math.ceil(widest)}px)`;
+    };
+    r.switchFits = fits(box("showTime", "select"));
+
     box("showTime", "select")?.focus();
     choose("showTime", "select", "1");
     await sleep(500);
     r.switchOn = `${timeShown()} / focus: ${document.activeElement === box("showTime", "select") ? "kept" : "lost"}`;
+
     // a setting changed while its part was on stays when the part goes back to the theme's
     choose("timeSize", "input[type=number]", 30);
     choose("showTime", "select", "auto");

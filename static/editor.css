@@ -37,6 +37,15 @@
     font-size: 13px;
 }
 
+/* dropdowns have no number next to them, so they take its place too */
+.control > select {
+    grid-column: 2 / 4;
+}
+
+.control > select + .side {
+    display: none;
+}
+
 .status {
     color: var(--muted);
     font-size: 13px;
