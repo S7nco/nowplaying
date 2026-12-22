@@ -316,16 +316,17 @@ foreach ($pg in $pages) { $runs[$pg.version][$pg.key] = $pg.result | ConvertFrom
 # the overlay parts back into one result, themes in their usual order
 foreach ($v in @($runs.Keys)) {
     if ($runs[$v] -isnot [hashtable]) { continue }   # saved from an earlier run: already one
-    $themes = [ordered]@{}; $energy = [ordered]@{}; $partsShown = [ordered]@{};
+    $themes = [ordered]@{}; $energy = [ordered]@{}; $partsShown = [ordered]@{}; $barsShown = [ordered]@{};
     $themeNames = $runs[$v]["overlay 1"].themeNames
     foreach ($n in 1..$overlayParts) {
         $one = $runs[$v]["overlay $n"]
         foreach ($row in $one.themes.PSObject.Properties) { $themes[$row.Name] = $row.Value }
         foreach ($row in $one.energyVars.PSObject.Properties) { $energy[$row.Name] = $row.Value }
         foreach ($row in $one.partsShown.PSObject.Properties) { $partsShown[$row.Name] = $row.Value }
+        foreach ($row in $one.barsShown.PSObject.Properties) { $barsShown[$row.Name] = $row.Value }
         $runs[$v].Remove("overlay $n")
     }
-    $runs[$v].overlay = [pscustomobject]@{ themes = [pscustomobject]$themes; energyVars = [pscustomobject]$energy; themeNames = $themeNames; partsShown = [pscustomobject]$partsShown; }
+    $runs[$v].overlay = [pscustomobject]@{ themes = [pscustomobject]$themes; energyVars = [pscustomobject]$energy; themeNames = $themeNames; partsShown = [pscustomobject]$partsShown; barsShown = [pscustomobject]$barsShown;}
 }
 if ($runs.baseline -is [hashtable]) {
     try {
@@ -384,6 +385,11 @@ $parts = $now.overlay.partsShown
 Test-Check "parts can be switched on and off: a hidden album and times shown, the cover and bar hidden (test-parts)" ($parts.'test-parts'.parts -eq "title artist album time" -and $parts.'test-parts'.switches -eq "album time | cover bar") ($parts.'test-parts' | ConvertTo-Json -Compress)
 $bad = @($parts.PSObject.Properties | Where-Object { $_.Name -ne "test-parts" -and $_.Value.switches -ne " | " } | ForEach-Object { "$($_.Name): $($_.Value.switches)" })
 Test-Check "themes without switches keep every part as they have it" ($bad.Count -eq 0 -and @($parts.PSObject.Properties).Count -gt $themeRows.Count) ($bad -join ", ")
+
+$bars = $now.overlay.barsShown
+Test-Check "--eq-bars and --eq-steps: 32 smooth bars spread over the 64 levels (test-bars)" ($bars.'test-bars' -eq "32 bars: 0 0.516 1") $bars.'test-bars'
+$bad = @($bars.PSObject.Properties | Where-Object { $_.Name -ne "test-bars" -and $_.Value -ne "8 bars: 0.125 0.5 0.8125" } | ForEach-Object { "$($_.Name): $($_.Value)" })
+Test-Check "every other theme keeps its 8 bars, in 16 blocks, from the 8 levels" ($bad.Count -eq 0 -and @($bars.PSObject.Properties).Count -gt $themeRows.Count) ($bad -join ", ")
 
 $names = $now.overlay.themeNames
 Test-Check "theme names work in any capitalization (0.3.0 needed the exact case)" ($names.'upper NEON'.theme -like "*neon.css" -and $names.'lower halloween'.theme -like "*Halloween.css") "NEON -> $($names.'upper NEON'.theme), halloween -> $($names.'lower halloween'.theme)"

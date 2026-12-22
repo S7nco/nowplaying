@@ -114,10 +114,12 @@ The album card is skipped when the player sends no album, so the popup goes stra
 
 ### Music Reaction
 
-| Variable      | Default | What it does                                                                                                |
-| ------------- | ------- | ----------------------------------------------------------------------------------------------------------- |
-| `--spectrum`  | `off`   | Set to _1_ to ask for the music levels, so the theme can use _--energy_ (see below)                         |
-| `--ring-bars` | `off`   | Set to a number, for example _48_, to add a ring of that many bars around a record (for themes that use it) |
+| Variable      | Default | What it does                                                                                                        |
+| ------------- | ------- | ------------------------------------------------------------------------------------------------------------------- |
+| `--spectrum`  | `off`   | Set to _1_ to ask for the music levels, so the theme can use _--energy_ (see below)                                 |
+| `--ring-bars` | `off`   | Set to a number, for example _48_, to add a ring of that many bars around a record (for themes that use it)         |
+| `--eq-bars`   | `8`     | How many equalizer bars, 1 to 256. With any other number than 8, the bars follow 64 finer bands, spread across them |
+| `--eq-steps`  | `16`    | How many blocks each bar snaps to, for the LED look. _0_ makes the bars smooth                                      |
 
 The equalizer (_#eq_) turns the music levels on by itself when a theme shows it.
 
@@ -146,7 +148,7 @@ Don't set these in a theme. Read them in your CSS.
 | `--energy`                    | Bass level, 0 to 1. Good for glows and pulses: `box-shadow: 0 0 calc(10px + var(--energy) * 30px) red;`                        |
 | `--progress`                  | How far into the song, 0 to 1                                                                                                  |
 | `--cover`                     | The cover as an image, for example _background-image: var(--cover);_ (good for blurred backgrounds)                            |
-| `--level`                     | Height of each equalizer bar                                                                                                   |
+| `--level`                     | Height of each equalizer bar, 0 to 1                                                                                           |
 | `data-playing` on `#overlay`  | _1_ while playing, _0_ while paused                                                                                            |
 | `data-live="1"` on `#overlay` | The song has no end time (live radio, streams). The progress bar and times are hidden by default                               |
 | `data-skip` on `#overlay`     | Present for a moment right after the song changes                                                                              |

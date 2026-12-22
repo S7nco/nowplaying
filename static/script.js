@@ -36,7 +36,8 @@ const MARQUEE_PAUSE = 2; // default seconds to wait before each scroll
 const MARQUEE_GAP = "\u00A0\u00A0\u00A0\u2022\u00A0\u00A0\u00A0"; // " • " between the two copies
 
 // Equalizer
-const SEGMENTS = 16; // must match the segment count in the theme's CSS
+const SEGMENTS = 16; // blocks in a bar, unless the theme sets --eq-steps (must match the theme's CSS)
+const EQ_MAX_BARS = 256; // the most bars --eq-bars can ask for
 const EQ_FALL = 0.85; // how slowly bars fall (closer to 1 = slower)
 
 // ============================================================
@@ -48,7 +49,7 @@ const themeLink = document.getElementById("theme-link");
 const artworkEl = document.getElementById("artwork");
 const stationEl = document.getElementById("station");
 const eqEl = document.getElementById("eq");
-const eqBars = document.querySelectorAll("#eq span");
+let eqBars = [...document.querySelectorAll("#eq span")]; // 8, or as many as the theme's --eq-bars
 const progressEl = document.getElementById("progress-bar");
 const elapsedEl = document.getElementById("time-elapsed"); // may not exist in every theme
 const totalEl = document.getElementById("time-total"); // may not exist in every theme
@@ -67,8 +68,10 @@ let lastTrack = null;
 // Last cover shown, so the blurred background only updates when the cover changes
 let lastCover = "";
 
-// Equalizer bar heights (smoothed)
+// The 8 levels, smoothed (for --energy and the ring), and the bars' own heights
 const eqLevels = new Array(eqBars.length).fill(0);
+let barLevels = new Array(eqBars.length).fill(0);
+let eqSteps = SEGMENTS;
 
 // Does this theme want audio levels? (decided once the theme has loaded)
 let useSpectrum = false;
@@ -403,13 +406,31 @@ function restartMarquees() {
 // Equalizer
 // ============================================================
 
-function applySpectrum(levels) {
-    levels.forEach((target, i) => {
-        // rise instantly, fall gradually, so bars don't flicker
-        eqLevels[i] = target > eqLevels[i] ? target : eqLevels[i] * EQ_FALL + target * (1 - EQ_FALL);
-        //snap to whole segments for the blocky led look
-        const snapped = Math.round(eqLevels[i] * SEGMENTS) / SEGMENTS;
-        setVar(eqBars[i], "--level", snapped);
+// Rise instantly, fall gradually, so bars don't flicker
+function smooth(was, target) {
+    return target > was ? target : was * EQ_FALL + target * (1 - EQ_FALL);
+}
+
+// The 64 levels spread over this many bars: each bar takes the level at its place, between the two nearest
+function spread(wide, count) {
+    if (!wide.length) return new Array(count).fill(0);
+    return Array.from({ length: count }, (_, i) => {
+        const pos = count === 1 ? 0 : (i / (count - 1)) * (wide.length - 1);
+        const lo = Math.floor(pos);
+        const hi = Math.min(lo + 1, wide.length - 1);
+        return wide[lo] + (wide[hi] - wide[lo]) * (pos - lo);
+    });
+}
+
+// levels: the 8 bands. wide: the 64, for themes with another number of bars
+function applySpectrum(levels, wide = []) {
+    levels.forEach((target, i) => (eqLevels[i] = smooth(eqLevels[i], target)));
+    const targets = eqBars.length === levels.length ? levels : spread(wide, eqBars.length);
+    targets.forEach((target, i) => {
+        barLevels[i] = smooth(barLevels[i], target);
+        // snap to whole blocks for the blocky LED look, or keep it smooth with --eq-steps: 0
+        const level = eqSteps ? Math.round(barLevels[i] * eqSteps) / eqSteps : Number(barLevels[i].toFixed(3));
+        setVar(eqBars[i], "--level", level);
     });
     // bass level (0 to 1) for themes that react to the music, e.g. a glow
     const raw = Math.max(levels[0], levels[1], levels[2]);
@@ -428,7 +449,7 @@ function updateSpectrum() {
 
     fetch(`${API}/spectrum`)
         .then(response => response.json())
-        .then(data => applySpectrum(data.levels))
+        .then(data => applySpectrum(data.levels, data.wide))
         .catch(() => {}); // ignore errors while the server restarts
 }
 
@@ -446,7 +467,7 @@ function connectSocket() {
         if (msg.type === "nowplaying") {
             applyNowPlaying(msg.data);
         } else if (msg.type === "spectrum" && !window.__previewPaused) {
-            applySpectrum(msg.levels);
+            applySpectrum(msg.levels, msg.wide);
         }
     };
     socket.onclose = () => {
@@ -539,6 +560,21 @@ function showPopup(albumText) {
 }
 
 // ============================================================
+// Equalizer bars: 8 unless the theme sets --eq-bars, in blocks unless it sets --eq-steps: 0
+// ============================================================
+
+// Runs at the start, and again when the editor changes a setting
+function buildBars() {
+    eqSteps = Math.round(cssNumber("--eq-steps", SEGMENTS, 0, 100));
+    const count = Math.round(cssNumber("--eq-bars", 8, 1, EQ_MAX_BARS));
+    if (count === eqBars.length) return;
+
+    eqEl.replaceChildren(...Array.from({ length: count }, () => document.createElement("span")));
+    eqBars = [...eqEl.children];
+    barLevels = new Array(count).fill(0);
+}
+
+// ============================================================
 // Parts switched on or off: --show-cover: 1 shows the cover, 0 hides it, and so on
 // ============================================================
 const PARTS = {
@@ -554,6 +590,7 @@ const PARTS = {
 // Lists the switched parts in data-show and data-hide, for style.css. "Show" is only for a part the theme hides,
 // so one it already shows keeps its own layout. Runs at the start, and again when the editor changes a switch
 function applyParts() {
+    buildBars();
     delete overlayEl.dataset.show;
     delete overlayEl.dataset.hide;
     const show = [];

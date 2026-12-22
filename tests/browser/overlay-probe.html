@@ -197,6 +197,18 @@
                 };
             };
 
+            // the equalizer's bars after one reading: how many, and the first, middle and last level
+            const barsShown = {};
+            const recordBars = (name, f) => {
+                const eight = [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8];
+                const wide = Array.from({ length: 64 }, (_, i) => i / 63); // rising from 0 to 1
+                f.contentWindow.applySpectrum(eight, wide);
+                const bars = [...f.contentDocument.querySelectorAll("#eq span")].map(s =>
+                    s.style.getPropertyValue("--level"),
+                );
+                barsShown[name] = `${bars.length} bars: ${bars[0]} ${bars[Math.floor(bars.length / 2)]} ${bars.at(-1)}`;
+            };
+
             for (const name of names) {
                 const f = await open("theme=" + encodeURIComponent(name));
                 const rows = { "s0 before any data": snap(f) };
@@ -207,6 +219,7 @@
                 }
                 themes[name] = rows;
                 recordParts(name, f);
+                recordBars(name, f);
                 f.contentWindow.applySpectrum([0.9, 0.9, 0.9, 0.9, 0.9, 0.9, 0.9, 0.9]);
                 const energy = f.contentDocument.getElementById("overlay").style.getPropertyValue("--energy");
                 energyVars[name] = energy === "" ? "unset" : parseFloat(energy) > 0.5 ? "set" : "stuck at " + energy;
@@ -218,6 +231,7 @@
                 f.contentWindow.applyNowPlaying(scenarios[0][1]);
                 await settle(f);
                 recordParts(name, f);
+                recordBars(name, f);
                 f.remove();
             }
 
@@ -241,7 +255,7 @@
 
             await fetch("/__result", {
                 method: "POST",
-                body: JSON.stringify({ themes, energyVars, partsShown, themeNames: names2 }),
+                body: JSON.stringify({ themes, energyVars, partsShown, barsShown, themeNames: names2 }),
             });
         })();
     </script>

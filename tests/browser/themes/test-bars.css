@@ -1,0 +1,5 @@
+/* Test theme: 32 smooth bars, spread over the 64 levels (--eq-bars, --eq-steps) */
+:root {
+    --eq-bars: 32;
+    --eq-steps: 0;
+}
