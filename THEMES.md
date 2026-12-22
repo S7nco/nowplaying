@@ -223,9 +223,11 @@ _--text-shadow: 0 0 4px #fff, 0 0 12px #0ff, 0 0 28px #0ff;_
 
 ### Glows that follow the music
 
-The overlay sets _--energy_ (0 to 1, the bass level). Use it to make a glow pulse:
+The overlay sets _--energy_ (0 to 1, the bass level) when the theme asks for the music levels with _--spectrum: 1_. A theme that shows the equalizer gets them anyway. Use it to make a glow pulse:
 
-`#overlay { box-shadow: 0 0 calc(10px + var(--energy) * 30px) red; }`
+`:root { --spectrum: 1; } #overlay { box-shadow: 0 0 calc(10px + var(--energy) * 30px) red; }`
+
+The _pulse_ and _bass_ examples in _static/themes/examples/_ show two more ways to use it.
 
 ### Things to watch for
 

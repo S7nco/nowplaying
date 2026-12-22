@@ -168,7 +168,7 @@ Themes with glows may also add empty space around the overlay (`--offset`). Make
 
 Themes are CSS files:
 
-- `static/themes/examples/` holds the example themes. Each one shows off a single feature (equalizer, popup mode, time display, blurred cover background, artwork size, and so on).
+- `static/themes/examples/` holds the example themes. Each one shows off a single feature (equalizer, popup mode, time display, blurred cover background, artwork size, beat pulse, bass meter, and so on).
 - `static/themes/styles/` holds finished styles.
 - `static/themes/game-inspired/` holds themes inspired by games.
 - `static/themes/seasonal/` holds seasonal themes.

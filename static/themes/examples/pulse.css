@@ -1,0 +1,16 @@
+/* Feature: beat pulse. The cover grows and the panel's edge glows with the bass */
+:root {
+    --spectrum: 1; /* asks for the music levels, which sets --energy (0 to 1, the bass level) */
+}
+
+/* up to 6% bigger on a bass hit */
+#artwork {
+    transform: scale(calc(1 + var(--energy, 0) * 0.06));
+    transition: transform 0.07s linear;
+}
+
+/* the glow is inset, so it stays inside the panel and needs no --offset */
+#overlay {
+    box-shadow: inset 0 0 calc(var(--energy, 0) * 30px) var(--accent, white);
+    transition: box-shadow 0.07s linear;
+}

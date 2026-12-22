@@ -1,0 +1,18 @@
+/* Feature: bass meter. A bar up the panel's right edge rises with the bass */
+:root {
+    --spectrum: 1; /* asks for the music levels, which sets --energy (0 to 1, the bass level) */
+}
+
+#overlay::after {
+    content: "";
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    width: 6px;
+    background: var(--accent, white);
+    /* full height, squashed down to the bass level; growing from the bottom */
+    transform: scaleY(var(--energy, 0));
+    transform-origin: bottom;
+    transition: transform 0.07s linear;
+}
