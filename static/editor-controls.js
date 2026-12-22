@@ -13,6 +13,24 @@ const border = selector => doc => {
 // a variable straight from the theme's :root, for settings that change no style (like popup timing)
 const variable = name => doc => doc.defaultView.getComputedStyle(doc.documentElement).getPropertyValue(name).trim();
 
+// A part switched on or off with its --show- variable (see THEMES.md). "auto" leaves it as the theme has it.
+// All three are tried, as a part the theme shows only looks different when hidden
+const partSwitch = (id, group, label, about, name) => ({
+    id,
+    group,
+    label,
+    type: "choice",
+    options: [
+        ["auto", "As the theme has it"],
+        ["1", "Yes"],
+        ["0", "No"],
+    ],
+    trials: ["auto", "1", "0"],
+    about,
+    vars: [name],
+    read: doc => variable(name)(doc) || "auto",
+});
+
 // The parts of the overlay, in the order of their buttons
 const GROUPS = ["Text", "Title", "Artist", "Album", "Time", "Cover", "Progress bar", "Panel", "Theme colors", "Popup"];
 
@@ -74,6 +92,7 @@ const CONTROLS = [
         read: style("#song-info", "textAlign"),
     },
     // Title Group Variables ==================================================
+    partSwitch("showTitle", "Title", "Show the title", "Whether the title shows", "--show-title"),
     {
         id: "titleSize",
         group: "Title",
@@ -146,6 +165,7 @@ const CONTROLS = [
         read: style("body", "textShadow"),
     },
     // Artist Group Variables ==================================================
+    partSwitch("showArtist", "Artist", "Show the artist", "Whether the artist shows", "--show-artist"),
     {
         id: "artistSize",
         group: "Artist",
@@ -200,6 +220,7 @@ const CONTROLS = [
         read: style("#artist", "textTransform"),
     },
     // Album Group Variables ==================================================
+    partSwitch("showAlbum", "Album", "Show the album", "Whether the album shows", "--show-album"),
     {
         id: "albumSize",
         group: "Album",
@@ -254,6 +275,7 @@ const CONTROLS = [
         read: style("#album", "textTransform"),
     },
     // Time Group Variables ==================================================
+    partSwitch("showTime", "Time", "Show the time", "Whether the elapsed and total time show", "--show-time"),
     {
         id: "timeSize",
         group: "Time",
@@ -314,6 +336,7 @@ const CONTROLS = [
         read: style("#time", "color"),
     },
     // Cover Group Variables ==================================================
+    partSwitch("showCover", "Cover", "Show the cover", "Whether the cover shows", "--show-cover"),
     {
         id: "cover",
         group: "Cover",
@@ -374,6 +397,7 @@ const CONTROLS = [
         read: style("#artwork", "filter"),
     },
     // Progress Bar Group Variables ==================================================
+    partSwitch("showBar", "Progress bar", "Show the bar", "Whether the progress bar shows", "--show-bar"),
     {
         id: "barFill",
         group: "Progress bar",
@@ -496,6 +520,12 @@ const CONTROLS = [
         about: "Whether the overlay has a border",
         vars: ["--border"],
         read: border("#overlay"),
+    },
+    {
+        ...partSwitch("showEq", "Panel", "Show the equalizer", "Whether the equalizer shows", "--show-eq"),
+        // only for themes that style the equalizer's bars: without that, it shows nothing
+        when: doc =>
+            [...(doc.getElementById("theme-link").sheet?.cssRules ?? [])].some(rule => rule.cssText.includes("#eq")),
     },
     // Popup Group Variables ==================================================
     {

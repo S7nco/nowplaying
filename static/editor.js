@@ -36,6 +36,9 @@ let future = [];
 let copied = true; // false once there are changes that weren't copied or saved
 let frame = null;
 let shown = null; // the preview on screen; frame is the newest, which may still be loading
+let themeText = ""; // the theme's CSS file, for the comments beside its own colors
+let builtState = ""; // what decided which controls show, when they were made (see controlState)
+let keptRows = new Set(); // controls that only show because they were changed: their part is switched off
 const rows = new Map(); // control id -> its row on the page
 const parts = new Map(); // the part's name -> its button at the top and the section with its settings
 let openPart = GROUPS[0]; // the part and the setting that were opened last, to show them again on the next theme
@@ -356,8 +359,31 @@ function applyAll() {
             else root.style.removeProperty(name);
         }
     }
+    frame.contentWindow.applyParts?.();
+    if (!comparing) rebuildIfSwitched();
     frame.contentWindow.remeasureMarquees?.();
     fit();
+}
+
+// What decides which controls show: the parts switched on and off, and the controls kept only for their change
+function controlState() {
+    return `${partsNow()} / ${[...keptRows].filter(id => id in changes).join(", ")}`;
+}
+
+// A part switched on or off changes which settings work, so they're found again: just after the change,
+// not in the middle of it. Not while Compare is held, as letting go brings the same parts back
+function rebuildIfSwitched() {
+    const mine = frame;
+    if (mine !== shown || controlState() === builtState) return;
+    setTimeout(() => {
+        if (frame === mine && shown === mine && controlState() !== builtState) buildControls(themeText);
+    });
+}
+
+// The parts the preview has switched on and off
+function partsNow() {
+    const overlay = frame.contentDocument.getElementById("overlay");
+    return `${overlay.dataset.show ?? ""} | ${overlay.dataset.hide ?? ""}`;
 }
 
 // ============================================================
@@ -417,22 +443,38 @@ function workingControls(doc, list) {
         sheet.cssRules.length,
     );
     const root = doc.documentElement;
-    const works = list.filter(control =>
-        control.when
-            ? control.when(doc)
-            : control.vars.some(name => {
-                  const trials =
-                      control.type === "choice"
-                          ? control.options.slice(0, 2).map(([value]) => value)
-                          : TRIALS[control.type];
-                  const [a, b] = trials.map(value => {
-                      root.style.setProperty(name, value);
-                      return snapshot(doc);
-                  });
-                  root.style.removeProperty(name);
-                  return a !== b;
-              }),
-    );
+
+    // a part switched on or off only shows once the overlay has looked at its switches again
+    const switched = name => name.startsWith("--show-") && doc.defaultView.applyParts?.();
+
+    // whether the preview looks different between the control's trial values
+    const tried = control =>
+        control.vars.some(name => {
+            const trials =
+                control.trials ??
+                (control.type === "choice"
+                    ? control.options.slice(0, 2).map(([value]) => value)
+                    : TRIALS[control.type]);
+            // a switch that was changed is back as it was after its trials, for the settings tried after it
+            const was = root.style.getPropertyValue(name);
+            const looks = trials.map(value => {
+                root.style.setProperty(name, value);
+                switched(name);
+                return snapshot(doc);
+            });
+            if (was) root.style.setProperty(name, was);
+            else root.style.removeProperty(name);
+            switched(name);
+            return looks.some(look => look !== looks[0]);
+        });
+
+    keptRows = new Set();
+    const works = list.filter(control => {
+        const working = control.when ? control.when(doc) : tried(control);
+        // a setting that was changed stays, even if its part was switched off since
+        if (!working && control.id in changes) keptRows.add(control.id);
+        return working || control.id in changes;
+    });
     sheet.deleteRule(at);
     return works;
 }
@@ -1118,8 +1160,21 @@ function shortLabel({ label, group }) {
     return label.startsWith(start) ? capital(label.slice(start.length)) : label;
 }
 
+// Makes the controls for the theme in the preview. Runs when a theme opens, and again when a part is switched on or off
 function buildControls(text) {
     const doc = frame.contentDocument;
+    themeText = text;
+
+    // the theme as it is, with only the parts switched on or off as changed: what's tried to see which settings
+    // work. applyAll puts the other changes back at the end
+    for (const control of controls) {
+        for (const name of control.vars)
+            if (!name.startsWith("--show-")) doc.documentElement.style.removeProperty(name);
+    }
+
+    // the theme's own values are already known for the rows there were (a switched part would change some)
+    const known = new Map(rows);
+    const focused = document.activeElement?.closest(".control")?.dataset.id;
     const later = conditionalVars(doc);
     rows.clear();
     $("controls").replaceChildren();
@@ -1155,10 +1210,11 @@ function buildControls(text) {
         }
         const { section } = parts.get(name);
         const row = makeRow(control);
-        row.original = themeValue(control);
+        const before = known.get(control.id);
+        row.original = before ? before.original : themeValue(control);
         if (control.type === "fill") {
             const css = control.read(doc);
-            row.gradient = css.image.includes("gradient") && !readGradient(css);
+            row.gradient = before ? before.gradient : css.image.includes("gradient") && !readGradient(css);
         }
         rows.set(control.id, row);
         if (row.extras) {
@@ -1189,6 +1245,10 @@ function buildControls(text) {
     showPart(parts.has(openPart) ? openPart : controls[0]?.group);
     showValues();
     updateButtons();
+    applyAll();
+    builtState = controlState();
+    // the switch just changed (or another setting) keeps the focus
+    if (focused) rows.get(focused)?.querySelector("select, input")?.focus();
 }
 
 // ===============================================================

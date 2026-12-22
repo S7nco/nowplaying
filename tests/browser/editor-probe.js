@@ -829,10 +829,16 @@
     r.partPicked = partNow();
     await opened("neon");
     r.partStays = partNow();
+
+    // every theme has the Cover part now (its switch), so a popup theme's Popup part is the one another theme lacks
     await opened("cp2077-radio-pop");
-    r.partGone = partNow().split(":")[0];
+    pickPart("Popup");
     await opened("default");
+    r.partGone = partNow().split(":")[0];
+    await opened("cp2077-radio-pop");
     r.partBack = partNow().split(":")[0];
+    pickPart("Cover");
+    await opened("default");
 
     // a dot on the parts and settings with changes, until they're undone
     const dots = () =>
@@ -1096,6 +1102,47 @@
             : `${unitColor("opacity")} vs ${unitColor("titleSize")}`;
 
     r.hoverOptions = `open: ${hoverChanges(options.find(o => o.selected))}, other: ${hoverChanges(options.find(o => !o.selected))}`;
+
+    // a part switched on shows, with its settings found again; Undo takes it back. A switch is only offered
+    // for a part the theme can show
+    const timeShown = () => {
+        const saved =
+            changeBlock()
+                .match(/--(show|time)-[\w-]+: \w+/g)
+                ?.join(", ") ?? "not saved";
+        const size = box("timeSize", "input[type=number]") ? "time size" : "no time size";
+        return `${css("#time", "display")} / ${size} / ${saved}`;
+    };
+    // a row that isn't there (in a version before 0.6) is skipped
+    const choose = (id, selector, value) => {
+        const field = box(id, selector);
+        if (field) enter(field, value);
+    };
+    await opened("default");
+    pickPart("Time"); // as a person would, to reach the switch
+    r.switchStart = timeShown();
+    box("showTime", "select")?.focus();
+    choose("showTime", "select", "1");
+    await sleep(500);
+    r.switchOn = `${timeShown()} / focus: ${document.activeElement === box("showTime", "select") ? "kept" : "lost"}`;
+    // a setting changed while its part was on stays when the part goes back to the theme's
+    choose("timeSize", "input[type=number]", 30);
+    choose("showTime", "select", "auto");
+    await sleep(500);
+    r.switchKeeps = timeShown();
+    undoOnce();
+    undoOnce();
+    undoOnce();
+    await sleep(500);
+    r.switchUndone = timeShown();
+    choose("showCover", "select", "0");
+    await sleep(500);
+    r.switchOff = `${css("#artwork", "display")} / ${changeBlock()
+        .match(/--show-[\w-]+: \w+/g)
+        ?.join(", ")}`;
+    r.eqSwitch = `default: ${box("showEq", "select") ? "offered" : "none"}`;
+    await opened("eq");
+    r.eqSwitch += `, eq: ${box("showEq", "select") ? "offered" : "none"}`;
 
     r.errors = errors.join("; ");
     r.blocked = blocked.join("; ");
