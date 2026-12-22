@@ -321,6 +321,8 @@ foreach ($v in $(if ($ChecksOnly) { "current" } else { "baseline", "current" }))
         $pages += New-Page pickedDark $v "/__probe/colors-probe.html?look=dark" -colorScheme light
         $pages += New-Page pickedLight $v "/__probe/colors-probe.html?look=light" -colorScheme dark
         $pages += New-Page black $v "/__probe/colors-probe.html?look=black" -colorScheme light
+         # a saved look the app doesn't know (edited by hand) counts as Auto
+        $pages += New-Page oddLook $v "/__probe/colors-probe.html?look=pink" -colorScheme light
     }
     $names = @($pages | Where-Object version -eq $v | ForEach-Object key) -join ", "
     Write-Host "  $v`: $names"
@@ -590,6 +592,7 @@ Test-Check "the equalizer's switch is only offered in themes that style it" ($ed
 Test-Check "a wide overlay isn't cut off in the preview (test-wide, 1280px)" ($edit.wideFits -eq "1280 wide: fits") $edit.wideFits
 Test-Check "the equalizer's bars and look are offered only when the theme shows it, starting from the theme's own (eq: 8, blocks)" ($edit.barsOffered -eq "test-wide: none / none, eq: 8 / 16") $edit.barsOffered
 Test-Check "picking 32 smooth bars changes the preview and what's saved" ($edit.barsChanged -eq "32 bars / 32 / 0 / --eq-bars: 32, --eq-steps: 0") $edit.barsChanged
+Test-Check "on a theme that sets a switch itself, 'As the theme has it' saves nothing and keeps the theme's own (0.6.0 saved auto over it)" ($edit.themeSwitch -eq "start: 1 block / not saved | straight back: 1 block / not saved | no: 0 none / --show-album: 0 | theme's: 1 block / not saved") $edit.themeSwitch
 Test-Check "a dot marks the parts and settings with changes, until they're undone" ($edit.dots -eq "Title | Title, Cover, Border | none") $edit.dots
 Test-Check "a second shadow is added as Shadow 2, and its x takes it away with no change left (default)" ($edit.secondShadow -eq "Shadow 1, Shadow 2, Text, Shadow | changes / Shadow 1, none | no changes") $edit.secondShadow
 Test-Check "a value put back by hand, or an item added and removed again, isn't a change anymore" ($edit.back -eq "Title | changes / none | no changes / none | no changes / Cover, Shadow | changes / none | no changes / Panel, Background | changes") $edit.back
@@ -609,6 +612,7 @@ Test-Check "no script errors or blocked content in the editor" (-not $edit.error
 # Light and dark mode
 Test-Check "the pages follow the system's light or dark setting" ($now.light.scheme -eq "light" -and $now.light.pageLuminance -gt 0.5 -and $now.dark.scheme -eq "dark" -and $now.dark.pageLuminance -lt 0.1) "light: $($now.light.scheme) $($now.light.pageLuminance), dark: $($now.dark.scheme) $($now.dark.pageLuminance)"
 Test-Check "a look picked on the Settings page wins over the system's (dark on a light PC, light on a dark PC)" ($now.pickedDark.look -eq "dark" -and $now.pickedDark.pageLuminance -lt 0.1 -and $now.pickedLight.look -eq "light" -and $now.pickedLight.pageLuminance -gt 0.5) "dark: $($now.pickedDark.look) $($now.pickedDark.pageLuminance), light: $($now.pickedLight.look) $($now.pickedLight.pageLuminance)"
+Test-Check "a saved look the app doesn't know counts as Auto (light on a light PC; 0.6.0 showed dark)" ($now.oddLook.look -eq "light" -and $now.oddLook.pageLuminance -gt 0.5) "$($now.oddLook.look) $($now.oddLook.pageLuminance)"
 Test-Check "black mode has a true black page, also on a PC set to light" ($now.black.look -eq "black" -and $now.black.pageLuminance -eq 0) "$($now.black.look) $($now.black.pageLuminance)"
 foreach ($mode in "light", "dark", "black") {
     $m = $now.$mode

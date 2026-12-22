@@ -114,12 +114,12 @@ The album card is skipped when the player sends no album, so the popup goes stra
 
 ### Music Reaction
 
-| Variable      | Default | What it does                                                                                                        |
-| ------------- | ------- | ------------------------------------------------------------------------------------------------------------------- |
-| `--spectrum`  | `off`   | Set to _1_ to ask for the music levels, so the theme can use _--energy_ (see below)                                 |
-| `--ring-bars` | `off`   | Set to a number, for example _48_, to add a ring of that many bars around a record (for themes that use it)         |
-| `--eq-bars`   | `8`     | How many equalizer bars, 1 to 256. With any other number than 8, the bars follow 64 finer bands, spread across them |
-| `--eq-steps`  | `16`    | How many blocks each bar snaps to, for the LED look. _0_ makes the bars smooth                                      |
+| Variable      | Default | What it does                                                                                                                                     |
+| ------------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `--spectrum`  | `off`   | Set to _1_ to ask for the music levels, so the theme can use _--energy_ (see below)                                                              |
+| `--ring-bars` | `off`   | Set to a number, for example _48_, to add a ring of that many bars around a record (for themes that use it)                                      |
+| `--eq-bars`   | `8`     | How many equalizer bars, 1 to 256 (a number outside that gives 8). With more or fewer than 8, the bars follow 64 finer bands, spread across them |
+| `--eq-steps`  | `16`    | How many blocks each bar snaps to, for the LED look. _0_ makes the bars smooth                                                                   |
 
 The equalizer (_#eq_) turns the music levels on by itself when a theme shows it.
 

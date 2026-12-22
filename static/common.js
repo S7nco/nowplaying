@@ -17,7 +17,8 @@ const systemLight = matchMedia("(prefers-color-scheme: light)");
 
 function savedLook() {
     try {
-        return localStorage.getItem(LOOK_KEY) || "auto";
+        const look = localStorage.getItem(LOOK_KEY);
+        return ["light", "dark", "black"].includes(look) ? look : "auto";
     } catch (e) {
         return "auto";
     }

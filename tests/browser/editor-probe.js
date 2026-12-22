@@ -1175,6 +1175,22 @@
             ?.join(", ") ?? "not saved"
     }`;
 
+    // a switch the theme sets itself: "As the theme has it" leaves the theme's own (0.6.0 saved "auto" over it)
+    await opened("test-parts");
+    pickPart("Album");
+    const album = () =>
+        `${box("showAlbum", "select")?.value} ${css("#album", "display")} / ${changeBlock().match(/--show-album: \w+/)?.[0] ?? "not saved"}`;
+    r.themeSwitch = `start: ${album()}`;
+    choose("showAlbum", "select", "auto");
+    await sleep(500);
+    r.themeSwitch += ` | straight back: ${album()}`;
+    choose("showAlbum", "select", "0");
+    await sleep(500);
+    r.themeSwitch += ` | no: ${album()}`;
+    choose("showAlbum", "select", "auto");
+    await sleep(500);
+    r.themeSwitch += ` | theme's: ${album()}`;
+
     r.errors = errors.join("; ");
     r.blocked = blocked.join("; ");
     await fetch("/__result", { method: "POST", body: JSON.stringify(r) });

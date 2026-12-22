@@ -29,6 +29,7 @@ const partSwitch = (id, group, label, about, name) => ({
     about,
     vars: [name],
     read: doc => variable(name)(doc) || "auto",
+    asTheme: "auto", // the choice that means "as the theme has it": picking it takes the change away
 });
 
 // Whether the theme shows the equalizer, for the settings of its bars

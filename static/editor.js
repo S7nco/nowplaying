@@ -526,6 +526,7 @@ function makeRow(control) {
     // an angle that no longer does anything, so backgrounds compare what would be saved
     const isTheme = value => {
         if (row.gradient) return false; // its main color looks the same, but would replace the gradient
+        if (value === control.asTheme) return true;
         if (control.type === "fill") return cssValue(control, value) === cssValue(control, row.original);
         return same(value, row.original);
     };
@@ -880,15 +881,18 @@ const ROW_TYPES = {
 };
 
 // A font or a choice: a list to pick from. A value the list doesn't have (from the theme) is added to it
-function selectRow({ control, listen, set }) {
+function selectRow({ control, current, listen, set }) {
     const options = control.type === "font" ? FONTS.map(f => [f, f]) : control.options;
     const list = input("select", control.label);
     list.append(...options.map(([value, label]) => el("option", { value }, label)));
-    listen(list, () => set(list.value));
     const show = value => {
         if (![...list.options].some(o => o.value === value)) list.append(el("option", { value }, value));
         list.value = value;
     };
+    listen(list, () => {
+        set(list.value);
+        show(current()); // "As the theme has it" turns into what the theme has, like Yes
+    });
     return { field: list, show };
 }
 
