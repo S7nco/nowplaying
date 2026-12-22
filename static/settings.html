@@ -132,6 +132,29 @@
                 <p id="startup-note" class="hint" hidden></p>
                 <span id="startup-status" class="status"></span>
             </section>
+
+            <section class="panel">
+                <h2>Appearance</h2>
+                <p class="hint">
+                    How the Gallery, Editor and Settings pages look. Saved in this browser, not in config.toml.
+                </p>
+                <label class="choice">
+                    <input type="radio" name="look" value="auto" />
+                    <span>Auto <small>Follows the light or dark setting in Windows.</small></span>
+                </label>
+                <label class="choice">
+                    <input type="radio" name="look" value="light" />
+                    <span>Light</span>
+                </label>
+                <label class="choice">
+                    <input type="radio" name="look" value="dark" />
+                    <span>Dark</span>
+                </label>
+                <label class="choice">
+                    <input type="radio" name="look" value="black" />
+                    <span>Black <small>Dark with a true black page. Easier on OLED screens.</small></span>
+                </label>
+            </section>
         </main>
 
         <script src="common.js"></script>

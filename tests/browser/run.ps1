@@ -297,6 +297,10 @@ foreach ($v in $(if ($ChecksOnly) { "current" } else { "baseline", "current" }))
         $pages += New-Page retry $v "/__probe/retry-probe.html" 2
         $pages += New-Page light $v "/__probe/colors-probe.html" -colorScheme light
         $pages += New-Page dark $v "/__probe/colors-probe.html" -colorScheme dark
+        # a look picked on the Settings page, on a PC set to the other one
+        $pages += New-Page pickedDark $v "/__probe/colors-probe.html?look=dark" -colorScheme light
+        $pages += New-Page pickedLight $v "/__probe/colors-probe.html?look=light" -colorScheme dark
+        $pages += New-Page black $v "/__probe/colors-probe.html?look=black" -colorScheme light
     }
     $names = @($pages | Where-Object version -eq $v | ForEach-Object key) -join ", "
     Write-Host "  $v`: $names"
@@ -402,6 +406,7 @@ Test-Check "two EQ sliders moved quickly are both saved (0.3.0 lost one)" ($now.
 Test-Check "'Saved' clears after a couple of seconds" (-not $now.settings.statusLater) $now.settings.statusLater
 Test-Check "no script errors on the settings page" (-not $now.settings.errors) $now.settings.errors
 Test-Check "the settings page has the shared helpers, but not the preview background" ($now.settings.sharedEl -eq "function" -and $now.settings.pageBg -eq "(none)") "el: $($now.settings.sharedEl) / background: $($now.settings.pageBg)"
+Test-Check "the page look starts on Auto, and picking Black turns the page black and saves it for the other pages" ($now.settings.lookStart -eq "[x]auto [ ]light [ ]dark [ ]black" -and $now.settings.lookPicked -eq "[ ]auto [ ]light [ ]dark [x]black / black / saved: black / rgb(0, 0, 0)") "start: $($now.settings.lookStart) | picked: $($now.settings.lookPicked)"
 Test-Check "values typed into config.toml that won't work are shown (0.3.4 never checked them)" ($now.settings.notice -match "app_id_match: test problem") $now.settings.notice
 Test-Check "opened from another device, the settings page says why and shows nothing else" ($now.refused.notice -match "only available on the PC" -and $now.refused.panelsShown -eq 0 -and -not $now.refused.errors) ($now.refused | ConvertTo-Json -Compress)
 Test-Check "a hidden settings tab asks for nothing and closes the levels connection, then catches up when shown (0.5.0 kept polling)" ($now.hidden.whileHidden -eq "asked: nothing / open sockets: 0 / new sockets: 0" -and $now.hidden.shownAgain -eq "open sockets: 1 / settings: true / detected: true" -and $now.hidden.quickSwitch -eq "open sockets: 1 / levels asked: 0" -and -not $now.hidden.errors) ($now.hidden | ConvertTo-Json -Compress)
@@ -573,7 +578,9 @@ Test-Check "no script errors or blocked content in the editor" (-not $edit.error
 
 # Light and dark mode
 Test-Check "the pages follow the system's light or dark setting" ($now.light.scheme -eq "light" -and $now.light.pageLuminance -gt 0.5 -and $now.dark.scheme -eq "dark" -and $now.dark.pageLuminance -lt 0.1) "light: $($now.light.scheme) $($now.light.pageLuminance), dark: $($now.dark.scheme) $($now.dark.pageLuminance)"
-foreach ($mode in "light", "dark") {
+Test-Check "a look picked on the Settings page wins over the system's (dark on a light PC, light on a dark PC)" ($now.pickedDark.look -eq "dark" -and $now.pickedDark.pageLuminance -lt 0.1 -and $now.pickedLight.look -eq "light" -and $now.pickedLight.pageLuminance -gt 0.5) "dark: $($now.pickedDark.look) $($now.pickedDark.pageLuminance), light: $($now.pickedLight.look) $($now.pickedLight.pageLuminance)"
+Test-Check "black mode has a true black page, also on a PC set to light" ($now.black.look -eq "black" -and $now.black.pageLuminance -eq 0) "$($now.black.look) $($now.black.pageLuminance)"
+foreach ($mode in "light", "dark", "black") {
     $m = $now.$mode
     Test-Check "text is readable in $mode mode (0.5.0's first light mode had dark text on Copy URL)" (-not $m.error -and -not $m.low) "$($m.error) $($m.low -join ', ')"
 }

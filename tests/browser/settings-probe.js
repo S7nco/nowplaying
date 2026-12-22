@@ -134,6 +134,18 @@ window.addEventListener("error", e => probeErrors.push(e.message));
     // "Saved" goes 2 s after it shows: give it up to 4 s
     for (let i = 0; i < 80 && status(); i++) await sleep(50);
     r.statusLater = status();
+
+    // the page look starts on Auto; picking Black turns the page black and keeps it for the other pages
+    const looks = () =>
+        [...document.querySelectorAll("input[name=look]")].map(i => (i.checked ? "[x]" : "[ ]") + i.value).join(" ");
+    r.lookStart = looks();
+    document.querySelector("input[name=look][value=black]")?.click();
+    let stored = null;
+    try {
+        stored = localStorage.getItem("nowplaying-look");
+    } catch (e) {}
+    r.lookPicked = `${looks()} / ${document.documentElement.dataset.look} / saved: ${stored} / ${getComputedStyle(document.body).backgroundColor}`;
+
     r.errors = probeErrors.join("; ");
     await realFetch("/__result", { method: "POST", body: JSON.stringify(r) });
 })();

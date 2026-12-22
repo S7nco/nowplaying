@@ -1,11 +1,17 @@
 <!doctype html>
 <!-- Text from the gallery and settings pages, with their real classes, so the contrast can be measured.
-     run.ps1 opens this once in light mode and once in dark mode. -->
+    run.ps1 opens this in light and dark mode, and with each look picked as on the Settings page. -->
 <html>
     <head>
         <link rel="stylesheet" href="/gallery.css" />
         <link rel="stylesheet" href="/editor.css" />
         <link rel="stylesheet" href="/settings.css" />
+        <script>
+            // ?look=black picks that look, as the Settings page would. Without it, the look is Auto
+            const pickedLook = new URLSearchParams(location.search).get("look");
+            if (pickedLook) localStorage.setItem("nowplaying-look", pickedLook);
+            else localStorage.removeItem("nowplaying-look");
+        </script>
     </head>
 
     <body>
@@ -35,6 +41,8 @@
             <button class="chip primary" data-name="dialog OK">Rename</button>
             <button class="chip danger" data-name="dialog Delete">Delete</button>
         </dialog>
+        <!-- sets the look on <html>, as on the real pages -->
+        <script src="/common.js"></script>
         <script>
             // "rgb(1, 2, 3)" or "rgba(1, 2, 3, 0.5)" -> [1, 2, 3, alpha]
             const parse = c => {
@@ -64,6 +72,7 @@
             window.addEventListener("load", async () => {
                 const result = {
                     scheme: matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark",
+                    look: document.documentElement.dataset.look ?? "none",
                     pageLuminance: Math.round(luminance(behind(document.body)) * 100) / 100,
                     low: [],
                 };

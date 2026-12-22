@@ -526,6 +526,20 @@ startupBox.addEventListener("change", async () => {
 });
 
 // ==============================
+// Appearance
+// ==============================
+// The page look is saved in this browser (common.js), not in config.toml
+document.querySelectorAll("input[name=look]").forEach(radio => {
+    radio.checked = radio.value === savedLook();
+    radio.addEventListener("change", () => {
+        try {
+            localStorage.setItem(LOOK_KEY, radio.value);
+        } catch (e) {}
+        applyLook();
+    });
+});
+
+// ==============================
 // Start
 // ==============================
 

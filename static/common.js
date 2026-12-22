@@ -9,6 +9,34 @@ function el(tag, props = {}, ...children) {
 }
 
 // =================================
+// Page Look
+// =================================
+// Auto, Light, Dark or Black, picked on the Settings page and saved in this browser. Auto follows Windows
+const LOOK_KEY = "nowplaying-look";
+const systemLight = matchMedia("(prefers-color-scheme: light)");
+
+function savedLook() {
+    try {
+        return localStorage.getItem(LOOK_KEY) || "auto";
+    } catch (e) {
+        return "auto";
+    }
+}
+
+// gallery.css colors the page by data-look on <html>: light, dark or black
+function applyLook() {
+    const look = savedLook();
+    document.documentElement.dataset.look = look === "auto" ? (systemLight.matches ? "light" : "dark") : look;
+}
+
+applyLook();
+// Windows switching between light and dark, or the look picked in another tab
+systemLight.addEventListener("change", applyLook);
+addEventListener("storage", e => {
+    if (e.key === LOOK_KEY) applyLook();
+});
+
+// =================================
 // Preview Background
 // =================================
 // The color behind the previews (the .sw dots). The gallery and the editor share the choice
