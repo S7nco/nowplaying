@@ -45,8 +45,18 @@ pub(crate) async fn nowplaying() -> Json<media::TrackInfo> {
 
 /// GET /spectrum: the latest equalizer band levels as JSON (fallback for /ws)
 pub(crate) async fn spectrum(State(state): State<AppState>) -> Json<Value> {
-    let levels = state.bands.lock().unwrap().clone();
-    Json(json!({ "levels": levels }))
+    Json(levels_json(&state.bands.lock().unwrap()))
+}
+
+/// The levels as the overlay reads them: "levels" has the 8 bands, "wide" the 64 for themes with more bars.
+/// Rounded, so the messages stay short
+fn levels_json(levels: &audio::Levels) -> Value {
+    let round = |v: &[f32]| -> Vec<f64> {
+        v.iter()
+            .map(|x| ((*x as f64) * 1000.0).round() / 1000.0)
+            .collect()
+    };
+    json!({ "levels": round(&levels.bands), "wide": round(&levels.wide) })
 }
 
 // =============================================================================
@@ -172,13 +182,9 @@ pub(crate) fn start_broadcasters(state: AppState) {
             if spectrum_tx.receiver_count() == 0 {
                 continue;
             }
-            let levels: Vec<f64> = bands
-                .lock()
-                .unwrap()
-                .iter()
-                .map(|v| ((*v as f64) * 1000.0).round() / 1000.0)
-                .collect();
-            let _ = spectrum_tx.send(json!({ "type": "spectrum", "levels": levels }).to_string());
+            let mut message = levels_json(&bands.lock().unwrap());
+            message["type"] = json!("spectrum");
+            let _ = spectrum_tx.send(message.to_string());
         }
     });
 }

@@ -11,11 +11,31 @@ use wasapi::*;
 pub const THREAD_NAME: &str = "audio";
 const BANDS: usize = 8;
 const FFT_SIZE: usize = 2048;
+// For themes with many bars: more bands, from a longer FFT (5.9 Hz steps instead of 23), so the
+// narrow bass bands each get their own sound instead of sharing one
+const WIDE_BANDS: usize = 64;
+const WIDE_FFT_SIZE: usize = 8192;
 const SAMPLE_RATE: f32 = 48000.0;
 const MIN_HZ: f32 = 60.0;
 const MAX_HZ: f32 = 12000.0;
 
-pub type Bands = Arc<Mutex<Vec<f32>>>;
+/// The latest levels, 0 to 1: 8 bands for the usual equalizer, and 64 for themes with more bars
+#[derive(Clone)]
+pub struct Levels {
+    pub bands: Vec<f32>,
+    pub wide: Vec<f32>,
+}
+
+impl Levels {
+    pub fn silent() -> Self {
+        Levels {
+            bands: vec![0.0; BANDS],
+            wide: vec![0.0; WIDE_BANDS],
+        }
+    }
+}
+
+pub type Bands = Arc<Mutex<Levels>>;
 
 pub fn find_pid(name: &str) -> Option<u32> {
     let refreshes = RefreshKind::nothing().with_processes(ProcessRefreshKind::nothing());
@@ -88,7 +108,7 @@ pub fn start(bands: Bands) {
                         }
                     }
                 }
-                *bands.lock().unwrap_or_else(|e| e.into_inner()) = vec![0.0; BANDS];
+                *bands.lock().unwrap_or_else(|e| e.into_inner()) = Levels::silent();
                 thread::sleep(wait);
             }
         })
@@ -110,17 +130,14 @@ fn capture_loop(pid: u32, index: usize, bands: &Bands) -> Result<(), Box<dyn Err
     let capture = client.get_audiocaptureclient()?;
     client.start_stream()?;
 
-    // Prepare the FFT once: the planner, the window shape, and its scaling
-    let fft = FftPlanner::<f32>::new().plan_fft_forward(FFT_SIZE);
-    let window: Vec<f32> = (0..FFT_SIZE)
-        .map(|i| {
-            0.5 - 0.5 * (2.0 * std::f32::consts::PI * i as f32 / (FFT_SIZE as f32 - 1.0)).cos()
-        })
-        .collect();
-    let win_scale = 2.0 / window.iter().sum::<f32>();
+    // Prepare both FFTs once
+    let narrow = Analyser::new(FFT_SIZE);
+    let wide = Analyser::new(WIDE_FFT_SIZE);
 
     let mut queue: VecDeque<u8> = VecDeque::new();
+    // the latest samples (up to the longer FFT's size), and how many came since the last analysis
     let mut mono: Vec<f32> = Vec::new();
+    let mut fresh = 0;
     let mut last_player_check = Instant::now();
     let mut last_process_check = Instant::now();
 
@@ -134,21 +151,33 @@ fn capture_loop(pid: u32, index: usize, bands: &Bands) -> Result<(), Box<dyn Err
             let l = f32::from_le_bytes([frame[0], frame[1], frame[2], frame[3]]);
             let r = f32::from_le_bytes([frame[4], frame[5], frame[6], frame[7]]);
             mono.push((l + r) / 2.0);
+            fresh += 1;
         }
         queue.clear();
 
-        // Enough samples for one FFT: analyse them, then start collecting again
-        if mono.len() >= FFT_SIZE * 2 {
-            let start = mono.len() - FFT_SIZE;
-            let result = compute_bands(&mono[start..], &fft, &window, win_scale);
-            *bands.lock().unwrap() = result;
-            mono.clear();
+        // Enough new samples: analyse the latest ones (as often as before: every 4096 samples, ~85 ms)
+        if fresh >= FFT_SIZE * 2 {
+            let cfg = crate::config::get();
+            let levels = Levels {
+                bands: narrow.bands(&mono[mono.len() - FFT_SIZE..], BANDS, &cfg),
+                // silent for the first moment, until there are enough samples
+                wide: match mono.len().checked_sub(WIDE_FFT_SIZE) {
+                    Some(start) => wide.bands(&mono[start..], WIDE_BANDS, &cfg),
+                    None => vec![0.0; WIDE_BANDS],
+                },
+            };
+            *bands.lock().unwrap() = levels;
+            fresh = 0;
+            // keep only what the longer FFT needs
+            let extra = mono.len().saturating_sub(WIDE_FFT_SIZE);
+            mono.drain(..extra);
         }
 
         // If nothing arrives for a while (paused), show silence
         if h_event.wait_for_event(1000).is_err() {
-            *bands.lock().unwrap() = vec![0.0; BANDS];
+            *bands.lock().unwrap() = Levels::silent();
             mono.clear();
+            fresh = 0;
         }
         // Every 250 ms, not on every buffer (~10ms): has another player become active,
         // or was this one closed? Reading the config and the names that often is wasted work.
@@ -176,53 +205,146 @@ fn capture_loop(pid: u32, index: usize, bands: &Bands) -> Result<(), Box<dyn Err
     }
 }
 
-#[allow(non_snake_case)]
-fn compute_bands(
-    samples: &[f32],
-    fft: &Arc<dyn Fft<f32>>,
-    window: &[f32],
-    win_scale: f32,
-) -> Vec<f32> {
-    let cfg = crate::config::get();
-    let (DB_FLOOR, DB_CEIL, TILT_DB_PER_BAND) = (cfg.eq_floor_db, cfg.eq_ceil_db, cfg.eq_tilt_db);
-    let range = (DB_CEIL - DB_FLOOR).max(1.0); // guards against a bad config (ceil <= floor)
-    let mut input: Vec<Complex<f32>> = samples
-        .iter()
-        .zip(window)
-        .map(|(s, w)| Complex::new(s * w, 0.0))
-        .collect();
-    fft.process(&mut input);
+/// One FFT size, prepared once: the FFT, its window shape, and its scaling
+struct Analyser {
+    fft: Arc<dyn Fft<f32>>,
+    window: Vec<f32>,
+    scale: f32,
+}
 
-    let mags: Vec<f32> = input[..FFT_SIZE / 2]
-        .iter()
-        .map(|c| c.norm() * win_scale)
-        .collect();
-
-    // 8 bands spaced evenly on a log scale between MIN_HZ and MAX_HZ
-    let ratio = (MAX_HZ / MIN_HZ).powf(1.0 / BANDS as f32);
-    let bin_hz = SAMPLE_RATE / FFT_SIZE as f32;
-
-    let mut out = Vec::with_capacity(BANDS);
-    for b in 0..BANDS {
-        let lo_hz = MIN_HZ * ratio.powi(b as i32);
-        let hi_hz = lo_hz * ratio;
-        let lo = (lo_hz / bin_hz).floor() as usize;
-        let hi = ((hi_hz / bin_hz).ceil() as usize)
-            .min(mags.len())
-            .max(lo + 1)
-            .min(mags.len());
-        let slice = &mags[lo..hi];
-        let avg = slice.iter().sum::<f32>() / slice.len() as f32;
-
-        let db = 20.0 * (avg + 1e-9).log10() + TILT_DB_PER_BAND * b as f32;
-        out.push(((db - DB_FLOOR) / range).clamp(0.0, 1.0));
+impl Analyser {
+    fn new(size: usize) -> Self {
+        let window: Vec<f32> = (0..size)
+            .map(|i| {
+                0.5 - 0.5 * (2.0 * std::f32::consts::PI * i as f32 / (size as f32 - 1.0)).cos()
+            })
+            .collect();
+        // A longer FFT spreads music over more, smaller steps, so each reads quieter (half as loud at
+        // 4 times the size). Making up for it keeps the many bars as high as the 8 for the same song
+        let scale = 2.0 / window.iter().sum::<f32>() * (size as f32 / FFT_SIZE as f32).sqrt();
+        Analyser {
+            fft: FftPlanner::<f32>::new().plan_fft_forward(size),
+            window,
+            scale,
+        }
     }
-    out
+
+    /// The levels of `count` bands, spaced evenly on a log scale between MIN_HZ and MAX_HZ.
+    /// `samples` must be as long as the FFT
+    fn bands(&self, samples: &[f32], count: usize, cfg: &crate::config::Config) -> Vec<f32> {
+        let range = (cfg.eq_ceil_db - cfg.eq_floor_db).max(1.0); // guards against a bad config (ceil <= floor)
+        // the tilt is per band of 8, so it's the same from bass to treble however many bands there are
+        let tilt = cfg.eq_tilt_db * BANDS as f32 / count as f32;
+        let mut input: Vec<Complex<f32>> = samples
+            .iter()
+            .zip(&self.window)
+            .map(|(s, w)| Complex::new(s * w, 0.0))
+            .collect();
+        self.fft.process(&mut input);
+
+        let mags: Vec<f32> = input[..samples.len() / 2]
+            .iter()
+            .map(|c| c.norm() * self.scale)
+            .collect();
+
+        let ratio = (MAX_HZ / MIN_HZ).powf(1.0 / count as f32);
+        let bin_hz = SAMPLE_RATE / samples.len() as f32;
+
+        let mut out = Vec::with_capacity(count);
+        for b in 0..count {
+            let lo_hz = MIN_HZ * ratio.powi(b as i32);
+            let hi_hz = lo_hz * ratio;
+            let lo = (lo_hz / bin_hz).floor() as usize;
+            let hi = ((hi_hz / bin_hz).ceil() as usize)
+                .min(mags.len())
+                .max(lo + 1)
+                .min(mags.len());
+            let slice = &mags[lo..hi];
+            let avg = slice.iter().sum::<f32>() / slice.len() as f32;
+
+            let db = 20.0 * (avg + 1e-9).log10() + tilt * b as f32;
+            out.push(((db - cfg.eq_floor_db) / range).clamp(0.0, 1.0));
+        }
+        out
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    // a test sound: a sine wave of this pitch and loudness
+    fn tone(hz: f32, amp: f32, len: usize) -> Vec<f32> {
+        (0..len)
+            .map(|i| amp * (2.0 * std::f32::consts::PI * hz * i as f32 / SAMPLE_RATE).sin())
+            .collect()
+    }
+
+    #[test]
+    fn the_8_bands_are_as_before_the_many_bars() {
+        // bass, mids and treble together; the numbers were read before the 64 bands were added
+        let sound: Vec<f32> = tone(100.0, 0.01, FFT_SIZE)
+            .iter()
+            .zip(tone(1000.0, 0.002, FFT_SIZE))
+            .zip(tone(5000.0, 0.0005, FFT_SIZE))
+            .map(|((a, b), c)| a + b + c)
+            .collect();
+        let levels =
+            Analyser::new(FFT_SIZE).bands(&sound, BANDS, &crate::config::Config::default());
+        let before = [0.5579861, 0.5491049, 0.0, 0.0, 0.1437547, 0.0, 0.0, 0.0];
+        for (now, was) in levels.iter().zip(before) {
+            assert!((now - was).abs() < 1e-4, "{levels:?}");
+        }
+    }
+
+    #[test]
+    fn a_note_lights_its_own_place_of_the_64_even_in_the_bass() {
+        let wide = Analyser::new(WIDE_FFT_SIZE);
+        let cfg = crate::config::Config::default();
+        let loudest = |hz: f32| {
+            let levels = wide.bands(&tone(hz, 0.01, WIDE_FFT_SIZE), WIDE_BANDS, &cfg);
+            (0..WIDE_BANDS)
+                .max_by(|&a, &b| levels[a].total_cmp(&levels[b]))
+                .unwrap()
+        };
+        // the band each note falls in: 64 steps on a log scale from MIN_HZ to MAX_HZ. A note can
+        // light the bar beside it a little more, when it sits between two of the FFT's steps
+        let band =
+            |hz: f32| ((hz / MIN_HZ).ln() / (MAX_HZ / MIN_HZ).ln() * WIDE_BANDS as f32) as usize;
+        for hz in [70.0, 90.0, 1000.0, 8000.0] {
+            assert!(
+                loudest(hz).abs_diff(band(hz)) <= 1,
+                "{hz} Hz: bar {}, not {}",
+                loudest(hz),
+                band(hz)
+            );
+        }
+        // two bass notes 20 Hz apart get bars of their own (with the 8 bands' FFT they'd share one step)
+        assert!(loudest(90.0) - loudest(70.0) >= 2);
+    }
+
+    #[test]
+    fn the_64_bands_are_about_as_high_as_the_8_for_the_same_music() {
+        // noise is spread over every pitch, like most music: each of the 64 should read about
+        // like the one of the 8 it's part of
+        let mut seed = 1u32;
+        let noise: Vec<f32> = (0..WIDE_FFT_SIZE)
+            .map(|_| {
+                seed = seed.wrapping_mul(1664525).wrapping_add(1013904223);
+                (seed >> 8) as f32 / (1u32 << 24) as f32 * 0.02 - 0.01
+            })
+            .collect();
+        let cfg = crate::config::Config::default();
+        let eight = Analyser::new(FFT_SIZE).bands(&noise[WIDE_FFT_SIZE - FFT_SIZE..], BANDS, &cfg);
+        let many = Analyser::new(WIDE_FFT_SIZE).bands(&noise, WIDE_BANDS, &cfg);
+        let average = |v: &[f32]| v.iter().sum::<f32>() / v.len() as f32;
+        // the middle bands: the lowest of the 64 are narrower than one step even at 8192
+        let (a, b) = (average(&eight[2..6]), average(&many[16..48]));
+        assert!(
+            (a - b).abs() < 0.1,
+            "8 bands: {eight:?}\n64 bands: {many:?}"
+        );
+    }
 
     #[test]
     fn the_active_player_is_captured() {

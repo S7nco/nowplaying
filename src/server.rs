@@ -16,7 +16,7 @@ use tower_http::{services::ServeDir, set_header::SetResponseHeaderLayer};
 
 /// Starts the audio capture, then the HTTP server, and handles incoming requests
 pub async fn run() {
-    let bands: audio::Bands = Arc::new(Mutex::new(vec![0.0; 8]));
+    let bands: audio::Bands = Arc::new(Mutex::new(audio::Levels::silent()));
     audio::start(bands.clone());
 
     let (track_tx, _) = broadcast::channel::<String>(16);
@@ -181,7 +181,7 @@ mod tests {
             let (track_tx, _) = broadcast::channel(1);
             let (spectrum_tx, _) = broadcast::channel(1);
             let state = AppState {
-                bands: Arc::new(Mutex::new(vec![0.0; 8])),
+                bands: Arc::new(Mutex::new(audio::Levels::silent())),
                 track_tx,
                 spectrum_tx,
             };
