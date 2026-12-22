@@ -84,6 +84,9 @@ let useEnergy = false;
 // Pending popup timers
 let popupTimers = [];
 
+// Pending wait before a paused overlay hides
+let pausedTimer = null;
+
 // The latest song data (the gallery's Replay popup button uses it)
 let lastData = null;
 
@@ -334,6 +337,7 @@ function applyNowPlaying(data) {
     setMarquee("line", [data.title, data.artist].filter(Boolean).join(" - "));
     updateArtwork(data);
     syncProgress(data);
+    hideWhenPaused();
 }
 
 // Fetches the current song and updates the whole overlay
@@ -557,6 +561,24 @@ function showPopup(albumText) {
                 cardMs + cfg.showMs + 1200,
             ),
         );
+}
+
+// ============================================================
+// Hide when paused: the theme's --hide-paused is how many seconds to wait first
+// ============================================================
+
+// Runs with every update from the server, so a wait that has already started is left to finish
+function hideWhenPaused() {
+    const wait = cssNumber("--hide-paused", -1, 0, 3600); // -1: never
+    if (isPlaying || wait < 0 || PREVIEW) {
+        clearTimeout(pausedTimer);
+        pausedTimer = null;
+        delete document.body.dataset.away;
+        return;
+    }
+    pausedTimer ??= setTimeout(() => {
+        document.body.dataset.away = "1";
+    }, wait * 1000);
 }
 
 // ============================================================

@@ -25,6 +25,8 @@
     
     Popup mode:     --popup, --popup-card, --popup-card-time, --popup-show-time
                     (read by script.js)
+
+    When paused:    --hide-paused (seconds, read by script.js)
     
     Set by script.js (don't set these in a theme)
                     --cover, --level, --progress, --energy (and --a, --v on the ring bars)
@@ -40,6 +42,12 @@ body {
     font-family: var(--font, sans-serif);
     color: var(--text, white);
     text-shadow: var(--text-shadow, 1px 1px 3px black);
+    transition: opacity 0.5s;
+}
+
+/* paused for longer than --hide-paused (set by script.js). On the page, so it can't clash with a theme's own fades */
+body[data-away] {
+    opacity: 0;
 }
 
 /* ---------- Overlay ---------- */

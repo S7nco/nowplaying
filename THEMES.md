@@ -112,6 +112,14 @@ A popup theme stays hidden and shows up only when the song changes.
 
 The album card is skipped when the player sends no album, so the popup goes straight to the title and artist. For a single named after the song, the card shows the original album name, for example "_Song - Single_".
 
+### Hiding When Paused
+
+| Variable        | Default | What it does                                                                                 |
+| --------------- | ------- | -------------------------------------------------------------------------------------------- |
+| `--hide-paused` | `off`   | Seconds to wait after the music is paused or stopped before the overlay hides, _0_ to _3600_ |
+
+The overlay comes back when the music plays again. With _0_, it can blink between songs if the player stops for a moment, so a few seconds is safer. Previews in the Theme Gallery and the Theme Editor never hide.
+
 ### Music Reaction
 
 | Variable      | Default | What it does                                                                                                                                     |

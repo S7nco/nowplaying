@@ -235,6 +235,38 @@
                 f.remove();
             }
 
+            // paused: test-paused hides after its second, but not in a preview, and a theme without the setting never does
+            const whenPaused = [];
+            if (part === 1) {
+                const frames = {
+                    hides: await open("theme=test-paused"),
+                    preview: await open("theme=test-paused&preview=1"),
+                    never: await open("theme=default"),
+                };
+                frames.preview.contentWindow.setPreviewPaused(true);
+                const opacity = f => f.contentWindow.getComputedStyle(f.contentDocument.body).opacity;
+                // sends the same update again and again, as the app does: that must not start the wait over
+                const send = async (label, data, wanted, after = 0) => {
+                    for (let i = 0; i < 60; i++) {
+                        Object.values(frames).forEach(f => f.contentWindow.applyNowPlaying(data));
+                        if (opacity(frames.hides) === wanted) break;
+                        await sleep(100);
+                    }
+                    await sleep(after);
+                    const now = Object.entries(frames).map(([name, f]) => `${name} ${opacity(f)}`);
+                    whenPaused.push(`${label}: ${now.join(", ")}`);
+                };
+                const song = scenarios[0][1];
+                const nothing = scenarios.find(([label]) => label === "s7 nothing playing")[1];
+                await send("playing", song, "1");
+                await send("just paused", { ...song, playing: false }, "1");
+                await send("played in time", song, "1", 1800); // longer than the wait and the fade: it must not hide after all
+                await send("paused", { ...song, playing: false }, "0");
+                await send("playing again", song, "1");
+                await send("stopped", nothing, "0");
+                Object.values(frames).forEach(f => f.remove());
+            }
+
             // Theme names in the address. Keys avoid differing only by case (PowerShell 5 can't read those)
             const names2 = {};
             for (const [key, query] of part > 1
@@ -255,7 +287,7 @@
 
             await fetch("/__result", {
                 method: "POST",
-                body: JSON.stringify({ themes, energyVars, partsShown, barsShown, themeNames: names2 }),
+                body: JSON.stringify({ themes, energyVars, partsShown, barsShown, whenPaused, themeNames: names2 }),
             });
         })();
     </script>

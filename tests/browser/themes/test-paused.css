@@ -1,0 +1,4 @@
+/* For the browser checks: hides one second after the music is paused */
+:root {
+    --hide-paused: 1;
+}

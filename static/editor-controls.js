@@ -556,6 +556,24 @@ const CONTROLS = [
         read: doc => variable("--eq-steps")(doc) || "16",
         when: eqShown,
     },
+    {
+        id: "hidePaused",
+        group: "Panel",
+        label: "Hide when paused",
+        type: "choice",
+        options: [
+            ["off", "Never"],
+            ["0", "Right away"],
+            ["5", "After 5 seconds"],
+            ["10", "After 10 seconds"],
+            ["30", "After 30 seconds"],
+            ["60", "After 1 minute"],
+        ],
+        about: "Whether the overlay hides while the music is paused or stopped. The previews always show it",
+        vars: ["--hide-paused"],
+        read: doc => variable("--hide-paused")(doc) || "off",
+        when: () => true, // it changes nothing in the preview, so trying it out can't tell
+    },
     // Popup Group Variables ==================================================
     {
         id: "popupShowTime",

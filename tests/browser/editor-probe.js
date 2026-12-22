@@ -1183,6 +1183,14 @@
             ?.join(", ") ?? "not saved"
     }`;
 
+    // hiding while paused is offered for every theme, starting from the theme's own
+    const pausedRow = () => box("hidePaused", "select")?.value ?? "none";
+    r.hidePaused = `eq: ${pausedRow()}`;
+    choose("hidePaused", "select", "5");
+    r.hidePaused += `, picked: ${changeBlock().match(/--hide-paused: \w+/)?.[0] ?? "not saved"}`;
+    await opened("test-paused");
+    r.hidePaused += `, test-paused: ${pausedRow()}`;
+
     // a switch the theme sets itself: "As the theme has it" leaves the theme's own (0.6.0 saved "auto" over it)
     await opened("test-parts");
     pickPart("Album");
