@@ -1156,6 +1156,11 @@
     await opened("eq");
     r.eqSwitch += `, eq: ${box("showEq", "select") ? "offered" : "none"}`;
 
+    // a wide overlay fits inside the preview's frame, so none of it is cut off (0.6's strip was, at 900px)
+    await opened("test-wide");
+    const wideBox = frame().contentDocument.getElementById("overlay").getBoundingClientRect();
+    r.wideFits = `${Math.round(wideBox.width)} wide: ${wideBox.right <= frame().clientWidth ? "fits" : `cut off at ${frame().clientWidth}`}`;
+
     r.errors = errors.join("; ");
     r.blocked = blocked.join("; ");
     await fetch("/__result", { method: "POST", body: JSON.stringify(r) });

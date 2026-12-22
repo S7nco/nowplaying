@@ -1,0 +1,65 @@
+/* Strip: a row of 64 thin bars along the bottom of the stream, with the song on one line above. No panel */
+:root {
+    --overlay-width: 1280px;
+    --overlay-height: 150px;
+    --panel-bg: transparent;
+    --padding: 0;
+    --gap: 10px;
+    --accent: #7dd3fc;
+    --text-shadow: 0 1px 4px rgba(0, 0, 0, 0.9);
+
+    --eq-bars: 64; /* one bar for each of the 64 bands */
+    --eq-steps: 0; /* smooth, not in blocks */
+}
+
+/* the song on top, the bars filling the rest */
+#overlay {
+    flex-direction: column;
+    align-items: stretch;
+}
+
+#artwork,
+#title,
+#artist,
+#album,
+#progress {
+    display: none;
+}
+
+#song-info {
+    flex: none;
+}
+
+/* "Title - Artist" on one line */
+#line {
+    display: block;
+    margin: 0;
+    font-size: 20px;
+    font-weight: 600;
+}
+
+#eq {
+    display: flex;
+    align-items: flex-end;
+    gap: 4px;
+    flex: 1;
+}
+
+#eq span {
+    position: relative;
+    flex: 1;
+    height: 100%;
+}
+
+/* each bar: --level (0 to 1) sets how tall it is, with a sliver left when it's quiet */
+#eq span::after {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: max(2px, calc(var(--level, 0) * 100%));
+    border-radius: 2px 2px 0 0;
+    background: var(--accent);
+    box-shadow: 0 0 6px rgba(125, 211, 252, 0.5);
+}

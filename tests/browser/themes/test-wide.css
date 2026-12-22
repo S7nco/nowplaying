@@ -1,0 +1,4 @@
+/* Test theme: wider than the preview's frame used to be (900px), like strip */
+:root {
+    --overlay-width: 1280px;
+}

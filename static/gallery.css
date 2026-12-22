@@ -382,8 +382,8 @@ a.chip {
     position: fixed;
     left: -10000px;
     top: 0;
-    width: 900px;
-    height: 700px;
+    width: 1920px;
+    height: 1080px;
     border: 0;
     visibility: hidden;
     pointer-events: none;
@@ -433,8 +433,9 @@ a.chip {
     position: absolute;
     left: 0;
     top: 0;
-    width: 900px;
-    height: 700px;
+    /* as big as 1920x1080 stream, so a wide overlay isn't cut off; it's scaled down to fit the card */
+    width: 1920px;
+    height: 1080px;
     border: 0;
     transform-origin: 0 0;
     pointer-events: none;

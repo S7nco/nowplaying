@@ -388,7 +388,8 @@ Test-Check "themes without switches keep every part as they have it" ($bad.Count
 
 $bars = $now.overlay.barsShown
 Test-Check "--eq-bars and --eq-steps: 32 smooth bars spread over the 64 levels (test-bars)" ($bars.'test-bars' -eq "32 bars: 0 0.516 1") $bars.'test-bars'
-$bad = @($bars.PSObject.Properties | Where-Object { $_.Name -ne "test-bars" -and $_.Value -ne "8 bars: 0.125 0.5 0.8125" } | ForEach-Object { "$($_.Name): $($_.Value)" })
+$bad = @($bars.PSObject.Properties | Where-Object { $_.Name -notin "test-bars", "strip" -and $_.Value -ne "8 bars: 0.125 0.5 0.8125" } | ForEach-Object { "$($_.Name): $($_.Value)" })
+Test-Check "strip has 64 smooth bars, one for each band" ($bars.strip -eq "64 bars: 0 0.508 1") $bars.strip
 Test-Check "every other theme keeps its 8 bars, in 16 blocks, from the 8 levels" ($bad.Count -eq 0 -and @($bars.PSObject.Properties).Count -gt $themeRows.Count) ($bad -join ", ")
 
 $names = $now.overlay.themeNames
@@ -566,6 +567,7 @@ Test-Check "a part switched on shows with its settings, and one changed while it
 Test-Check "Undo switches a part back, and a part can be switched off" ($edit.switchUndone -eq "none / no time size / not saved" -and $edit.switchOff -eq "none / --show-cover: 0") "undone: $($edit.switchUndone) | off: $($edit.switchOff)"
 Test-Check "a switch's choices fit in its dropdown, not cut off" ($edit.switchFits -eq "fits") $edit.switchFits
 Test-Check "the equalizer's switch is only offered in themes that style it" ($edit.eqSwitch -eq "default: none, eq: offered") $edit.eqSwitch
+Test-Check "a wide overlay isn't cut off in the preview (test-wide, 1280px)" ($edit.wideFits -eq "1280 wide: fits") $edit.wideFits
 Test-Check "a dot marks the parts and settings with changes, until they're undone" ($edit.dots -eq "Title | Title, Cover, Border | none") $edit.dots
 Test-Check "a second shadow is added as Shadow 2, and its x takes it away with no change left (default)" ($edit.secondShadow -eq "Shadow 1, Shadow 2, Text, Shadow | changes / Shadow 1, none | no changes") $edit.secondShadow
 Test-Check "a value put back by hand, or an item added and removed again, isn't a change anymore" ($edit.back -eq "Title | changes / none | no changes / none | no changes / Cover, Shadow | changes / none | no changes / Panel, Background | changes") $edit.back
