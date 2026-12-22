@@ -488,6 +488,10 @@ function typedColor(text) {
     let css = text.trim();
     if (/^([0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/i.test(css)) css = "#" + css;
     if (!CSS.supports("color", css) || /^(inherit|initial|unset|revert|currentcolor)/i.test(css)) return null;
+    // var() and a few others count as colors above, but have none of their own: the canvas ignores them and keeps the gradient
+    painter.fillStyle = painter.createLinearGradient(0, 0, 0, 0);
+    painter.fillStyle = css;
+    if (typeof painter.fillStyle !== "string") return null;
     return readColor(css);
 }
 

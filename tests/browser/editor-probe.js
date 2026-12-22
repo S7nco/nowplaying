@@ -1027,6 +1027,14 @@
     if (box("titleColor", "input.hex")) enter(box("titleColor", "input.hex"), "oklch(0.7 0.2 330)");
     r.newColorTyped = `${newColor("titleColor")} ${css("#title", "color")}`;
 
+    // text the browser can't turn into a color, like var(), is refused (up to 0.6.0 it turned the color black)
+    r.varTyped = ["var(--accent)", "color-mix(in srgb, var(--accent), red)", "light-dark(red, blue)"]
+        .map(text => {
+            if (box("titleColor", "input.hex")) enter(box("titleColor", "input.hex"), text);
+            return `${newColor("titleColor")} ${css("#title", "color")} ${document.getElementById("statusUpdate").textContent ? "refused" : "taken"}`;
+        })
+        .join(" | ");
+
     // storage that's blocked still shows the controls
     const errorsBefore = errors.length;
     const [get, set] = [Storage.prototype.getItem, Storage.prototype.setItem];
