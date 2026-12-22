@@ -14,6 +14,7 @@ serves the overlay as a local web page, and ships with themes, an audio equalize
 - Works with the Apple Music app for Windows and the Spotify desktop app, and follows whichever one is playing (when nothing is playing, it stays on the one you last used). Other apps that show up in Windows' media controls can be added in Settings (tested with Windows Media Player and YouTube in Firefox).
 - Live equalizer with 8 to 256 bars, in blocks or smooth, and music-reactive glows, driven by the player's audio.
 - Popup mode: appears when the song changes, then fades out.
+- Can hide itself while the music is paused, and come back when it plays again (off unless you turn it on for a theme).
 - A Theme Gallery to preview every theme, with search, folder and feature filters, favorites and test backgrounds. Click a theme to see it bigger, with the exact OBS size.
 - A Theme Editor to show or hide parts of the overlay and change a theme's colors, equalizer bars, gradients, fonts and text style, sizes, shadows, borders, cover filters, and popup timing, see it as you go, hold Compare to see the original, and save, rename, export or delete your own themes.
 - A Settings page for the equalizer, players, network, starting with Windows and the page look, with no files to edit.
@@ -83,7 +84,7 @@ Change a theme and watch the preview update. It shows only the controls that the
 
 Pick a part of the overlay at the top: **Text**, **Title**, **Artist**, **Album**, **Time**, **Cover**, **Progress bar**, **Panel**, **Theme colors**, or **Popup**. Only the parts the theme uses are shown, and a dot marks the ones you've changed.
 
-Most parts start with a **Show** switch, such as **Show the title**, to hide that part of the overlay. When the equalizer is showing, **Panel** also has **Equalizer bars** (8 to 128) and **Equalizer look** (Blocks or Smooth).
+Most parts start with a **Show** switch, such as **Show the title**, to hide that part of the overlay. When the equalizer is showing, **Panel** also has **Equalizer bars** (8 to 128) and **Equalizer look** (Blocks or Smooth). **Hide when paused**, also in **Panel**, hides the overlay while the music is paused or stopped, after the wait you pick. You see it in OBS, not in the preview.
 
 Shadows, borders, filters and the background are one line each, showing what they're set to. Click a line to open it. Each shadow, filter and gradient color has its own card: click a card to edit it, or remove it with **×**. Shadows and filters can also be moved, or switched **Off** without losing their settings (ones that are off aren't saved).
 
@@ -217,7 +218,7 @@ Change one value at a time, by about 5 for the floor and ceiling and by about 0.
 
 ## Troubleshooting
 
-- **The overlay is blank.** Check that a player is playing, and look at the tray status line to see what the app detects.
+- **The overlay is blank.** Check that a player is playing, and look at the tray status line to see what the app detects. A theme with **Hide when paused** on is blank while the music is paused.
 - **Spotify isn't detected.** In Spotify, turn on **Show desktop overlay when using media keys**, then restart Spotify. Make sure it's the desktop app, since the web player in a browser shows up under the browser's name.
 - **The equalizer doesn't move.** In Settings > Players, check that the process name matches the player in Task Manager (Details tab).
 - **The port is already in use.** Another program is using port 5000. Change the port in Settings > Network and click **Restart Now**. If the app can't start, change `port` in `config.toml`.
