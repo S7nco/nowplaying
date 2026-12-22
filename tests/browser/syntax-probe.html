@@ -1,0 +1,53 @@
+<!doctype html>
+<!-- Runs before the other pages: reads every script they use and checks that it can run, so a typo or a
+     name declared twice shows up in seconds. A script that can't run would leave its page waiting the
+     full 6 minutes, with no hint why. -->
+<html>
+    <body>
+        <script>
+            (async () => {
+                // the pages and the test scripts, listed by run.ps1
+                const { pages, scripts } = await (await fetch("/__files")).json();
+                const problems = [];
+                const text = async url => (await fetch(url)).text();
+                // the browser reads the whole script before running any of it, and so does new Function,
+                // without running it
+                const check = (where, code) => {
+                    try {
+                        new Function(code);
+                        return true;
+                    } catch (e) {
+                        problems.push(`${where}: ${e.message}`);
+                        return false;
+                    }
+                };
+
+                // each script file once, on its own, so a mistake names its file. Remembers which could run
+                const checked = new Map();
+                for (const url of scripts) checked.set(url, check(url, await text(url)));
+
+                // each page's scripts, then all of them together: they share one set of names, so a name
+                // declared in two of them can't run either
+                for (const page of pages) {
+                    const doc = new DOMParser().parseFromString(await text(page), "text/html");
+                    const codes = [];
+                    let fine = true;
+                    for (const [i, script] of [...doc.querySelectorAll("script")].entries()) {
+                        const src = script.getAttribute("src");
+                        const url = src && new URL(src, location.origin + page).pathname;
+                        const code = src ? await text(url) : script.textContent;
+                        if (!src) fine = check(`${page}, script ${i + 1}`, code) && fine;
+                        else {
+                            if (!checked.has(url)) checked.set(url, check(url, code));
+                            fine = checked.get(url) && fine;
+                        }
+                        codes.push(code);
+                    }
+                    if (fine) check(`${page} (its scripts together)`, codes.join("\n;\n"));
+                }
+
+                await fetch("/__result", { method: "POST", body: JSON.stringify({ problems }) });
+            })();
+        </script>
+    </body>
+</html>

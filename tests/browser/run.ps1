@@ -216,6 +216,14 @@ function Invoke-Request($pg, $c) {
         '^/players/detected$' { Send-Text $c 200 "application/json" '[{"id":"AppleInc.AppleMusicWin_x!App","playing":true,"known":true}]'; break }
         '^/startup$' { Send-Text $c 200 "application/json" '{"enabled":true,"other_copy":false,"blocked":false,"can_enable":true}'; break }
         '^/cover-' { Send-Bytes $c 200 "image/png" $png; break }
+        # for the syntax check: the pages (the app's and the test pages) and the test scripts
+        '^/__files$' {
+            $list = @{
+                pages   = @(Get-ChildItem $root -Filter *.html | ForEach-Object { "/$($_.Name)" }) + @(Get-ChildItem $probes -Filter *.html | Where-Object Name -ne "syntax-probe.html" | ForEach-Object { "/__probe/$($_.Name)" })
+                scripts = @(Get-ChildItem $probes -Filter *.js | ForEach-Object { "/__probe/$($_.Name)" })
+            }
+            Send-Text $c 200 "application/json" ($list | ConvertTo-Json -Compress); break
+        }
         '^/__result$' { $pg.result = (New-Object IO.StreamReader($c.Request.InputStream)).ReadToEnd(); Send-Text $c 204 $null ""; break }
         default {
             $file = [IO.Path]::GetFullPath((Join-Path $root ($p.TrimStart("/").Replace("/", "\"))))
@@ -255,6 +263,18 @@ function Invoke-Pages($pages, [int]$atOnce) {
     finally {
         foreach ($pg in $running) { Stop-Page $pg }
     }
+}
+
+# ---------- first: can every script run? ----------
+# A script with a typo, or a name declared twice, would leave its page waiting the full 6 minutes with
+# no hint why. So they're all read first, which takes a few seconds, and any mistake is shown straight away
+$syntax = New-Page syntax current "/__probe/syntax-probe.html"
+Invoke-Pages @($syntax) 1
+$problems = @(($syntax.result | ConvertFrom-Json).problems)
+if ($problems) {
+    Write-Host "These scripts can't run, so the checks would wait 6 minutes for them:" -ForegroundColor Red
+    $problems | ForEach-Object { Write-Host "  $_" }
+    exit 1
 }
 
 Write-Host $(if ($ChecksOnly) { "Checking your current files..." } else { "Comparing $Baseline with your current files..." })
