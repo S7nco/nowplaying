@@ -80,6 +80,7 @@ const eqLevels = new Array(eqBars.length).fill(0);
 let barLevels = new Array(eqBars.length).fill(0);
 let eqSteps = SEGMENTS;
 let eqFall = EQ_FALL;
+let eqMirror = false; // bass in the middle, high notes on both sides
 
 // Does this theme want audio levels? (decided once the theme has loaded)
 let useSpectrum = false;
@@ -442,22 +443,31 @@ function smooth(was, target) {
     return target > was ? target : was * eqFall + target * (1 - eqFall);
 }
 
-// The 64 levels spread over this many bars: each bar takes the level at its place, between the two nearest
-function spread(wide, count) {
-    if (!wide.length) return new Array(count).fill(0);
+// Levels spread over this many bars: each bar takes the level at its place, between the two nearest
+function spread(from, count) {
+    if (!from.length) return new Array(count).fill(0);
     return Array.from({ length: count }, (_, i) => {
-        const pos = count === 1 ? 0 : (i / (count - 1)) * (wide.length - 1);
+        const pos = count === 1 ? 0 : (i / (count - 1)) * (from.length - 1);
         const lo = Math.floor(pos);
-        const hi = Math.min(lo + 1, wide.length - 1);
-        return wide[lo] + (wide[hi] - wide[lo]) * (pos - lo);
+        const hi = Math.min(lo + 1, from.length - 1);
+        return from[lo] + (from[hi] - from[lo]) * (pos - lo);
     });
 }
 
-// levels: the 8 bands. wide: the 64, for themes with another number of bars
+// The level each bar should have. Mirrored bars only need half as many: each side shows the same ones
+function barTargets(levels, wide) {
+    const count = eqMirror ? Math.ceil(eqBars.length / 2) : eqBars.length;
+    // fewer than 8 come from the 8, which leave no gaps between them
+    const each = count === levels.length ? levels : spread(count < levels.length ? levels : wide, count);
+    if (!eqMirror) return each;
+    const middle = (eqBars.length - 1) / 2;
+    return eqBars.map((_, i) => each[Math.floor(Math.abs(i - middle))]);
+}
+
+// levels: the 8 bands. wide: the 64, for themes with more bars
 function applySpectrum(levels, wide = []) {
     levels.forEach((target, i) => (eqLevels[i] = smooth(eqLevels[i], target)));
-    const targets = eqBars.length === levels.length ? levels : spread(wide, eqBars.length);
-    targets.forEach((target, i) => {
+    barTargets(levels, wide).forEach((target, i) => {
         barLevels[i] = smooth(barLevels[i], target);
         // snap to whole blocks for the blocky LED look, or keep it smooth with --eq-steps: 0
         const level = eqSteps ? Math.round(barLevels[i] * eqSteps) / eqSteps : Number(barLevels[i].toFixed(3));
@@ -618,7 +628,7 @@ function hideWhenPaused() {
 
 // ============================================================
 // Equalizer bars: 8 unless the theme sets --eq-bars, in blocks unless it sets --eq-steps: 0,
-// and falling in about a second unless it sets --eq-fall
+// and falling in about a second unless it sets --eq-fall. --eq-mirror: 1 puts the bass in the middle
 // ============================================================
 
 // Runs at the start, and again when the editor changes a setting
@@ -626,6 +636,7 @@ function buildBars() {
     eqSteps = Math.round(cssNumber("--eq-steps", SEGMENTS, 0, 100));
     // twice the seconds keeps twice as long, and 0 keeps nothing: the bar drops at once
     eqFall = EQ_FALL ** (1 / cssNumber("--eq-fall", 1, 0, 10));
+    eqMirror = cssSetting("--eq-mirror") === "1";
     const count = Math.round(cssNumber("--eq-bars", 8, 1, EQ_MAX_BARS));
     if (count === eqBars.length) return;
 

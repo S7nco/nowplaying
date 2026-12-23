@@ -557,6 +557,20 @@ const CONTROLS = [
         when: eqShown,
     },
     {
+        id: "eqMirror",
+        group: "Panel",
+        label: "Equalizer layout",
+        type: "choice",
+        options: [
+            ["0", "Bass on the left"],
+            ["1", "Bass in the middle"],
+        ],
+        about: "Where the bass is. In the middle, the high notes are on both sides",
+        vars: ["--eq-mirror"],
+        read: doc => (variable("--eq-mirror")(doc) === "1" ? "1" : "0"),
+        when: eqShown,
+    },
+    {
         id: "eqFall",
         group: "Panel",
         label: "Equalizer fall time",

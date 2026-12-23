@@ -1199,6 +1199,17 @@
     r.eqFall += `, test-bars: ${fallBox()?.value ?? "none"}`;
     await opened("eq");
 
+    // the layout: picking the middle puts the bass there, with both sides alike
+    const layout = () => box("eqMirror", "select")?.value ?? "none";
+    r.eqMirror = `eq: ${layout()}`;
+    choose("eqMirror", "select", "1");
+    const rising = [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8];
+    frame().contentWindow.applySpectrum(rising, new Array(64).fill(0));
+    const heights = [...frame().contentDocument.querySelectorAll("#eq span")].map(s =>
+        s.style.getPropertyValue("--level"),
+    );
+    r.eqMirror += `, picked: ${heights.join(" ")}, ${changeBlock().match(/--eq-mirror: \w+/)?.[0] ?? "not saved"}`;
+
     // hiding while paused is offered for every theme, starting from the theme's own
     const pausedRow = () => box("hidePaused", "select")?.value ?? "none";
     r.hidePaused = `eq: ${pausedRow()}`;

@@ -1,0 +1,6 @@
+/* Test theme: 7 smooth bars with the bass in the middle (--eq-mirror). An odd number has one bar in the middle */
+:root {
+    --eq-bars: 7;
+    --eq-steps: 0;
+    --eq-mirror: 1;
+}
