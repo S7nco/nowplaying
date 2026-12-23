@@ -61,7 +61,7 @@ In Spotify, open Settings and turn on **Show desktop overlay when using media ke
 
 ## Theme Gallery
 
-Open `http://localhost:5000/gallery.html`, or left-click the tray icon, to see every theme running.
+Open `http://localhost:5000/gallery.html`, or left-click the tray icon, to see every theme running. The previews show your current song, or a sample when nothing is playing.
 
 - Search themes, filter by folder, and use the **Includes** row to find themes with specific features. Picking several shows only themes that have all of them
 - Click **Open** to open a theme, or **Copy URL** to paste it into OBS
@@ -82,9 +82,9 @@ Your favorites also appear in the tray menu, under **Open in Browser** and **Cop
 
 Change a theme and watch the preview update. It shows only the controls that theme responds to. Drag a slider, type an exact number or color code, and use **Undo**, **Redo** (Ctrl+Z, Ctrl+Y), ↺ beside a setting, or **Edit > Reset All**. Hold **Compare** to see the theme without your changes.
 
-Pick a part of the overlay at the top: **Text**, **Title**, **Artist**, **Album**, **Time**, **Cover**, **Progress bar**, **Panel**, **Theme colors**, or **Popup**. Only the parts the theme uses are shown, and a dot marks the ones you've changed.
+Pick a part of the overlay at the top: **Text**, **Title**, **Artist**, **Album**, **Time**, **Cover**, **Progress bar**, **Equalizer**, **Panel**, **Theme colors**, or **Popup**. Only the parts the theme uses are shown, and a dot marks the ones you've changed.
 
-Most parts start with a **Show** switch, such as **Show the title**, to hide that part of the overlay. When the equalizer is showing, **Panel** also has its settings: how many bars (8 to 128), blocks or smooth, bass on the left or in the middle, bar width, gap and color, peak markers, and how fast the bars fall. **Hide when paused**, also in **Panel**, hides the overlay while the music is paused or stopped, after the wait you pick. You see it in OBS, not in the preview.
+Most parts start with a **Show** switch, such as **Show the title**, to hide that part of the overlay. When the equalizer is showing, **Equalizer** has its settings: how many bars (8 to 128), blocks or smooth, bass on the left or in the middle, bar width, gap and color, peak markers, and how fast the bars fall. **Hide when paused**, in **Panel**, hides the overlay while the music is paused or stopped, after the wait you pick. You see it in OBS, not in the preview.
 
 Shadows, borders, filters and the background are one line each, showing what they're set to. Click a line to open it. Each shadow, filter and gradient color has its own card: click a card to edit it, or remove it with **×**. Shadows and filters can also be moved, or switched **Off** without losing their settings (ones that are off aren't saved).
 
@@ -94,7 +94,7 @@ The tab at the top shows the theme you're editing, and whether it's **custom** (
 
 - **File > Open:** picks another theme to edit.
 - **Save** (Ctrl+S): updates the custom theme you're editing. On an included theme, Ctrl+S does **Save As** instead.
-- **File > Save As** (Ctrl+Shift+S): asks for a theme name and keeps your changes as a new theme in `static\themes\custom`, and it appears in the gallery.
+- **File > Save As** (Ctrl+Shift+S): asks for a theme name and keeps your changes as a new theme in `static\themes\custom`, and it appears in the gallery. If a name can't be used, the box says why as you type.
 - **File > Rename:** gives one of your own themes a new name, saving your changes first. Update the `?theme=` part of the URL in OBS, or the source shows the plain style.
 - **File > Export:** downloads the theme, with your changes, as a `.css` file to keep or share.
 - **File > Delete:** removes one of your own themes, after asking. This can't be undone, and OBS sources using it show the plain style. Rename and Delete are grayed out for included themes.
