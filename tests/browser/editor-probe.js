@@ -1210,6 +1210,41 @@
     );
     r.eqMirror += `, picked: ${heights.join(" ")}, ${changeBlock().match(/--eq-mirror: \w+/)?.[0] ?? "not saved"}`;
 
+    // the bars' width, gap and color: offered where the theme uses them, starting from the theme's own
+    const barLook = () =>
+        [box("eqBarWidth", "input[type=number]"), box("eqGap", "input[type=number]"), box("eqColor", "input.hex")]
+            .map(field => field?.value ?? "none")
+            .join(" ");
+    r.eqLook = "";
+    for (const name of [
+        "eq",
+        "sidebar",
+        "ticker",
+        "cp2077-radio",
+        "cp2077-radio-pop",
+        "strip",
+        "default",
+        "test-mirror",
+    ]) {
+        await opened(name);
+        r.eqLook += `${name}: ${barLook()}, `;
+    }
+    await opened("eq");
+    if (box("eqGap", "input[type=number]")) {
+        enter(box("eqBarWidth", "input[type=number]"), 20);
+        enter(box("eqGap", "input[type=number]"), 7);
+        enter(box("eqColor", "input.hex"), "#ff0000");
+    }
+    const painted = frame().contentWindow.getComputedStyle(
+        frame().contentDocument.querySelector("#eq span"),
+        "::after",
+    );
+    r.eqLookPicked = `${css("#eq span", "width")} ${css("#eq", "columnGap")} ${painted.backgroundImage.includes("rgb(255, 0, 0)") ? "red" : "not red"} / ${
+        changeBlock()
+            .match(/--eq-[\w-]+: [#\w]+/g)
+            ?.join(", ") ?? "not saved"
+    }`;
+
     // hiding while paused is offered for every theme, starting from the theme's own
     const pausedRow = () => box("hidePaused", "select")?.value ?? "none";
     r.hidePaused = `eq: ${pausedRow()}`;

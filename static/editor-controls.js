@@ -35,6 +35,24 @@ const partSwitch = (id, group, label, about, name) => ({
 // Whether the theme shows the equalizer, for the settings of its bars
 const eqShown = doc => doc.defaultView.getComputedStyle(doc.getElementById("eq")).display !== "none";
 
+// The color of the equalizer's bars: the theme's --eq-color, or else the color they're painted in
+const eqColor = doc => {
+    const bar = doc.querySelector("#eq span");
+    const colorsOf = part => {
+        const cs = doc.defaultView.getComputedStyle(bar, part);
+        return `${cs.backgroundImage} ${cs.backgroundColor}`.match(new RegExp(COLOR, "g")) ?? []; // COLOR is in editor.js
+    };
+    const painted = ["::after", "::before", null].flatMap(colorsOf).find(color => readColor(color).alpha);
+    // read from a hidden box, which turns any kind of color into a plain one
+    const box = doc.createElement("div");
+    box.style.display = "none";
+    box.style.color = `var(--eq-color, ${painted ?? "white"})`;
+    bar.parentElement.append(box);
+    const color = doc.defaultView.getComputedStyle(box).color;
+    box.remove();
+    return color;
+};
+
 // The parts of the overlay, in the order of their buttons
 const GROUPS = ["Text", "Title", "Artist", "Album", "Time", "Cover", "Progress bar", "Panel", "Theme colors", "Popup"];
 
@@ -569,6 +587,39 @@ const CONTROLS = [
         vars: ["--eq-mirror"],
         read: doc => (variable("--eq-mirror")(doc) === "1" ? "1" : "0"),
         when: eqShown,
+    },
+    {
+        id: "eqBarWidth",
+        group: "Panel",
+        label: "Equalizer bar width",
+        type: "size",
+        min: 1,
+        max: 40,
+        limits: [1, 200],
+        about: "How wide each of the equalizer's bars is",
+        vars: ["--eq-bar-width"],
+        read: style("#eq span", "width"),
+    },
+    {
+        id: "eqGap",
+        group: "Panel",
+        label: "Equalizer bar gap",
+        type: "size",
+        min: 0,
+        max: 50,
+        limits: [0, 100],
+        about: "How wide apart the equalizer bars are",
+        vars: ["--eq-gap"],
+        read: style("#eq", "columnGap"),
+    },
+    {
+        id: "eqColor",
+        group: "Panel",
+        label: "Equalizer color",
+        type: "color",
+        about: "The equalizer's bars",
+        vars: ["--eq-color"],
+        read: eqColor,
     },
     {
         id: "eqFall",

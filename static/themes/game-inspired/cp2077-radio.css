@@ -1,12 +1,12 @@
 @font-face {
-    font-family: 'Silkscreen';
-    src: url('/fonts/Silkscreen/Silkscreen-Regular.ttf') format('truetype');
+    font-family: "Silkscreen";
+    src: url("/fonts/Silkscreen/Silkscreen-Regular.ttf") format("truetype");
     font-display: swap;
 }
 
 :root {
     --accent: #7df9ff;
-    --font: 'Silkscreen', monospace;
+    --font: "Silkscreen", monospace;
     --text: #bff8ff;
     --text-shadow: 0 0 6px rgba(125, 249, 255, 0.7);
     --panel-bg: #050b0d;
@@ -22,11 +22,10 @@
     --overlay-height: 210px;
 }
 
-
 /*pixel grid over the whole screen */
 #overlay {
-   box-shadow: inset 0 0 18px rgba(125, 249, 255, 0.15);
-   isolation: isolate;
+    box-shadow: inset 0 0 18px rgba(125, 249, 255, 0.15);
+    isolation: isolate;
 }
 #overlay::after {
     content: "";
@@ -49,13 +48,12 @@
     opacity: 0.8;
 }
 
-
 #title {
     font-size: 32px;
     text-transform: uppercase;
 }
 
-#artist{
+#artist {
     font-size: 24px;
 }
 
@@ -71,14 +69,14 @@
 #eq {
     display: flex;
     align-items: flex-end;
-    gap: 3px;
-    height: 96px;   /* 16 segments x 6px, so the cuts lands between segment boundaries */
+    gap: var(--eq-gap, 3px);
+    height: 96px; /* 16 segments x 6px, so the cuts lands between segment boundaries */
     flex-shrink: 0;
 }
 
 #eq span {
-    width: 8px;
+    width: var(--eq-bar-width, 8px);
     height: 100%;
-    background: repeating-linear-gradient(to top, var(--accent) 0 4px, transparent 4px 6px);
+    background: repeating-linear-gradient(to top, var(--eq-color, var(--accent)) 0 4px, transparent 4px 6px);
     clip-path: inset(calc((1 - var(--level, 0)) * 100%) 0 0 0);
 }

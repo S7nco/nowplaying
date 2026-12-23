@@ -1,6 +1,18 @@
-/* Test theme: 7 smooth bars with the bass in the middle (--eq-mirror). An odd number has one bar in the middle */
+/* Test theme: 7 smooth bars with the bass in the middle (--eq-mirror). An odd number has one bar in the middle.
+   Its color is a kind the editor can't read directly, in a gradient with another */
 :root {
     --eq-bars: 7;
     --eq-steps: 0;
     --eq-mirror: 1;
+    --eq-color: light-dark(#123456, #654321);
+}
+
+#eq {
+    display: flex;
+}
+
+#eq span {
+    width: 5px;
+    height: 50px;
+    background: linear-gradient(red, var(--eq-color));
 }

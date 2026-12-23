@@ -10,6 +10,7 @@
 
     --eq-bars: 64; /* one bar for each of the 64 bands */
     --eq-steps: 0; /* smooth, not in blocks */
+    --eq-glow: rgba(125, 211, 252, 0.5); /* the glow around the bars */
 }
 
 /* the song on top, the bars filling the rest */
@@ -41,7 +42,7 @@
 #eq {
     display: flex;
     align-items: flex-end;
-    gap: 4px;
+    gap: var(--eq-gap, 4px);
     flex: 1;
 }
 
@@ -60,6 +61,6 @@
     bottom: 0;
     height: max(2px, calc(var(--level, 0) * 100%));
     border-radius: 2px 2px 0 0;
-    background: var(--accent);
-    box-shadow: 0 0 6px rgba(125, 211, 252, 0.5);
+    background: var(--eq-color, var(--accent));
+    box-shadow: 0 0 6px var(--eq-glow);
 }

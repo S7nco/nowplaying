@@ -72,14 +72,14 @@
 #eq {
     display: flex;
     align-items: flex-end;
-    gap: 2px;
+    gap: var(--eq-gap, 2px);
     height: 32px;
     margin-left: 14px;
     flex-shrink: 0;
 }
 #eq span {
     position: relative;
-    width: 4px;
+    width: var(--eq-bar-width, 4px);
     height: 100%;
 }
 #eq span::after {
@@ -89,5 +89,5 @@
     right: 0;
     bottom: 0;
     height: calc(var(--level, 0) * 32px);
-    background: repeating-linear-gradient(to top, var(--accent) 0 1px, transparent 1px 2px);
+    background: repeating-linear-gradient(to top, var(--eq-color, var(--accent)) 0 1px, transparent 1px 2px);
 }

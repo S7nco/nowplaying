@@ -131,6 +131,14 @@ The overlay comes back when the music plays again. It always waits at least 1.5 
 | `--eq-mirror` | `off`   | Set to _1_ to put the bass in the middle, with the high notes on both sides                                                             |
 | `--eq-fall`   | `1`     | About how many seconds the bars take to fall after a beat, 0 to 10. _0_ drops them at once. The ring of bars uses it too                |
 
+The included themes with an equalizer also take these. A theme you write uses them only where you put them in its CSS, for example _#eq { gap: var(--eq-gap, 4px); }_:
+
+| Variable         | What it does                                                                  |
+| ---------------- | ----------------------------------------------------------------------------- |
+| `--eq-bar-width` | How wide each bar is. In _strip_ the bars fill the width, so it has no effect |
+| `--eq-gap`       | The space between the bars                                                    |
+| `--eq-color`     | The color of the bars. Without it, they use `--accent`                        |
+
 The equalizer (_#eq_) turns the music levels on by itself when a theme shows it.
 
 ### Showing and Hiding Parts
