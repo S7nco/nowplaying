@@ -20,13 +20,23 @@ pub(crate) struct AppState {
     pub(crate) spectrum_tx: broadcast::Sender<String>,
 }
 
+/// How often the app looks for a new song or a pause
+const TRACK_TICK: Duration = Duration::from_secs(1);
+/// How long one answer from Windows is reused. Well under TRACK_TICK, or a look reuses the answer from the look before
+const TRACK_KEEP: Duration = Duration::from_millis(500);
+
+/// Whether an answer this old can be reused
+fn still_fresh(age: Duration) -> bool {
+    age < TRACK_KEEP
+}
+
 static LAST_TRACK: OnceLock<Mutex<Option<(Instant, media::TrackInfo)>>> = OnceLock::new();
 
-// The current song. Reads from Windows at most once a second, however many ask.
+// The current song. Reads from Windows at most twice a second, however many ask.
 async fn current_track() -> media::TrackInfo {
     let cache = LAST_TRACK.get_or_init(|| Mutex::new(None));
     if let Some((time, info)) = cache.lock().unwrap().as_ref()
-        && time.elapsed() < Duration::from_millis(1000)
+        && still_fresh(time.elapsed())
     {
         return info.clone();
     }
@@ -126,7 +136,7 @@ pub(crate) fn start_broadcasters(state: AppState) {
     // The song: look once a second, send only when something changed
     let track_tx = state.track_tx.clone();
     tokio::spawn(async move {
-        let mut tick = tokio::time::interval(Duration::from_secs(1));
+        let mut tick = tokio::time::interval(TRACK_TICK);
         let mut last_key = Value::Null;
         let mut last_seen: Option<(f64, Instant, bool)> = None; // position, when, playing
         let mut last_sent: Option<Instant> = None;
@@ -187,4 +197,20 @@ pub(crate) fn start_broadcasters(state: AppState) {
             let _ = spectrum_tx.send(message.to_string());
         }
     });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    // 0.6.2: an answer was kept for a whole second, so about every other look reused the last one,
+    // and a short gap between songs looked like a pause of 2 seconds
+    #[test]
+    fn every_look_reads_the_song_again() {
+        // the age counts from the end of the last read, so at the next look it's a bit under TRACK_TICK
+        let slow_read = Duration::from_millis(200);
+        assert!(!still_fresh(TRACK_TICK - slow_read));
+        // several overlays asking at about the same time still share one answer
+        assert!(still_fresh(Duration::from_millis(100)));
+    }
 }
