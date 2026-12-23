@@ -39,6 +39,19 @@
     r.settingsLink = link && link.offsetWidth ? link.getAttribute("href") : "(none)";
     r.previewBg = `${document.body.dataset.bg} / ${document.querySelector(".sw.on")?.dataset.bg}`;
 
+    // nothing playing: a preview shows the sample song, and a real one takes over (0.6.3 left the previews empty)
+    const preview = () => document.querySelector("#sections .view iframe")?.contentWindow;
+    for (let i = 0; i < 200 && !preview()?.overlayReady; i++) await sleep(50);
+    const songShown = data => {
+        preview().applyNowPlaying(data);
+        const d = preview().document;
+        const cover = d.getElementById("overlay").style.getPropertyValue("--cover");
+        return `${d.querySelector("#title span").textContent || "(empty)"}, ${cover ? "a cover" : "no cover"}`;
+    };
+    const nothing = { title: null, artist: null, album: null, artwork: null, playing: false };
+    const song = { ...nothing, title: "Real Song", position: 5, duration: 100, playing: true };
+    r.sampleSong = [nothing, song, nothing].map(songShown).join(" / ");
+
     const search = async q => {
         const s = document.getElementById("search");
         s.value = q;

@@ -438,6 +438,7 @@ Test-Check "without the clipboard API, the enlarged view copies from a box insid
 Test-Check "a copy that fails doesn't say Copied! (0.3.1 did)" ($now.gallery.copyLabelWhenItFails -and $now.gallery.copyLabelWhenItFails -ne "Copied!") $now.gallery.copyLabelWhenItFails
 Test-Check "on this PC, the gallery links to Settings" ($now.gallery.settingsLink -eq "settings.html") $now.gallery.settingsLink
 Test-Check "the gallery shows the saved preview background, and its dot is lit" ($now.gallery.previewBg -match '^(\w+) / \1$') $now.gallery.previewBg
+Test-Check "with nothing playing, the gallery's previews show a sample song, until a real one plays (0.6.3 left them empty)" ($now.gallery.sampleSong -eq "Sample Song Title, a cover / Real Song, no cover / Sample Song Title, a cover") $now.gallery.sampleSong
 Test-Check "no script errors in the gallery" (-not $now.gallery.errors) $now.gallery.errors
 Test-Check "two EQ sliders moved quickly are both saved (0.3.0 lost one)" ($now.settings.twoSlidersSaved -match 'eq_ceil_db":-20' -and $now.settings.twoSlidersSaved -match 'eq_floor_db":-90') $now.settings.twoSlidersSaved
 Test-Check "the equalizer's range shows in Hz, and moving it saves it" ($now.settings.sliders -match "-27 dB" -and $now.settings.range -eq "60 Hz to 12000 Hz" -and $now.settings.rangeSaved -match 'eq_min_hz":40') "$($now.settings.sliders) / $($now.settings.range) / $($now.settings.rangeSaved)"

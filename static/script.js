@@ -37,6 +37,23 @@ const PAUSED_MIN_WAIT = 1.5;
 // Progress bar: seconds of disagreement before we trust the server's position
 const RESYNC_THRESHOLD = 2.5;
 
+// The song previews show when nothing is playing
+const SAMPLE_COVER =
+    "data:image/svg+xml," +
+    encodeURIComponent(
+        "<svg xmlns='http://www.w3.org/2000/svg' width='300' height='300'><rect width='300' height='300' fill='#4d6aa8'/>" +
+            "<circle cx='150' cy='150' r='90' fill='#f5c542'/></svg>",
+    );
+const SAMPLE = {
+    title: "Sample Song Title",
+    artist: "Sample Artist",
+    album: "Sample Album",
+    artwork: SAMPLE_COVER,
+    position: 75,
+    duration: 210,
+    playing: true,
+};
+
 // Scrolling text
 const MARQUEE_SPEED = 40; // default pixels per second
 const MARQUEE_PAUSE = 2; // default seconds to wait before each scroll
@@ -346,6 +363,7 @@ function updateArtwork(data) {
 }
 
 function applyNowPlaying(data) {
+    if (!data.title && PREVIEW) data = SAMPLE;
     lastData = data;
     setMarquee("title", data.title);
     setMarquee("artist", data.artist);

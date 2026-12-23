@@ -3,27 +3,6 @@
 // and "Copy CSS" gives the theme with those variables added at the end
 
 // ============================================================
-// The sample song
-// ============================================================
-
-// Shown when no song is playing
-const SAMPLE_COVER =
-    "data:image/svg+xml," +
-    encodeURIComponent(
-        "<svg xmlns='http://www.w3.org/2000/svg' width='300' height='300'><rect width='300' height='300' fill='#4d6aa8'/>" +
-            "<circle cx='150' cy='150' r='90' fill='#f5c542'/></svg>",
-    );
-const SAMPLE = {
-    title: "Sample Song Title",
-    artist: "Sample Artist",
-    album: "Sample Album",
-    artwork: SAMPLE_COVER,
-    position: 75,
-    duration: 210,
-    playing: true,
-};
-
-// ============================================================
 // State: the changes made, and the history for Undo and Redo
 // ============================================================
 let themes = [];
@@ -1323,21 +1302,13 @@ function openTheme(name) {
         () => {
             const win = mine.contentWindow;
             const ready = () => {
-                // nothing playing: show the sample instead of an empty overlay. Watching the title
-                // also catches a "nothing playing" answer that was already on its way
-                const title = win.document.getElementById("title");
-                const fill = () => {
-                    if (!title.textContent) win.applyNowPlaying(SAMPLE);
-                };
-                new MutationObserver(fill).observe(title, { childList: true, subtree: true, characterData: true });
-                fill();
                 // give the cover and fonts a moment, then see what the theme responds to
                 setTimeout(async () => {
                     const text = await cssText;
                     if (frame !== mine) return; // another theme was picked meanwhile
                     // check against the full sample, as a live stream has no progress bar to find
                     // Your own song comes back with the next update
-                    win.applyNowPlaying(SAMPLE);
+                    win.applyNowPlaying({}); // no song, so the overlay shows its sample
                     buildControls(text);
                     shown?.remove();
                     shown = mine;
