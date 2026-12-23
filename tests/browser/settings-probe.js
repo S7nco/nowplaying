@@ -99,6 +99,9 @@ window.addEventListener("error", e => probeErrors.push(e.message));
         sliders: ["eq_floor_db", "eq_ceil_db", "eq_tilt_db"]
             .map(id => val(id) + " " + document.getElementById(id).nextElementSibling.textContent)
             .join(" | "),
+        range: ["eq_min_hz", "eq_max_hz"]
+            .map(id => document.getElementById(id)?.nextElementSibling.textContent)
+            .join(" to "),
         players: [...document.querySelectorAll(".player")]
             .map(p => [...p.querySelectorAll("input")].map(i => i.value).join("="))
             .join(", "),
@@ -134,6 +137,13 @@ window.addEventListener("error", e => probeErrors.push(e.message));
     // "Saved" goes 2 s after it shows: give it up to 4 s
     for (let i = 0; i < 80 && status(); i++) await sleep(50);
     r.statusLater = status();
+
+    // the equalizer's range is saved like the other sliders (0.6.2 had no sliders for it)
+    if (val("eq_min_hz")) {
+        move("eq_min_hz", 40);
+        for (let i = 0; i < 100 && status() !== "Saved"; i++) await sleep(50);
+        r.rangeSaved = __puts.splice(0).join(" ; ");
+    }
 
     // the page look starts on Auto; picking Black turns the page black and keeps it for the other pages
     const looks = () =>

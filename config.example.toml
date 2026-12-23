@@ -40,3 +40,8 @@ eq_ceil_db = -27.0
 # Highs carry less energy than bass, so lift each band a little more than the last
 # Right hand bars too weak compared to left: increase this value
 eq_tilt_db = 3.00
+
+# The notes the bars cover, in Hz: the first bar starts at eq_min_hz (20 to 1000) and the last one
+# ends at eq_max_hz (2000 to 20000). The first bars also drive the glow in themes that pulse to the bass.
+eq_min_hz = 60.0
+eq_max_hz = 12000.0

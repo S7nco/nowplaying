@@ -230,11 +230,13 @@ fn main() {
     // picks up changes to config.toml while the app runs
     config::watch();
     log(&format!(
-        "config: port={} floor={} ceil={} tilt={} (folder: {})",
+        "config: port={} floor={} ceil={} tilt={} range={}-{} Hz (folder: {})",
         c.port,
         c.eq_floor_db,
         c.eq_ceil_db,
         c.eq_tilt_db,
+        c.eq_min_hz,
+        c.eq_max_hz,
         folder_for_log()
     ));
 

@@ -54,7 +54,7 @@ $edge = @("${env:ProgramFiles(x86)}\Microsoft\Edge\Application\msedge.exe", "$en
 if (-not $edge) { throw "Microsoft Edge wasn't found" }
 
 # ---------- the fake server ----------
-$settingsState = '{"settings":{"port":5000,"process_name":"AmpLibraryAgent.exe, spotify.exe","app_id_match":"applemusic, spotify","eq_floor_db":-82.0,"eq_ceil_db":-27.0,"eq_tilt_db":3.0,"tray_themes":["default"],"bind_address":"127.0.0.1","allowed_hosts":["desktop-abc.lan"]},"defaults":{"port":5000,"eq_floor_db":-73.0,"eq_ceil_db":-27.0,"eq_tilt_db":3.0},"restart_needed":false,"unknown":[],"problems":["app_id_match: test problem"],"error":null,"network_url":null}'
+$settingsState = '{"settings":{"port":5000,"process_name":"AmpLibraryAgent.exe, spotify.exe","app_id_match":"applemusic, spotify","eq_floor_db":-82.0,"eq_ceil_db":-27.0,"eq_tilt_db":3.0,"eq_min_hz":60.0,"eq_max_hz":12000.0,"tray_themes":["default"],"bind_address":"127.0.0.1","allowed_hosts":["desktop-abc.lan"]},"defaults":{"port":5000,"eq_floor_db":-73.0,"eq_ceil_db":-27.0,"eq_tilt_db":3.0,"eq_min_hz":60.0,"eq_max_hz":12000.0},"restart_needed":false,"unknown":[],"problems":["app_id_match: test problem"],"error":null,"network_url":null}'
 $png = [Convert]::FromBase64String("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M/AAwAFAQH/ijAFJQAAAABJRU5ErkJggg==")
 $types = @{ ".css" = "text/css"; ".js" = "text/javascript"; ".ttf" = "font/ttf"; ".html" = "text/html"; ".ico" = "image/x-icon"; ".png" = "image/png"; ".jpg" = "image/jpeg" }
 
@@ -435,6 +435,7 @@ Test-Check "on this PC, the gallery links to Settings" ($now.gallery.settingsLin
 Test-Check "the gallery shows the saved preview background, and its dot is lit" ($now.gallery.previewBg -match '^(\w+) / \1$') $now.gallery.previewBg
 Test-Check "no script errors in the gallery" (-not $now.gallery.errors) $now.gallery.errors
 Test-Check "two EQ sliders moved quickly are both saved (0.3.0 lost one)" ($now.settings.twoSlidersSaved -match 'eq_ceil_db":-20' -and $now.settings.twoSlidersSaved -match 'eq_floor_db":-90') $now.settings.twoSlidersSaved
+Test-Check "the equalizer's range shows in Hz, and moving it saves it" ($now.settings.sliders -match "-27 dB" -and $now.settings.range -eq "60 Hz to 12000 Hz" -and $now.settings.rangeSaved -match 'eq_min_hz":40') "$($now.settings.sliders) / $($now.settings.range) / $($now.settings.rangeSaved)"
 Test-Check "'Saved' clears after a couple of seconds" (-not $now.settings.statusLater) $now.settings.statusLater
 Test-Check "no script errors on the settings page" (-not $now.settings.errors) $now.settings.errors
 Test-Check "the settings page has the shared helpers, but not the preview background" ($now.settings.sharedEl -eq "function" -and $now.settings.pageBg -eq "(none)") "el: $($now.settings.sharedEl) / background: $($now.settings.pageBg)"

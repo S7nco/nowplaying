@@ -1,6 +1,6 @@
 // Settings page (settings.html): reads and changes config.toml
 
-const EQ = ["eq_floor_db", "eq_ceil_db", "eq_tilt_db"];
+const EQ = ["eq_floor_db", "eq_ceil_db", "eq_tilt_db", "eq_min_hz", "eq_max_hz"];
 const notice = document.getElementById("notice");
 const eqStatus = document.getElementById("eq-status");
 const playersEl = document.getElementById("players");
@@ -110,7 +110,7 @@ function setSlider(name, value) {
 
 function showValue(input) {
     const decimals = Number(input.step) < 1 ? 1 : 0;
-    input.nextElementSibling.textContent = Number(input.value).toFixed(decimals) + " dB";
+    input.nextElementSibling.textContent = Number(input.value).toFixed(decimals) + " " + (input.dataset.unit || "dB");
 }
 
 // Slider changes waiting to be saved, so moving two quickly saves both

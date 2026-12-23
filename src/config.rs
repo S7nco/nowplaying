@@ -12,6 +12,8 @@ pub struct Config {
     pub eq_floor_db: f32,           // level shown as an empty bar
     pub eq_ceil_db: f32,            // level shown as a full bar
     pub eq_tilt_db: f32,            // boost for higher bands, per band
+    pub eq_min_hz: f32,             // where the first bar starts
+    pub eq_max_hz: f32,             // where the last bar ends
     pub tray_themes: Vec<String>,   // themes listed in the tray menu (the gallery shows all)
     pub bind_address: String, // who can connect: "0.0.0.0" = any device on your network, "127.0.0.1" = only your own machine
     pub allowed_hosts: Vec<String>, // extra names the overlay may be opened by (this PC's own name always works)
@@ -50,6 +52,8 @@ impl Default for Config {
             eq_floor_db: -73.0,
             eq_ceil_db: -27.0,
             eq_tilt_db: 3.0,
+            eq_min_hz: 60.0,
+            eq_max_hz: 12000.0,
             tray_themes: vec!["default".into()],
             bind_address: "127.0.0.1".into(),
             allowed_hosts: Vec::new(),

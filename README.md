@@ -199,6 +199,8 @@ Most settings can be changed on the [Settings](#settings) page. To edit them by 
 | `eq_floor_db`   | `-73.0`                              | Equalizer level shown as an empty bar (see below)                                                                               |
 | `eq_ceil_db`    | `-27.0`                              | Equalizer level shown as a full bar (see below)                                                                                 |
 | `eq_tilt_db`    | `3.0`                                | How much each higher band is boosted (see below)                                                                                |
+| `eq_min_hz`     | `60.0`                               | Where the first bar starts, in Hz: 20 to 1000 (see below)                                                                       |
+| `eq_max_hz`     | `12000.0`                            | Where the last bar ends, in Hz: 2000 to 20000 (see below)                                                                       |
 
 `process_name` and `app_id_match` take a comma-separated list, matched by position: the first entry in each belongs to the first player, the second to the second player, and so on. The overlay follows the player that is playing, and stays on the last one when nothing is.
 
@@ -213,8 +215,10 @@ Different music and volume settings can make the bars look too full or too flat.
 | Bars stay up when the music is quiet          | Raise `eq_floor_db` (less negative)                       |
 | Right-hand bars too weak compared to the left | Raise `eq_tilt_db`                                        |
 | Left-hand bars too weak compared to the right | Lower `eq_tilt_db`                                        |
+| First bar barely moving                       | Raise `eq_min_hz` (e.g. `60` to `80`)                     |
+| Last bars barely moving                       | Lower `eq_max_hz` (e.g. `12000` to `8000`)                |
 
-Change one value at a time, by about 5 for the floor and ceiling and by about 0.5 for the tilt.
+Change one value at a time, by about 5 for the floor and ceiling and by about 0.5 for the tilt. The range (`eq_min_hz` and `eq_max_hz`) also moves the bass level that makes some themes glow, so check those after changing it.
 
 ## Troubleshooting
 

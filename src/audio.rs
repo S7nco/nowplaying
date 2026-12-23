@@ -16,8 +16,6 @@ const FFT_SIZE: usize = 2048;
 const WIDE_BANDS: usize = 64;
 const WIDE_FFT_SIZE: usize = 8192;
 const SAMPLE_RATE: f32 = 48000.0;
-const MIN_HZ: f32 = 60.0;
-const MAX_HZ: f32 = 12000.0;
 
 /// The latest levels, 0 to 1: 8 bands for the usual equalizer, and 64 for themes with more bars
 #[derive(Clone)]
@@ -229,7 +227,7 @@ impl Analyser {
         }
     }
 
-    /// The levels of `count` bands, spaced evenly on a log scale between MIN_HZ and MAX_HZ.
+    /// The levels of `count` bands, spaced evenly on a log scale between eq_min_hz and eq_max_hz.
     /// `samples` must be as long as the FFT
     fn bands(&self, samples: &[f32], count: usize, cfg: &crate::config::Config) -> Vec<f32> {
         let range = (cfg.eq_ceil_db - cfg.eq_floor_db).max(1.0); // guards against a bad config (ceil <= floor)
@@ -247,14 +245,18 @@ impl Analyser {
             .map(|c| c.norm() * self.scale)
             .collect();
 
-        let ratio = (MAX_HZ / MIN_HZ).powf(1.0 / count as f32);
+        // the same limits as in settings.rs: a value typed by hand can be anything
+        let min_hz = cfg.eq_min_hz.clamp(20.0, 1000.0);
+        let max_hz = cfg.eq_max_hz.clamp(2000.0, 20000.0);
+        let ratio = (max_hz / min_hz).powf(1.0 / count as f32);
         let bin_hz = SAMPLE_RATE / samples.len() as f32;
 
         let mut out = Vec::with_capacity(count);
         for b in 0..count {
-            let lo_hz = MIN_HZ * ratio.powi(b as i32);
+            let lo_hz = min_hz * ratio.powi(b as i32);
             let hi_hz = lo_hz * ratio;
-            let lo = (lo_hz / bin_hz).floor() as usize;
+            // never step 0: that's no note, only how far the sound is off center
+            let lo = ((lo_hz / bin_hz).floor() as usize).max(1);
             let hi = ((hi_hz / bin_hz).ceil() as usize)
                 .min(mags.len())
                 .max(lo + 1)
@@ -307,10 +309,10 @@ mod tests {
                 .max_by(|&a, &b| levels[a].total_cmp(&levels[b]))
                 .unwrap()
         };
-        // the band each note falls in: 64 steps on a log scale from MIN_HZ to MAX_HZ. A note can
+        // the band each note falls in: 64 steps on a log scale from eq_min_hz to eq_max_hz. A note can
         // light the bar beside it a little more, when it sits between two of the FFT's steps
-        let band =
-            |hz: f32| ((hz / MIN_HZ).ln() / (MAX_HZ / MIN_HZ).ln() * WIDE_BANDS as f32) as usize;
+        let (min, max) = (cfg.eq_min_hz, cfg.eq_max_hz);
+        let band = |hz: f32| ((hz / min).ln() / (max / min).ln() * WIDE_BANDS as f32) as usize;
         for hz in [70.0, 90.0, 1000.0, 8000.0] {
             assert!(
                 loudest(hz).abs_diff(band(hz)) <= 1,
@@ -321,6 +323,48 @@ mod tests {
         }
         // two bass notes 20 Hz apart get bars of their own (with the 8 bands' FFT they'd share one step)
         assert!(loudest(90.0) - loudest(70.0) >= 2);
+    }
+
+    #[test]
+    fn the_range_decides_which_bar_a_note_lights() {
+        let loudest = |hz: f32, min: f32, max: f32| {
+            let cfg = crate::config::Config {
+                eq_min_hz: min,
+                eq_max_hz: max,
+                ..Default::default()
+            };
+            let levels = Analyser::new(FFT_SIZE).bands(&tone(hz, 0.01, FFT_SIZE), BANDS, &cfg);
+            (0..BANDS)
+                .max_by(|&a, &b| levels[a].total_cmp(&levels[b]))
+                .unwrap()
+        };
+        assert_eq!(loudest(1000.0, 60.0, 12000.0), 4);
+        assert_eq!(loudest(1000.0, 60.0, 2000.0), 6); // nearer the top of a lower range
+        assert_eq!(loudest(1000.0, 800.0, 12000.0), 0); // the first bar, when the range starts there
+    }
+
+    #[test]
+    fn a_range_that_makes_no_sense_does_not_stop_the_equalizer() {
+        for (min, max) in [
+            (90000.0, 5.0),
+            (0.0, 0.0),
+            (-60.0, f32::INFINITY),
+            (f32::NAN, f32::NAN),
+        ] {
+            let cfg = crate::config::Config {
+                eq_min_hz: min,
+                eq_max_hz: max,
+                ..Default::default()
+            };
+            for (size, count) in [(FFT_SIZE, BANDS), (WIDE_FFT_SIZE, WIDE_BANDS)] {
+                let levels = Analyser::new(size).bands(&tone(1000.0, 0.01, size), count, &cfg);
+                assert_eq!(levels.len(), count);
+                assert!(
+                    levels.iter().all(|l| (0.0..=1.0).contains(l)),
+                    "{min} to {max}: {levels:?}"
+                );
+            }
+        }
     }
 
     #[test]
