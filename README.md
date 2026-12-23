@@ -12,11 +12,11 @@ serves the overlay as a local web page, and ships with themes, an audio equalize
 
 - Song title, artist, album, cover art, and a progress bar with optional elapsed / total time.
 - Works with the Apple Music app for Windows and the Spotify desktop app, and follows whichever one is playing (when nothing is playing, it stays on the one you last used). Other apps that show up in Windows' media controls can be added in Settings (tested with Windows Media Player and YouTube in Firefox).
-- Live equalizer with 8 to 256 bars, in blocks or smooth, and music-reactive glows, driven by the player's audio.
+- Live equalizer with 8 to 256 bars, in blocks or smooth, with optional peak markers, and music-reactive glows, driven by the player's audio.
 - Popup mode: appears when the song changes, then fades out.
 - Can hide itself while the music is paused, and come back when it plays again (off unless you turn it on for a theme).
 - A Theme Gallery to preview every theme, with search, folder and feature filters, favorites and test backgrounds. Click a theme to see it bigger, with the exact OBS size.
-- A Theme Editor to show or hide parts of the overlay and change a theme's colors, equalizer bars, gradients, fonts and text style, sizes, shadows, borders, cover filters, and popup timing, see it as you go, hold Compare to see the original, and save, rename, export or delete your own themes.
+- A Theme Editor to show or hide parts of the overlay and change a theme's colors, equalizer, gradients, fonts (your own too) and text style, sizes, shadows, borders, cover filters, and popup timing, see it as you go, hold Compare to see the original, and save, rename, export or delete your own themes.
 - A Settings page for the equalizer, players, network, starting with Windows and the page look, with no files to edit.
 - Auto, Light, Dark and Black looks for the Gallery, Editor and Settings pages, picked in Settings (Auto follows Windows).
 - Themes are plain CSS files. Examples are included, and you can make your own ([how to make a theme](THEMES.md)).
@@ -49,9 +49,9 @@ To start the app with Windows, turn on **Start with Windows** in the tray menu o
 
 ### Updating
 
-Quit the app from the tray, then unzip the new release to the same place as before, so its `NowPlaying` folder lands on top of your old one. Choose **Replace** when Windows asks. Your `config.toml`, `favorites.json` and custom themes are not in the zip, so they stay as they are.
+Quit the app from the tray, then unzip the new release to the same place as before, so its `NowPlaying` folder lands on top of your old one. Choose **Replace** when Windows asks. Your `config.toml`, `favorites.json`, custom themes and custom fonts are not in the zip, so they stay as they are.
 
-If you unzip into a new folder instead, copy `config.toml`, `favorites.json` and `static\themes\custom` over from the old one. If you forget `favorites.json`, open the Theme Gallery once and it copies the stars saved in your browser back into the app.
+If you unzip into a new folder instead, copy `config.toml`, `favorites.json`, `static\themes\custom` and `static\fonts\custom` over from the old one. If you forget `favorites.json`, open the Theme Gallery once and it copies the stars saved in your browser back into the app.
 
 If you use **Start with Windows** and move the app to a new folder, open Settings and turn it on again so it points to the new location.
 
@@ -84,7 +84,7 @@ Change a theme and watch the preview update. It shows only the controls that the
 
 Pick a part of the overlay at the top: **Text**, **Title**, **Artist**, **Album**, **Time**, **Cover**, **Progress bar**, **Panel**, **Theme colors**, or **Popup**. Only the parts the theme uses are shown, and a dot marks the ones you've changed.
 
-Most parts start with a **Show** switch, such as **Show the title**, to hide that part of the overlay. When the equalizer is showing, **Panel** also has **Equalizer bars** (8 to 128) and **Equalizer look** (Blocks or Smooth). **Hide when paused**, also in **Panel**, hides the overlay while the music is paused or stopped, after the wait you pick. You see it in OBS, not in the preview.
+Most parts start with a **Show** switch, such as **Show the title**, to hide that part of the overlay. When the equalizer is showing, **Panel** also has its settings: how many bars (8 to 128), blocks or smooth, bass on the left or in the middle, bar width, gap and color, peak markers, and how fast the bars fall. **Hide when paused**, also in **Panel**, hides the overlay while the music is paused or stopped, after the wait you pick. You see it in OBS, not in the preview.
 
 Shadows, borders, filters and the background are one line each, showing what they're set to. Click a line to open it. Each shadow, filter and gradient color has its own card: click a card to edit it, or remove it with **×**. Shadows and filters can also be moved, or switched **Off** without losing their settings (ones that are off aren't saved).
 
@@ -109,7 +109,7 @@ The tab at the top shows the theme you're editing, and whether it's **custom** (
 
 Right-click the tray icon and choose **Settings**, or open `http://localhost:5000/settings.html`. Changes are saved to `config.toml` as you make them, and your comments in that file are kept.
 
-- **Equalizer:** adjust the bars while watching them move to your music, both as 8 bars and as 64
+- **Equalizer:** adjust the bars while watching them move to your music, both as 8 bars and as 64. **Lowest note** and **Highest note** choose which part of the music they cover
 - **Players:** add or remove players. **Detected right now** lists the media apps Windows can see, each with an **Add** button
 - **Browsers:** if you add one, such as Firefox, any video or audio it reports to Windows can show on the overlay, not just music, and the equalizer reacts to all of the browser's sound
 - **Network:** choose who can connect, change the port, and add other names for this PC. If a change needs a restart, a **Restart Now** button appears
@@ -177,6 +177,8 @@ Themes are CSS files:
 - `static/themes/game-inspired/` holds themes inspired by games.
 - `static/themes/seasonal/` holds seasonal themes.
 - `static/themes/custom/` is for your own themes. Name the file with letters, numbers, `-` and `_` only, e.g. `my-theme.css`.
+
+Your own fonts go in `static/fonts/custom/`: put in font files (`.ttf`, `.otf`, `.woff` or `.woff2`) or a whole unzipped font folder, then refresh the Theme Editor. They're at the end of **Text > Font**.
 
 To make a new group, add a folder in `static/themes/` (same naming rule as theme files, e.g. `retro-games`). It shows up in the Theme Gallery as its own section and filter after you refresh the page. No code changes needed.
 
