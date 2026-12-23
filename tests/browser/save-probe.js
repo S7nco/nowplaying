@@ -133,9 +133,25 @@
         if (el("ask").open) pressCancel();
         await sleep(100);
     }
+
+    // a name that can't be used says why while it's typed, and OK waits for a better one (0.6.3 closed the box first)
+    const typedNames = names => () => {
+        r.typedNames ??= [];
+        for (const typed of names) {
+            el("askName").value = typed;
+            el("askName").dispatchEvent(new Event("input"));
+            const why = el("askProblem")?.checkVisibility() ? el("askProblem").textContent : "fine";
+            r.typedNames.push(`${typed.slice(0, 12)}: ${why}${el("askOk").disabled ? " (no OK)" : ""}`);
+        }
+        pressCancel();
+    };
+    reply = typedNames(["my theme", "a".repeat(65), "a".repeat(64), "CON", "Neon", "com10", "my-theme_2", ""]);
+    el("saveAs").click();
+    await sleep(300);
     reply = pressOk;
     r.emptyName = r.emptyName.join(" / ");
     r.sentForEmptyName = sent.length;
+
     // Save As asks in the page's own dialog, starting with a free name
     r.suggested = looked?.box;
     r.saveAsAsks = [looked?.question, looked?.button, looked?.focus].join(" / ");
@@ -352,6 +368,14 @@
     }
     r.renameCancelled = [el("theme").value, looked?.box, log.length].join(" / ");
     r.renameAsks = [looked?.button, looked?.focus].join(" / ");
+    reply = typedNames(["taken-name", "Taken-Name", "rename-me", "new name"]);
+    el("rename").click();
+    await sleep(300);
+    reply = typedNames(["Rename-Me"]);
+    el("saveAs").click();
+    await sleep(300);
+    reply = pressOk;
+    r.typedNames = r.typedNames.join(" | ");
 
     // only the capitals changed: Windows sees the same file name, so nothing is sent (0.5.0's first rename said "already exists")
     r.renameCapitals = [await press("rename", "Rename-Me"), log.length, el("theme").value].join(" / ");

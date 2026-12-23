@@ -16,7 +16,8 @@
     margin-bottom: 16px;
 }
 
-.editor-bar .chip:disabled {
+.editor-bar .chip:disabled,
+.ask-buttons .chip:disabled {
     opacity: 0.4;
     cursor: default;
 }
@@ -438,6 +439,17 @@
 
 #askName:focus-visible {
     outline: 2px solid var(--focus);
+}
+
+/* why the typed name can't be used */
+#askProblem {
+    margin: 6px 0 0;
+    color: var(--error-text);
+    font-size: 13px;
+}
+
+#askProblem:empty {
+    display: none;
 }
 
 .ask-buttons {

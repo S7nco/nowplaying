@@ -1401,6 +1401,17 @@ function suggestName(name) {
     return newName;
 }
 
+// Why a new theme can't have this name, or "" if it can. The app checks again when it saves (editor.rs)
+function nameProblem(name) {
+    if (!name) return ""; // OK asks for one
+    if (!/^[A-Za-z0-9_-]+$/.test(name)) return "Use only letters, numbers, - and _.";
+    if (name.length > 64) return "Use 64 characters or fewer.";
+    if (/^(con|prn|aux|nul|com[1-9]|lpt[1-9])$/i.test(name)) return "Windows keeps this name for itself.";
+    const folder = themes.find(f => f.themes.some(t => t.toLowerCase() === name.toLowerCase()));
+    if (!folder) return "";
+    return folder.name === "custom" ? "You already have a theme with this name." : "An included theme has this name.";
+}
+
 async function saveTheme(name, overwrite) {
     const values = {};
     for (const control of controls) {
@@ -1439,7 +1450,7 @@ async function saveTheme(name, overwrite) {
 }
 
 async function saveAs() {
-    if (!(await ask("Save as a new theme named:", "Save", suggestName(theme)))) return;
+    if (!(await ask("Save as a new theme named:", "Save", suggestName(theme), nameProblem))) return;
     const name = $("askName").value.trim();
     if (!name) {
         showMessage("Enter a name for the new theme.");
@@ -1493,7 +1504,9 @@ async function deleteTheme() {
 async function renameTheme() {
     const oldName = theme;
     let renamed = false;
-    if (!(await ask(`Rename "${oldName}" to:`, "Rename", oldName))) return;
+    // its own name is no problem: that changes nothing
+    const problem = name => (name.toLowerCase() === oldName.toLowerCase() ? "" : nameProblem(name));
+    if (!(await ask(`Rename "${oldName}" to:`, "Rename", oldName, problem))) return;
     const newName = $("askName").value.trim();
     if (!newName || newName === oldName) return;
     // Windows sees "Blue" and "blue" as the same file name, so a rename that only changes capitals can't work
@@ -1535,8 +1548,8 @@ async function renameTheme() {
 // Dialog Box
 // ==============================
 // Asks a question in the page's own dialog. True for OK, false for Cancel or Esc.
-// With a name, it also shows a text box that starts with it
-function ask(question, okLabel, name) {
+// With a name, it also shows a text box that starts with it, and "problem" says what's wrong with a typed one
+function ask(question, okLabel, name, problem) {
     const dialog = $("ask");
     const naming = name !== undefined;
     dialog.returnValue = "";
@@ -1549,6 +1562,13 @@ function ask(question, okLabel, name) {
     $("askName").required = naming;
     $("askName").disabled = !naming;
     if (naming) $("askName").value = name;
+    const check = () => {
+        const wrong = naming ? problem($("askName").value.trim()) : "";
+        $("askProblem").textContent = wrong;
+        $("askOk").disabled = wrong !== "";
+    };
+    $("askName").oninput = check;
+    check();
     return new Promise(resolve => {
         dialog.addEventListener("close", () => resolve(dialog.returnValue === "ok"), { once: true });
         dialog.showModal();
