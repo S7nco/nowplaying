@@ -1245,6 +1245,22 @@
             ?.join(", ") ?? "not saved"
     }`;
 
+    // the peak markers: offered where they can show, and drawn above the bars in their color
+    const peaksRow = () => box("eqPeaks", "select")?.value ?? "none";
+    const peaksOffered = [];
+    for (const name of ["cp2077-radio", "default", "strip", "test-bars", "eq"]) {
+        await opened(name);
+        peaksOffered.push(`${name}: ${peaksRow()}`);
+    }
+    const marker = () =>
+        frame().contentWindow.getComputedStyle(frame().contentDocument.querySelector("#eq span"), "::before");
+    if (box("eqColor", "input.hex")) enter(box("eqColor", "input.hex"), "#ff0000");
+    choose("eqPeaks", "select", "1");
+    frame().contentWindow.applySpectrum(new Array(8).fill(1), new Array(64).fill(1));
+    r.eqPeaks = `${peaksOffered.join(", ")}, picked: ${marker().height} at ${marker().bottom} ${marker().backgroundColor}, ${changeBlock().match(/--eq-peaks: \w+/)?.[0] ?? "not saved"}`;
+    choose("eqPeaks", "select", "0");
+    r.eqPeaks += `, off again: ${marker().content}`;
+
     // hiding while paused is offered for every theme, starting from the theme's own
     const pausedRow = () => box("hidePaused", "select")?.value ?? "none";
     r.hidePaused = `eq: ${pausedRow()}`;

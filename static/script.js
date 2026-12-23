@@ -46,6 +46,8 @@ const MARQUEE_GAP = "\u00A0\u00A0\u00A0\u2022\u00A0\u00A0\u00A0"; // " • " bet
 const SEGMENTS = 16; // blocks in a bar, unless the theme sets --eq-steps (must match the theme's CSS)
 const EQ_MAX_BARS = 256; // the most bars --eq-bars can ask for
 const EQ_FALL = 0.85; // how much of its height a bar keeps at each update, for a fall of about a second
+const PEAK_WAIT = 8; // updates a peak marker stays up for: a bit over half a second
+const PEAK_DROP = 0.04; // how far it sinks at each update after that: from the top in about 2 seconds
 
 // ============================================================
 // Page Elements
@@ -81,6 +83,8 @@ let barLevels = new Array(eqBars.length).fill(0);
 let eqSteps = SEGMENTS;
 let eqFall = EQ_FALL;
 let eqMirror = false; // bass in the middle, high notes on both sides
+let eqPeaks = false; // a marker above each bar
+let barPeaks = eqBars.map(() => ({ at: 0, wait: 0 })); // how high each marker is, and how many updates it still waits
 
 // Does this theme want audio levels? (decided once the theme has loaded)
 let useSpectrum = false;
@@ -363,6 +367,7 @@ function stopWithoutApp() {
     // the equalizer would stay frozen as it was
     eqLevels.fill(0);
     barLevels.fill(0);
+    resetPeaks();
     energy = 0;
     applySpectrum(new Array(eqLevels.length).fill(0));
     hideWhenPaused();
@@ -464,14 +469,33 @@ function barTargets(levels, wide) {
     return eqBars.map((_, i) => each[Math.floor(Math.abs(i - middle))]);
 }
 
+function resetPeaks() {
+    barPeaks = eqBars.map(() => ({ at: 0, wait: 0 }));
+}
+
+// The marker goes up with the bar, waits there, then sinks until it meets the bar again
+function movePeak(peak, level) {
+    if (level >= peak.at) {
+        peak.at = level;
+        peak.wait = PEAK_WAIT;
+    } else if (peak.wait > 0) {
+        peak.wait -= 1;
+    } else {
+        peak.at = Math.max(level, peak.at - PEAK_DROP);
+    }
+}
+
 // levels: the 8 bands. wide: the 64, for themes with more bars
 function applySpectrum(levels, wide = []) {
     levels.forEach((target, i) => (eqLevels[i] = smooth(eqLevels[i], target)));
+    // snap to whole blocks for the blocky LED look, or keep it smooth with --eq-steps: 0
+    const snap = level => (eqSteps ? Math.round(level * eqSteps) / eqSteps : Number(level.toFixed(3)));
     barTargets(levels, wide).forEach((target, i) => {
         barLevels[i] = smooth(barLevels[i], target);
-        // snap to whole blocks for the blocky LED look, or keep it smooth with --eq-steps: 0
-        const level = eqSteps ? Math.round(barLevels[i] * eqSteps) / eqSteps : Number(barLevels[i].toFixed(3));
-        setVar(eqBars[i], "--level", level);
+        setVar(eqBars[i], "--level", snap(barLevels[i]));
+        if (!eqPeaks) return;
+        movePeak(barPeaks[i], barLevels[i]);
+        setVar(eqBars[i], "--peak", snap(barPeaks[i].at));
     });
     // bass level (0 to 1) for themes that react to the music, e.g. a glow
     const raw = Math.max(levels[0], levels[1], levels[2]);
@@ -628,7 +652,8 @@ function hideWhenPaused() {
 
 // ============================================================
 // Equalizer bars: 8 unless the theme sets --eq-bars, in blocks unless it sets --eq-steps: 0,
-// and falling in about a second unless it sets --eq-fall. --eq-mirror: 1 puts the bass in the middle
+// and falling in about a second unless it sets --eq-fall. --eq-mirror: 1 puts the bass in the middle,
+// and --eq-peaks: 1 adds a marker above each bar (drawn in style.css)
 // ============================================================
 
 // Runs at the start, and again when the editor changes a setting
@@ -638,11 +663,14 @@ function buildBars() {
     eqFall = EQ_FALL ** (1 / cssNumber("--eq-fall", 1, 0, 10));
     eqMirror = cssSetting("--eq-mirror") === "1";
     const count = Math.round(cssNumber("--eq-bars", 8, 1, EQ_MAX_BARS));
+    eqPeaks = cssSetting("--eq-peaks") === "1";
+    overlayEl.toggleAttribute("data-peaks", eqPeaks);
     if (count === eqBars.length) return;
 
     eqEl.replaceChildren(...Array.from({ length: count }, () => document.createElement("span")));
     eqBars = [...eqEl.children];
     barLevels = new Array(count).fill(0);
+    resetPeaks();
 }
 
 // ============================================================

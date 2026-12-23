@@ -130,6 +130,7 @@ The overlay comes back when the music plays again. It always waits at least 1.5 
 | `--eq-steps`  | `16`    | How many blocks each bar snaps to, for the LED look. _0_ makes the bars smooth                                                          |
 | `--eq-mirror` | `off`   | Set to _1_ to put the bass in the middle, with the high notes on both sides                                                             |
 | `--eq-fall`   | `1`     | About how many seconds the bars take to fall after a beat, 0 to 10. _0_ drops them at once. The ring of bars uses it too                |
+| `--eq-peaks`  | `off`   | Set to _1_ for a marker above each bar that shows how high it just was. _--eq-peak-color_ sets its color                                |
 
 The included themes with an equalizer also take these. A theme you write uses them only where you put them in its CSS, for example _#eq { gap: var(--eq-gap, 4px); }_:
 
@@ -167,6 +168,7 @@ Don't set these in a theme. Read them in your CSS.
 | `--progress`                  | How far into the song, 0 to 1                                                                                                  |
 | `--cover`                     | The cover as an image, for example _background-image: var(--cover);_ (good for blurred backgrounds)                            |
 | `--level`                     | Height of each equalizer bar, 0 to 1                                                                                           |
+| `--peak`                      | Height of each bar's peak marker, 0 to 1 (only with _--eq-peaks: 1_)                                                           |
 | `data-playing` on `#overlay`  | _1_ while playing, _0_ while paused                                                                                            |
 | `data-live="1"` on `#overlay` | The song has no end time (live radio, streams). The progress bar and times are hidden by default                               |
 | `data-skip` on `#overlay`     | Present for a moment right after the song changes                                                                              |

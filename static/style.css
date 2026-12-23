@@ -246,6 +246,22 @@ body[data-away="start"] {
     display: flex;
 }
 
+/* ---------- The equalizer's peak markers (--eq-peaks: 1) ---------- */
+/* script.js sets each one's height, --peak. :where() keeps these rules weak, so a theme can still change them */
+:where(#overlay[data-peaks]) #eq span {
+    position: relative;
+}
+
+:where(#overlay[data-peaks]) #eq span::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: min(var(--peak, 0) * 100%, 100% - 2px); /* never above the top */
+    height: 2px;
+    background: var(--eq-peak-color, var(--eq-color, var(--accent, white)));
+}
+
 /* ---------- Scrolling Text (Marquee) ---------- */
 
 .marquee {

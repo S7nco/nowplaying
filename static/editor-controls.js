@@ -622,6 +622,21 @@ const CONTROLS = [
         read: eqColor,
     },
     {
+        id: "eqPeaks",
+        group: "Panel",
+        label: "Equalizer peaks",
+        type: "choice",
+        options: [
+            ["0", "Off"],
+            ["1", "On"],
+        ],
+        about: "A marker above each bar that shows how high it just was",
+        vars: ["--eq-peaks"],
+        read: doc => (variable("--eq-peaks")(doc) === "1" ? "1" : "0"),
+        // a theme that cuts its bars to their height, like cp2077-radio, would cut the markers off too
+        when: doc => eqShown(doc) && style("#eq span", "clipPath")(doc) === "none",
+    },
+    {
         id: "eqFall",
         group: "Panel",
         label: "Equalizer fall time",
