@@ -253,6 +253,7 @@
 
             // paused: test-paused hides after its second, but not in a preview, and a theme without the setting never does
             const whenPaused = [];
+            const leftOut = [];
             if (part === 1) {
                 const frames = {
                     hides: await open("theme=test-paused"),
@@ -314,6 +315,19 @@
                 await send(`app closed, ${state()}`, null, "0");
                 await send("app back", song, "1");
                 whenPaused.push(state());
+
+                // each level alone, spread over 1 to 256 bars: the ones that light no bar at all
+                const { spread } = frames.never.contentWindow;
+                for (const size of spread ? [8, 64] : []) {
+                    for (let count = 1; count <= 256; count++) {
+                        let missed = 0;
+                        for (let one = 0; one < size; one++) {
+                            const levels = Array.from({ length: size }, (_, i) => (i === one ? 1 : 0));
+                            if (Math.max(...spread(levels, count)) === 0) missed++;
+                        }
+                        if (missed) leftOut.push(`${count} bars: ${missed} of ${size}`);
+                    }
+                }
                 Object.values(frames).forEach(f => f.remove());
             }
 
@@ -337,7 +351,15 @@
 
             await fetch("/__result", {
                 method: "POST",
-                body: JSON.stringify({ themes, energyVars, partsShown, barsShown, whenPaused, themeNames: names2 }),
+                body: JSON.stringify({
+                    themes,
+                    energyVars,
+                    partsShown,
+                    barsShown,
+                    whenPaused,
+                    leftOut,
+                    themeNames: names2,
+                }),
             });
         })();
     </script>

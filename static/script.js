@@ -448,9 +448,18 @@ function smooth(was, target) {
     return target > was ? target : was * eqFall + target * (1 - eqFall);
 }
 
-// Levels spread over this many bars: each bar takes the level at its place, between the two nearest
+// Levels spread over this many bars. Fewer bars than levels: each shows the highest of its share, so
+// none of the music is left out. More: each takes the level at its place, between the two nearest
 function spread(from, count) {
     if (!from.length) return new Array(count).fill(0);
+    if (count < from.length) {
+        const share = from.length / count;
+        return Array.from({ length: count }, (_, i) => {
+            const start = Math.floor(i * share);
+            const end = Math.ceil((i + 1) * share);
+            return Math.max(...from.slice(start, end));
+        });
+    }
     return Array.from({ length: count }, (_, i) => {
         const pos = count === 1 ? 0 : (i / (count - 1)) * (from.length - 1);
         const lo = Math.floor(pos);
@@ -462,7 +471,7 @@ function spread(from, count) {
 // The level each bar should have. Mirrored bars only need half as many: each side shows the same ones
 function barTargets(levels, wide) {
     const count = eqMirror ? Math.ceil(eqBars.length / 2) : eqBars.length;
-    // fewer than 8 come from the 8, which leave no gaps between them
+    // fewer than 8 bars come from the 8 levels, more from the 64
     const each = count === levels.length ? levels : spread(count < levels.length ? levels : wide, count);
     if (!eqMirror) return each;
     const middle = (eqBars.length - 1) / 2;

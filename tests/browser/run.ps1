@@ -343,6 +343,7 @@ foreach ($v in @($runs.Keys)) {
     $themes = [ordered]@{}; $energy = [ordered]@{}; $partsShown = [ordered]@{}; $barsShown = [ordered]@{};
     $themeNames = $runs[$v]["overlay 1"].themeNames
     $whenPaused = @($runs[$v]["overlay 1"].whenPaused) -join " | "
+    $leftOut = @($runs[$v]["overlay 1"].leftOut) -join ", "
     foreach ($n in 1..$overlayParts) {
         $one = $runs[$v]["overlay $n"]
         foreach ($row in $one.themes.PSObject.Properties) { $themes[$row.Name] = $row.Value }
@@ -351,7 +352,7 @@ foreach ($v in @($runs.Keys)) {
         foreach ($row in $one.barsShown.PSObject.Properties) { $barsShown[$row.Name] = $row.Value }
         $runs[$v].Remove("overlay $n")
     }
-    $runs[$v].overlay = [pscustomobject]@{ themes = [pscustomobject]$themes; energyVars = [pscustomobject]$energy; themeNames = $themeNames; partsShown = [pscustomobject]$partsShown; barsShown = [pscustomobject]$barsShown; whenPaused = $whenPaused;}
+    $runs[$v].overlay = [pscustomobject]@{ themes = [pscustomobject]$themes; energyVars = [pscustomobject]$energy; themeNames = $themeNames; partsShown = [pscustomobject]$partsShown; barsShown = [pscustomobject]$barsShown; whenPaused = $whenPaused; leftOut = $leftOut }
 }
 if ($runs.baseline -is [hashtable]) {
     try {
@@ -413,11 +414,12 @@ Test-Check "themes without switches keep every part as they have it" ($bad.Count
 
 $bars = $now.overlay.barsShown
 Test-Check "--hide-paused hides the overlay while paused, stopped or without the app, but never in a preview or without the setting" ($now.overlay.whenPaused -eq "loaded: hides 0, preview 1, never 1 | loaded while paused: hides 0, preview 1, never 1 | playing: hides 1, preview 1, never 1 | just paused: hides 1, preview 1, never 1 | shortest wait: 1.5 s | played in time: hides 1, preview 1, never 1 | paused: hides 0, preview 1, never 1 | playing again: hides 1, preview 1, never 1 | stopped: hides 0, preview 1, never 1 | playing before the app closes: hides 1, preview 1, never 1 | waiting for the app: hides 1, preview 0, never 1, playing 1, bars 1 | app closed, playing 0, bars 0: hides 0, preview 1, never 1 | app back: hides 1, preview 1, never 1 | playing 1, bars 0") $now.overlay.whenPaused
-Test-Check "--eq-bars and --eq-steps: 32 smooth bars spread over the 64 levels, and --eq-peaks: markers that wait, then sink (test-bars)" ($bars.'test-bars' -eq "32 bars: 0 0.516 1, falls to 0, peak 1 1 0.8, app closed 0") $bars.'test-bars'
+Test-Check "--eq-bars and --eq-steps: 32 smooth bars spread over the 64 levels, and --eq-peaks: markers that wait, then sink (test-bars)" ($bars.'test-bars' -eq "32 bars: 0.016 0.524 1, falls to 0, peak 1 1 0.8, app closed 0") $bars.'test-bars'
 
+Test-Check "every level lights a bar, with any number of bars (0.6.3 left some of the music out, like 36 of 64 with 16 bars)" ($now.overlay.leftOut -eq "") $now.overlay.leftOut
 $bad = @($bars.PSObject.Properties | Where-Object { $_.Name -notin "test-bars", "test-mirror", "strip" -and $_.Value -ne "8 bars: 0.125 0.5 0.8125, falls to 0.875" } | ForEach-Object { "$($_.Name): $($_.Value)" })
 Test-Check "strip has 64 smooth bars, one for each band" ($bars.strip -eq "64 bars: 0 0.508 1, falls to 0.85") $bars.strip
-Test-Check "--eq-mirror puts the bass in the middle: 7 bars, high to low to high (test-mirror)" ($bars.'test-mirror' -eq "7 bars: 0.8 0.1 0.8, falls to 0.85") $bars.'test-mirror'
+Test-Check "--eq-mirror puts the bass in the middle: 7 bars, high to low to high (test-mirror)" ($bars.'test-mirror' -eq "7 bars: 0.8 0.2 0.8, falls to 0.85") $bars.'test-mirror'
 Test-Check "every other theme keeps its 8 bars, in 16 blocks, from the 8 levels" ($bad.Count -eq 0 -and @($bars.PSObject.Properties).Count -gt $themeRows.Count) ($bad -join ", ")
 
 $names = $now.overlay.themeNames
@@ -602,7 +604,7 @@ Test-Check "a wide overlay isn't cut off in the preview (test-wide, 1280px)" ($e
 Test-Check "the equalizer's bars and look are offered only when the theme shows it, starting from the theme's own (eq: 8, blocks)" ($edit.barsOffered -eq "test-wide: none / none, eq: 8 / 16") $edit.barsOffered
 Test-Check "picking 32 smooth bars changes the preview and what's saved" ($edit.barsChanged -eq "32 bars / 32 / 0 / --eq-bars: 32, --eq-steps: 0") $edit.barsChanged
 Test-Check "the bars' fall time is offered with the equalizer or a ring, shows a theme's 0, and changes the preview" ($edit.eqFall -eq "eq: 1, picked: falls to 0.722, --eq-fall: 0.5s, vinyl-eq-bars: 1, default: none, test-bars: 0") $edit.eqFall
-Test-Check "picking Bass in the middle mirrors the bars in the preview, with both sides alike" ($edit.eqMirror -eq "eq: 0, picked: 0.8125 0.5625 0.3125 0.125 0.125 0.3125 0.5625 0.8125, --eq-mirror: 1") $edit.eqMirror
+Test-Check "picking Bass in the middle mirrors the bars in the preview, with both sides alike" ($edit.eqMirror -eq "eq: 0, picked: 0.8125 0.625 0.375 0.1875 0.1875 0.375 0.625 0.8125, --eq-mirror: 1") $edit.eqMirror
 Test-Check "the bars' width, gap and color start from the theme's own, and only where it uses them" ($edit.eqLook -eq "eq: 10 4 #ffffff, sidebar: 10 4 #7dd3fc, ticker: 4 2 #ffd43b, cp2077-radio: 8 3 #7df9ff, cp2077-radio-pop: 4 3 #4fd8e8, strip: none 4 #7dd3fc, default: none none none, test-mirror: none none #123456, ") $edit.eqLook
 Test-Check "changing the bars' width, gap and color changes the preview and what's saved" ($edit.eqLookPicked -eq "20px 7px red / --eq-bar-width: 20px, --eq-gap: 7px, --eq-color: #ff0000") $edit.eqLookPicked
 Test-Check "the peak markers are offered where they can show, and picking On draws them in the bars' color (cp2077-radio cuts them off)" ($edit.eqPeaks -eq "cp2077-radio: none, default: none, strip: 0, test-bars: 1, eq: 0, picked: 2px at 94px rgb(255, 0, 0), --eq-peaks: 1, off again: none") $edit.eqPeaks
