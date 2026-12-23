@@ -887,9 +887,17 @@ const ROW_TYPES = {
     fill: colorRow,
 };
 
+// The usual fonts, then the ones the preview has loaded: people's own (static/fonts/custom) and the theme's
+function fontNames() {
+    const own = [...frame.contentDocument.fonts].map(font => font.family.replace(/["']/g, ""));
+    own.sort();
+    const all = [...FONTS, ...own];
+    return [...new Set(all)];
+}
+
 // A font or a choice: a list to pick from. A value the list doesn't have (from the theme) is added to it
 function selectRow({ control, current, listen, set }) {
-    const options = control.type === "font" ? FONTS.map(f => [f, f]) : control.options;
+    const options = control.type === "font" ? fontNames().map(f => [f, f]) : control.options;
     const list = input("select", control.label);
     list.append(...options.map(([value, label]) => el("option", { value }, label)));
     const show = value => {

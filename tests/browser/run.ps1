@@ -151,6 +151,8 @@ function Invoke-Request($pg, $c) {
             $song = if ($pg.liveStream) { '{"title":"Live Stream","artist":"Streamer","album":null,"artwork":null,"position":2950,"duration":0,"playing":true}' } else { '{"title":null}' }
             Send-Text $c 200 "application/json" $song; break 
         }
+        # one of the app's own fonts, as if someone had put it in static\fonts\custom
+        '^/fonts\.css$' { Send-Text $c 200 "text/css" '@font-face { font-family: "My Own Font"; src: url("/fonts/Silkscreen/Silkscreen-Regular.ttf"); }'; break }
         '^/spectrum$' { Send-Text $c 200 "application/json" '{"levels":[0,0,0,0,0,0,0,0]}'; break }
         # renaming a custom theme: the same answers as the app (see editor.rs), in this run's temporary copy
         '^/themes/custom/([^/]+)/rename$' {
@@ -513,7 +515,8 @@ Test-Check "a theme without a cover or bar doesn't show their sliders" ($edit.sh
 Test-Check "the letter spacings start from the theme's own (default: normal, shown as 0)" ($edit.spacingStart -eq "0 / 0 / 0") $edit.spacingStart
 Test-Check "each letter spacing changes only its own line, in the preview and in what's saved" ($edit.spacingChanged -eq "3px 5px -1px" -and $edit.spacingSaved -eq "--title-spacing: 3px, --artist-spacing: 5px, --album-spacing: -1px") "$($edit.spacingChanged) | saved: $($edit.spacingSaved)"
 Test-Check "a theme's own title spacing shows, and a spacing the theme fixes on the artist hides that slider (destiny-card)" ($edit.spacingTheme -eq "2 / none / 0") $edit.spacingTheme
-Test-Check "the font list has the usual fonts and starts from the theme's own, adding it when the list doesn't have it (default, cp2077-billboard)" ($edit.fontStart -eq "sans-serif / 14 / sans-serif" -and $edit.fontTheme -eq "Rajdhani / 15 / sans-serif") "$($edit.fontStart) | $($edit.fontTheme)"
+Test-Check "the font list has the usual fonts and starts from the theme's own, adding it when the list doesn't have it (default, cp2077-billboard)" ($edit.fontStart -eq "sans-serif / 15 / sans-serif" -and $edit.fontTheme -eq "Rajdhani / 17 / sans-serif") "$($edit.fontStart) | $($edit.fontTheme)"
+Test-Check "people's own fonts are in the font list, and picking one loads it and saves its name" ($edit.fontOwn -eq "listed 1 time, loaded, --font: `"My Own Font`"") $edit.fontOwn
 Test-Check "the font weights start from the theme's own (default: 700) and are named Normal, Medium and Bold" ($edit.weightStart -eq "700 / 700 / 700" -and $edit.weightNames -eq "Normal, Medium, Bold") "$($edit.weightStart) | $($edit.weightNames)"
 Test-Check "picking the title's weight changes only the title, in the preview and in what's saved" ($edit.weightChanged -eq "400 700 700" -and $edit.weightSaved -eq "--title-weight: 400") "$($edit.weightChanged) | saved: $($edit.weightSaved)"
 Test-Check "a theme's --weight shows on all three, and a weight the theme fixes on the artist hides that list (cp2077-billboard)" ($edit.weightTheme -eq "500 / none / 500") $edit.weightTheme

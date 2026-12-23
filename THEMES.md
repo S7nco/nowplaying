@@ -264,7 +264,7 @@ The _pulse_ and _bass_ examples in _static/themes/examples/_ show two more ways 
 - **Heavy effects**. Big blurs and many animated layers use CPU in OBS. A gradient looks the same as blur for glows and costs far less.
 - **Cover backgrounds in Firefox**. A theme that uses both `var(--cover)` and `var(--progress)` can flicker in Firefox. It's fine in OBS, which uses a different browser engine. To stop it, add `@property --progress { syntax: "<number>"; inherits: false; initial-value: 0; }`, and put `--progress: inherit;` on each element inside `#overlay` that uses it.
 - **Test backgrounds**. The gallery has color swatches (dark, black, white, green, checker) to check transparent themes.
-- **Fonts**. Put font files in a folder in _static/fonts_ and load them with _@font-face_ at the top of your theme.
+- **Fonts**. Put font files in _static/fonts/custom_ and use them by name, for example _--font: "Open Sans";_. The name is the file's, without the weight: _Open_Sans-Bold.ttf_ is _Open Sans_. The Theme Editor lists them too. Someone you share the theme with needs the same font files.
 - **Sharing**. A theme is one file, so you can share it by sending the _.css_ file.
 
 ## Using themes from other people

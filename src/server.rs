@@ -118,6 +118,7 @@ pub(crate) fn router(state: AppState) -> Router {
         .route("/nowplaying", get(nowplaying))
         .route("/spectrum", get(spectrum))
         .route("/themes.json", get(get_themes))
+        .route("/fonts.css", get(crate::fonts::get_fonts))
         .route("/ws", get(ws_handler))
         .route("/favorites", get(get_favorites).put(put_favorites))
         .route(
@@ -209,6 +210,12 @@ mod tests {
         // clean up before checking
         let _ = std::fs::remove_file(file);
 
+        // a person's own font, with a space in its name, at the address /fonts.css gives it
+        let font = "static/fonts/custom/zz test.ttf";
+        std::fs::write(font, "").unwrap();
+        let own_font = status("/fonts/custom/zz%20test.ttf");
+        let _ = std::fs::remove_file(font);
+        assert_eq!(own_font, StatusCode::OK, "own font file");
         assert_eq!(custom, StatusCode::OK, "custom theme file");
         assert_eq!(included, StatusCode::OK, "included theme file");
         assert_eq!(delete, StatusCode::METHOD_NOT_ALLOWED, "delete address");
@@ -221,6 +228,7 @@ mod tests {
             "/settings.html",
             "/overlay.html",
             "/themes.json",
+            "/fonts.css",
         ] {
             assert_eq!(status(page), StatusCode::OK, "{page}");
         }

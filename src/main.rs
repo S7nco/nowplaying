@@ -28,6 +28,8 @@ mod server;
 mod live;
 // theme names and listing the theme folders
 mod themes;
+// people's own fonts, from static/fonts/custom
+mod fonts;
 // handles the system tray icon and menu
 mod tray;
 // checks every request: right host, own pages only, changes from this PC only

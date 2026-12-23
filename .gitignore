@@ -18,6 +18,10 @@
 /static/themes/custom/*
 !/static/themes/custom/README.txt
 
+# My own fonts, but keep folder
+/static/fonts/custom/*
+!/static/fonts/custom/README.txt
+
 # Editor and OS files
 /.vscode
 Thumbs.db

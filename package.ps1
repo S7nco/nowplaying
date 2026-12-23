@@ -27,8 +27,9 @@ Copy-Item "icon.ico" $folder
 Remove-Item "$folder\static\cover.jpg" -ErrorAction SilentlyContinue
 Remove-Item "$folder\static\cover.jpg.tmp" -ErrorAction SilentlyContinue
 
-# Ship an empty custom folder (just the README), not my own themes
+# Ship empty custom folders (just the README), not my own themes and fonts
 Get-ChildItem "$folder\static\themes\custom" -Exclude "README.txt" | Remove-Item -Recurse -Force
+Get-ChildItem "$folder\static\fonts\custom" -Exclude "README.txt" | Remove-Item -Recurse -Force
 
 # Ship the template only, so unzipping an update never overwrites someone's config.toml
 Copy-Item "config.example.toml" $folder

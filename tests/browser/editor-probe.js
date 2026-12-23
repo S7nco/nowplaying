@@ -331,6 +331,18 @@
     };
     await opened("default");
     r.fontStart = fonts();
+
+    // one of the person's own, from static/fonts/custom (run.ps1 answers /fonts.css with "My Own Font")
+    const ownFont = "My Own Font";
+    const timesListed = [...(box("font", "select")?.options ?? [])].filter(o => o.value === ownFont).length;
+    if (timesListed) enter(box("font", "select"), ownFont);
+    await sleep(500);
+    const loaded = [...frame().contentDocument.fonts].some(
+        f => f.family.includes(ownFont) && f.status === "loaded" && css("#title", "fontFamily").includes(ownFont),
+    );
+    r.fontOwn = `listed ${timesListed} time, ${loaded ? "loaded" : "not loaded"}, ${changeBlock().match(/--font: [^;]+/)?.[0] ?? "not saved"}`;
+    document.getElementById("undo").click();
+
     r.weightStart = weights();
     r.weightNames = [...(box("titleWeight", "select")?.options ?? [])].map(o => o.textContent).join(", ");
     const heavy = box("titleWeight", "select");
