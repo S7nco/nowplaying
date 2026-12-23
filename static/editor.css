@@ -237,6 +237,13 @@
     margin-right: 3px;
 }
 
+/* every unit takes the same room, so the number boxes line up ("s" is narrower than "px") */
+.control .unit {
+    display: inline-block;
+    width: 15px;
+    text-align: left;
+}
+
 /* one shadow, filter or gradient color: a card with its own buttons. The picked one holds the rows */
 .item {
     margin: 0 0 6px 18px;

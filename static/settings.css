@@ -74,7 +74,7 @@ a {
 /* A slider row: label, slider, value */
 .slider {
     display: grid;
-    grid-template-columns: 1fr 2fr 70px;
+    grid-template-columns: 1fr 2fr 80px;
     align-items: center;
     gap: 12px;
     margin: 10px 0;
@@ -114,7 +114,7 @@ a {
 /* Narrow windows: the slider gets its own line */
 @media (max-width: 560px) {
     .slider {
-        grid-template-columns: 1fr 70px;
+        grid-template-columns: 1fr 80px;
     }
 
     .slider input {

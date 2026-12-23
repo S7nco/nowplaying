@@ -1242,6 +1242,15 @@
         r.eqLook += `${name}: ${barLook()}, `;
     }
     await opened("eq");
+
+    // the equalizer has a part of its own, with short labels, and its number boxes line up
+    pickPart("Equalizer");
+    const seenRows = [...document.querySelectorAll("#controls .control")].filter(e => e.checkVisibility());
+    const boxes = seenRows.map(e => e.querySelector("input[type=number]")).filter(Boolean);
+    const places = new Set(boxes.map(e => Math.round(e.getBoundingClientRect().left)));
+    r.eqPart = `${partNow().split(":")[0]}: ${seenRows.map(e => e.querySelector(".label").firstChild.textContent).join(", ")} / ${
+        places.size === 1 ? `${boxes.length} boxes in line` : `boxes at ${[...places].join(", ")}`
+    }`;
     if (box("eqGap", "input[type=number]")) {
         enter(box("eqBarWidth", "input[type=number]"), 20);
         enter(box("eqGap", "input[type=number]"), 7);
