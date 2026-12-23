@@ -163,12 +163,20 @@ document.getElementById("eq-reset").addEventListener("click", () => {
 // ==============================
 
 const bars = document.getElementById("bars");
+const manyBars = document.getElementById("many-bars");
 for (let i = 0; i < 8; i++) bars.appendChild(el("span"));
+for (let i = 0; i < 64; i++) manyBars.appendChild(el("span"));
 
-function showLevels(levels) {
+function drawBars(box, levels = []) {
     levels.forEach((level, i) => {
-        if (bars.children[i]) bars.children[i].style.height = level * 100 + "%";
+        if (box.children[i]) box.children[i].style.height = level * 100 + "%";
     });
+}
+
+// data: what the app sends, with the 8 levels in "levels" and the 64 in "wide"
+function showLevels(data) {
+    drawBars(bars, data.levels);
+    drawBars(manyBars, data.wide);
 }
 
 let barsSocket;
@@ -185,7 +193,7 @@ function connectBars() {
     };
     socket.onmessage = event => {
         const msg = JSON.parse(event.data);
-        if (msg.type === "spectrum") showLevels(msg.levels);
+        if (msg.type === "spectrum") showLevels(msg);
     };
     socket.onclose = () => {
         if (socket !== barsSocket) return;
@@ -200,7 +208,7 @@ setInterval(async () => {
     if (barsOpen || restarting || document.hidden) return;
     try {
         const res = await fetch("/spectrum", { cache: "no-store" });
-        showLevels((await res.json()).levels);
+        showLevels(await res.json());
     } catch {
         /* not running right now */
     }

@@ -109,7 +109,7 @@ The tab at the top shows the theme you're editing, and whether it's **custom** (
 
 Right-click the tray icon and choose **Settings**, or open `http://localhost:5000/settings.html`. Changes are saved to `config.toml` as you make them, and your comments in that file are kept.
 
-- **Equalizer:** adjust the bars while watching them move to your music
+- **Equalizer:** adjust the bars while watching them move to your music, both as 8 bars and as 64
 - **Players:** add or remove players. **Detected right now** lists the media apps Windows can see, each with an **Add** button
 - **Browsers:** if you add one, such as Firefox, any video or audio it reports to Windows can show on the overlay, not just music, and the equalizer reacts to all of the browser's sound
 - **Network:** choose who can connect, change the port, and add other names for this PC. If a change needs a restart, a **Restart Now** button appears

@@ -62,6 +62,15 @@ a {
     transition: height 0.08s linear;
 }
 
+/* The 64: thinner, so they fit a narrow window too */
+.bars.many {
+    gap: 2px;
+}
+
+.bars.many span {
+    border-radius: 1px 1px 0 0;
+}
+
 /* A slider row: label, slider, value */
 .slider {
     display: grid;

@@ -145,6 +145,18 @@ window.addEventListener("error", e => probeErrors.push(e.message));
         r.rangeSaved = __puts.splice(0).join(" ; ");
     }
 
+    // the 8 and the 64 bars each show their own levels (0.6.2 showed only the 8)
+    const levelsNow = {
+        type: "spectrum",
+        levels: new Array(8).fill(0.25),
+        wide: Array.from({ length: 64 }, (_, i) => i / 63),
+    };
+    __sockets.at(-1).onmessage({ data: JSON.stringify(levelsNow) });
+    r.bars = ["bars", "many-bars"]
+        .map(id => [...document.querySelectorAll(`#${id} span`)].map(b => b.style.height))
+        .map(heights => `${heights.length}: ${heights[0]} to ${heights.at(-1)}`)
+        .join(" / ");
+
     // the page look starts on Auto; picking Black turns the page black and keeps it for the other pages
     const looks = () =>
         [...document.querySelectorAll("input[name=look]")].map(i => (i.checked ? "[x]" : "[ ]") + i.value).join(" ");
