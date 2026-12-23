@@ -128,6 +128,7 @@ The overlay comes back when the music plays again. It always waits at least 1.5 
 | `--ring-bars` | `off`   | Set to a number, for example _48_, to add a ring of that many bars around a record (for themes that use it)                                      |
 | `--eq-bars`   | `8`     | How many equalizer bars, 1 to 256 (a number outside that gives 8). With more or fewer than 8, the bars follow 64 finer bands, spread across them |
 | `--eq-steps`  | `16`    | How many blocks each bar snaps to, for the LED look. _0_ makes the bars smooth                                                                   |
+| `--eq-fall`   | `1`     | About how many seconds the bars take to fall after a beat, 0 to 10. _0_ drops them at once. The ring of bars uses it too                         |
 
 The equalizer (_#eq_) turns the music levels on by itself when a theme shows it.
 

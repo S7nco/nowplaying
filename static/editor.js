@@ -317,7 +317,10 @@ function themeValue(control) {
         return { ...readColor(found[0]), width, style };
     }
     if (control.type === "seconds") {
-        return parseFloat(css) || control.fallback;
+        const seconds = parseFloat(css);
+        const [low, high] = control.limits;
+        // a value the overlay ignores (missing, or out of range) shows as the one it uses instead. 0 can be a real one
+        return seconds >= low && seconds <= high ? seconds : control.fallback;
     }
     if (control.type === "filter") {
         const filters = splitList(css, " ").map((part, i) => {

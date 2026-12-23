@@ -1183,6 +1183,22 @@
             ?.join(", ") ?? "not saved"
     }`;
 
+    // the fall time: 1 second unless the theme sets it, and half of it makes the bars fall faster in the preview
+    const fallBox = () => box("eqFall", "input[type=number]");
+    r.eqFall = `eq: ${fallBox()?.value ?? "none"}`;
+    if (fallBox()) enter(fallBox(), 0.5);
+    for (const level of [1, 0])
+        frame().contentWindow.applySpectrum(new Array(8).fill(level), new Array(64).fill(level));
+    const barLeft = frame().contentDocument.querySelector("#eq span").style.getPropertyValue("--level");
+    r.eqFall += `, picked: falls to ${barLeft}, ${changeBlock().match(/--eq-fall: [\w.]+/)?.[0] ?? "not saved"}`;
+    await opened("vinyl-eq-bars");
+    r.eqFall += `, vinyl-eq-bars: ${fallBox()?.value ?? "none"}`;
+    await opened("default");
+    r.eqFall += `, default: ${fallBox()?.value ?? "none"}`;
+    await opened("test-bars");
+    r.eqFall += `, test-bars: ${fallBox()?.value ?? "none"}`;
+    await opened("eq");
+
     // hiding while paused is offered for every theme, starting from the theme's own
     const pausedRow = () => box("hidePaused", "select")?.value ?? "none";
     r.hidePaused = `eq: ${pausedRow()}`;

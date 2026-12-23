@@ -411,9 +411,9 @@ Test-Check "themes without switches keep every part as they have it" ($bad.Count
 
 $bars = $now.overlay.barsShown
 Test-Check "--hide-paused hides the overlay while paused, stopped or without the app, but never in a preview or without the setting" ($now.overlay.whenPaused -eq "loaded: hides 0, preview 1, never 1 | loaded while paused: hides 0, preview 1, never 1 | playing: hides 1, preview 1, never 1 | just paused: hides 1, preview 1, never 1 | shortest wait: 1.5 s | played in time: hides 1, preview 1, never 1 | paused: hides 0, preview 1, never 1 | playing again: hides 1, preview 1, never 1 | stopped: hides 0, preview 1, never 1 | playing before the app closes: hides 1, preview 1, never 1 | waiting for the app: hides 1, preview 0, never 1, playing 1, bars 1 | app closed, playing 0, bars 0: hides 0, preview 1, never 1 | app back: hides 1, preview 1, never 1 | playing 1, bars 0") $now.overlay.whenPaused
-Test-Check "--eq-bars and --eq-steps: 32 smooth bars spread over the 64 levels (test-bars)" ($bars.'test-bars' -eq "32 bars: 0 0.516 1") $bars.'test-bars'
-$bad = @($bars.PSObject.Properties | Where-Object { $_.Name -notin "test-bars", "strip" -and $_.Value -ne "8 bars: 0.125 0.5 0.8125" } | ForEach-Object { "$($_.Name): $($_.Value)" })
-Test-Check "strip has 64 smooth bars, one for each band" ($bars.strip -eq "64 bars: 0 0.508 1") $bars.strip
+Test-Check "--eq-bars and --eq-steps: 32 smooth bars spread over the 64 levels (test-bars)" ($bars.'test-bars' -eq "32 bars: 0 0.516 1, falls to 0") $bars.'test-bars'
+$bad = @($bars.PSObject.Properties | Where-Object { $_.Name -notin "test-bars", "strip" -and $_.Value -ne "8 bars: 0.125 0.5 0.8125, falls to 0.875" } | ForEach-Object { "$($_.Name): $($_.Value)" })
+Test-Check "strip has 64 smooth bars, one for each band" ($bars.strip -eq "64 bars: 0 0.508 1, falls to 0.85") $bars.strip
 Test-Check "every other theme keeps its 8 bars, in 16 blocks, from the 8 levels" ($bad.Count -eq 0 -and @($bars.PSObject.Properties).Count -gt $themeRows.Count) ($bad -join ", ")
 
 $names = $now.overlay.themeNames
@@ -594,6 +594,7 @@ Test-Check "the equalizer's switch is only offered in themes that style it" ($ed
 Test-Check "a wide overlay isn't cut off in the preview (test-wide, 1280px)" ($edit.wideFits -eq "1280 wide: fits") $edit.wideFits
 Test-Check "the equalizer's bars and look are offered only when the theme shows it, starting from the theme's own (eq: 8, blocks)" ($edit.barsOffered -eq "test-wide: none / none, eq: 8 / 16") $edit.barsOffered
 Test-Check "picking 32 smooth bars changes the preview and what's saved" ($edit.barsChanged -eq "32 bars / 32 / 0 / --eq-bars: 32, --eq-steps: 0") $edit.barsChanged
+Test-Check "the bars' fall time is offered with the equalizer or a ring, shows a theme's 0, and changes the preview" ($edit.eqFall -eq "eq: 1, picked: falls to 0.722, --eq-fall: 0.5s, vinyl-eq-bars: 1, default: none, test-bars: 0") $edit.eqFall
 Test-Check "Hide when paused is offered for every theme, starting from the theme's own" ($edit.hidePaused -eq "eq: off, picked: --hide-paused: 5, test-paused: 1") $edit.hidePaused
 Test-Check "on a theme that sets a switch itself, 'As the theme has it' saves nothing and keeps the theme's own (0.6.0 saved auto over it)" ($edit.themeSwitch -eq "start: 1 block / not saved | straight back: 1 block / not saved | no: 0 none / --show-album: 0 | theme's: 1 block / not saved") $edit.themeSwitch
 Test-Check "a dot marks the parts and settings with changes, until they're undone" ($edit.dots -eq "Title | Title, Cover, Border | none") $edit.dots

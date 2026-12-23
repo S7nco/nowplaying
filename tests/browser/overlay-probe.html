@@ -207,6 +207,10 @@
                     s.style.getPropertyValue("--level"),
                 );
                 barsShown[name] = `${bars.length} bars: ${bars[0]} ${bars[Math.floor(bars.length / 2)]} ${bars.at(-1)}`;
+                // from full to silence: how much of the bar is left after one update
+                for (const level of [1, 0]) f.contentWindow.applySpectrum(eight.fill(level), wide.fill(level));
+                const left = f.contentDocument.querySelector("#eq span").style.getPropertyValue("--level");
+                barsShown[name] += `, falls to ${left}`;
             };
 
             for (const name of names) {

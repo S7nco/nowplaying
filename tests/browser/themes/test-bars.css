@@ -1,5 +1,10 @@
-/* Test theme: 32 smooth bars, spread over the 64 levels (--eq-bars, --eq-steps) */
+/* Test theme: 32 smooth bars, spread over the 64 levels (--eq-bars, --eq-steps), that drop at once (--eq-fall) */
 :root {
     --eq-bars: 32;
     --eq-steps: 0;
+    --eq-fall: 0;
+}
+
+#eq {
+    display: flex;
 }

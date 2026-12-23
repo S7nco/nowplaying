@@ -45,7 +45,7 @@ const MARQUEE_GAP = "\u00A0\u00A0\u00A0\u2022\u00A0\u00A0\u00A0"; // " • " bet
 // Equalizer
 const SEGMENTS = 16; // blocks in a bar, unless the theme sets --eq-steps (must match the theme's CSS)
 const EQ_MAX_BARS = 256; // the most bars --eq-bars can ask for
-const EQ_FALL = 0.85; // how slowly bars fall (closer to 1 = slower)
+const EQ_FALL = 0.85; // how much of its height a bar keeps at each update, for a fall of about a second
 
 // ============================================================
 // Page Elements
@@ -79,6 +79,7 @@ let lastCover = "";
 const eqLevels = new Array(eqBars.length).fill(0);
 let barLevels = new Array(eqBars.length).fill(0);
 let eqSteps = SEGMENTS;
+let eqFall = EQ_FALL;
 
 // Does this theme want audio levels? (decided once the theme has loaded)
 let useSpectrum = false;
@@ -438,7 +439,7 @@ function restartMarquees() {
 
 // Rise instantly, fall gradually, so bars don't flicker
 function smooth(was, target) {
-    return target > was ? target : was * EQ_FALL + target * (1 - EQ_FALL);
+    return target > was ? target : was * eqFall + target * (1 - eqFall);
 }
 
 // The 64 levels spread over this many bars: each bar takes the level at its place, between the two nearest
@@ -616,12 +617,15 @@ function hideWhenPaused() {
 }
 
 // ============================================================
-// Equalizer bars: 8 unless the theme sets --eq-bars, in blocks unless it sets --eq-steps: 0
+// Equalizer bars: 8 unless the theme sets --eq-bars, in blocks unless it sets --eq-steps: 0,
+// and falling in about a second unless it sets --eq-fall
 // ============================================================
 
 // Runs at the start, and again when the editor changes a setting
 function buildBars() {
     eqSteps = Math.round(cssNumber("--eq-steps", SEGMENTS, 0, 100));
+    // twice the seconds keeps twice as long, and 0 keeps nothing: the bar drops at once
+    eqFall = EQ_FALL ** (1 / cssNumber("--eq-fall", 1, 0, 10));
     const count = Math.round(cssNumber("--eq-bars", 8, 1, EQ_MAX_BARS));
     if (count === eqBars.length) return;
 

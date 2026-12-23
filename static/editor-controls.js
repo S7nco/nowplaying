@@ -557,6 +557,21 @@ const CONTROLS = [
         when: eqShown,
     },
     {
+        id: "eqFall",
+        group: "Panel",
+        label: "Equalizer fall time",
+        type: "seconds",
+        fallback: 1,
+        min: 0,
+        max: 3,
+        limits: [0, 10],
+        about: "How long the bars take to fall after a beat. At 0 they drop at once",
+        vars: ["--eq-fall"],
+        read: variable("--eq-fall"),
+        // the ring of bars around a record falls the same way
+        when: doc => eqShown(doc) || !!doc.getElementById("ring"),
+    },
+    {
         id: "hidePaused",
         group: "Panel",
         label: "Hide when paused",
