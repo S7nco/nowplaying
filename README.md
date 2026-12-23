@@ -218,7 +218,7 @@ Change one value at a time, by about 5 for the floor and ceiling and by about 0.
 
 ## Troubleshooting
 
-- **The overlay is blank.** Check that a player is playing, and look at the tray status line to see what the app detects. A theme with **Hide when paused** on is blank while the music is paused.
+- **The overlay is blank.** Check that a player is playing, and look at the tray status line to see what the app detects. A theme with **Hide when paused** on is blank while the music is paused and while Now Playing isn't running.
 - **Spotify isn't detected.** In Spotify, turn on **Show desktop overlay when using media keys**, then restart Spotify. Make sure it's the desktop app, since the web player in a browser shows up under the browser's name.
 - **The equalizer doesn't move.** In Settings > Players, check that the process name matches the player in Task Manager (Details tab).
 - **The port is already in use.** Another program is using port 5000. Change the port in Settings > Network and click **Restart Now**. If the app can't start, change `port` in `config.toml`.
