@@ -50,6 +50,11 @@ body[data-away] {
     opacity: 0;
 }
 
+/* hidden from the start: no fade, so it isn't seen for a moment first */
+body[data-away="start"] {
+    transition: none;
+}
+
 /* ---------- Overlay ---------- */
 
 #overlay {

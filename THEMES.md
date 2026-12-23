@@ -118,7 +118,7 @@ The album card is skipped when the player sends no album, so the popup goes stra
 | --------------- | ------- | -------------------------------------------------------------------------------------------- |
 | `--hide-paused` | `off`   | Seconds to wait after the music is paused or stopped before the overlay hides, _0_ to _3600_ |
 
-The overlay comes back when the music plays again. With _0_, it can blink between songs if the player stops for a moment, so a few seconds is safer. Previews in the Theme Gallery and the Theme Editor never hide.
+The overlay comes back when the music plays again. It always waits at least 1.5 seconds, so it doesn't blink between songs. An overlay that opens while the music is paused stays hidden from the start, and one that hears nothing from the app for 20 seconds counts the music as stopped. Previews in the Theme Gallery and the Theme Editor never hide.
 
 ### Music Reaction
 

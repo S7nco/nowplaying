@@ -244,11 +244,28 @@
                     never: await open("theme=default"),
                 };
                 frames.preview.contentWindow.setPreviewPaused(true);
+                // the timers each overlay has waiting, so a long one can be checked and run without waiting for it
+                const timers = {};
+                for (const [name, f] of Object.entries(frames)) {
+                    const w = f.contentWindow;
+                    const { setTimeout: start, clearTimeout: stop } = w;
+                    const mine = (timers[name] = new Map());
+                    w.setTimeout = (run, ms) => {
+                        const id = start.call(w, run, ms);
+                        mine.set(id, { run, ms });
+                        return id;
+                    };
+                    w.clearTimeout = id => {
+                        mine.delete(id);
+                        stop.call(w, id);
+                    };
+                }
+                const waiting = (name, ms) => [...timers[name].values()].filter(t => t.ms === ms);
                 const opacity = f => f.contentWindow.getComputedStyle(f.contentDocument.body).opacity;
                 // sends the same update again and again, as the app does: that must not start the wait over
                 const send = async (label, data, wanted, after = 0) => {
                     for (let i = 0; i < 60; i++) {
-                        Object.values(frames).forEach(f => f.contentWindow.applyNowPlaying(data));
+                        if (data) Object.values(frames).forEach(f => f.contentWindow.applyNowPlaying(data));
                         if (opacity(frames.hides) === wanted) break;
                         await sleep(100);
                     }
@@ -258,12 +275,29 @@
                 };
                 const song = scenarios[0][1];
                 const nothing = scenarios.find(([label]) => label === "s7 nothing playing")[1];
+                await send("loaded", null, "0");
+                await send("loaded while paused", { ...song, playing: false }, "0");
                 await send("playing", song, "1");
                 await send("just paused", { ...song, playing: false }, "1");
-                await send("played in time", song, "1", 1800); // longer than the wait and the fade: it must not hide after all
+                whenPaused.push(`shortest wait: ${waiting("hides", 1500).length ? "1.5 s" : "shorter"}`);
+                await send("played in time", song, "1", 2500); // longer than the wait and the fade: it must not hide after all
                 await send("paused", { ...song, playing: false }, "0");
                 await send("playing again", song, "1");
                 await send("stopped", nothing, "0");
+                // the app closes while music plays: after 20 seconds without an update, it counts as stopped
+                await send("playing before the app closes", song, "1");
+                frames.never.contentWindow.applySpectrum(new Array(8).fill(1));
+                const state = () => {
+                    const d = frames.never.contentDocument;
+                    const bar = d.querySelector("#eq span").style.getPropertyValue("--level");
+                    return `playing ${d.getElementById("overlay").dataset.playing}, bars ${bar}`;
+                };
+                const lost = Object.keys(frames).map(name => `${name} ${waiting(name, 20000).length}`);
+                whenPaused.push(`waiting for the app: ${lost.join(", ")}, ${state()}`);
+                Object.keys(frames).forEach(name => waiting(name, 20000).forEach(t => t.run()));
+                await send(`app closed, ${state()}`, null, "0");
+                await send("app back", song, "1");
+                whenPaused.push(state());
                 Object.values(frames).forEach(f => f.remove());
             }
 

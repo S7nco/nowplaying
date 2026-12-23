@@ -27,6 +27,13 @@ const NOWPLAYING_POLL_MS = 5000;
 const PROGRESS_TICK_MS = 200;
 const SPECTRUM_POLL_MS = 70; // about 14 updates per second
 
+// The app sends the song at least every 10 seconds. Nothing for this long: it has closed or crashed
+const LOST_MS = 20000;
+
+// Shortest wait before a paused overlay hides, in seconds. The app looks at the player once a second, so a gap
+// between two songs can look like a pause for that long
+const PAUSED_MIN_WAIT = 1.5;
+
 // Progress bar: seconds of disagreement before we trust the server's position
 const RESYNC_THRESHOLD = 2.5;
 
@@ -86,6 +93,9 @@ let popupTimers = [];
 
 // Pending wait before a paused overlay hides
 let pausedTimer = null;
+
+// Runs out when the app hasn't sent anything for LOST_MS
+let lostTimer = null;
 
 // The latest song data (the gallery's Replay popup button uses it)
 let lastData = null;
@@ -338,6 +348,22 @@ function applyNowPlaying(data) {
     updateArtwork(data);
     syncProgress(data);
     hideWhenPaused();
+    if (PREVIEW) return;
+    clearTimeout(lostTimer);
+    lostTimer = setTimeout(stopWithoutApp, LOST_MS);
+}
+
+// The app is gone: count the music as stopped, until it sends something again
+function stopWithoutApp() {
+    lastKnownPosition = estimatedPosition(); // the progress bar stops where it is
+    isPlaying = false;
+    overlayEl.dataset.playing = playingAttr();
+    // the equalizer would stay frozen as it was
+    eqLevels.fill(0);
+    barLevels.fill(0);
+    energy = 0;
+    applySpectrum(new Array(eqLevels.length).fill(0));
+    hideWhenPaused();
 }
 
 // Fetches the current song and updates the whole overlay
@@ -567,18 +593,26 @@ function showPopup(albumText) {
 // Hide when paused: the theme's --hide-paused is how many seconds to wait first
 // ============================================================
 
+// The seconds to wait, or -1 for never. Previews never hide
+function pausedWait() {
+    return PREVIEW ? -1 : cssNumber("--hide-paused", -1, 0, 3600);
+}
+
 // Runs with every update from the server, so a wait that has already started is left to finish
 function hideWhenPaused() {
-    const wait = cssNumber("--hide-paused", -1, 0, 3600); // -1: never
-    if (isPlaying || wait < 0 || PREVIEW) {
+    const wait = pausedWait();
+    if (isPlaying || wait < 0) {
         clearTimeout(pausedTimer);
         pausedTimer = null;
         delete document.body.dataset.away;
         return;
     }
-    pausedTimer ??= setTimeout(() => {
-        document.body.dataset.away = "1";
-    }, wait * 1000);
+    pausedTimer ??= setTimeout(
+        () => {
+            document.body.dataset.away = "1";
+        },
+        Math.max(wait, PAUSED_MIN_WAIT) * 1000,
+    );
 }
 
 // ============================================================
@@ -649,6 +683,8 @@ function start() {
     applyParts();
     useProgress = themeReads("--progress");
     useEnergy = themeReads("--energy");
+    // a theme that hides when paused starts hidden, until the app says that music is playing
+    if (pausedWait() >= 0) document.body.dataset.away = "start";
     overlayEl.dataset.phase = PREVIEW ? "track" : popupConfig().enabled ? "hidden" : "visible"; // always set a phase
     setInterval(updateNowPlaying, NOWPLAYING_POLL_MS);
     setInterval(tickProgressBar, PROGRESS_TICK_MS);
