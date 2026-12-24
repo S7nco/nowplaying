@@ -71,6 +71,8 @@ const PEAK_DROP = 0.04; // how far it sinks at each update after that: from the 
 const WAVE_POINTS = 256; // as many as the app sends (audio.rs)
 const WAVE_KEEP = 0.99; // how much of the loudest moment is kept at each update: half of it is gone in about 2 seconds
 const WAVE_QUIET = 0.005; // sound quieter than this isn't magnified any further, or silence would show as noise
+const WAVE_BARS = 100; // bars in a waveform, unless the theme sets --wave-bars
+const WAVE_BREAK = 200; // milliseconds without sound data that still count as time passing: a waveform waits out the rest
 
 // ============================================================
 // Page Elements
@@ -118,6 +120,15 @@ let energy = 0;
 // Does it show the sound wave? And how loud the loudest moment of the last seconds was
 let useWave = false;
 let waveHigh = 0;
+
+// A waveform (--wave-seconds) shows how loud the last seconds were, instead of the wave itself
+let waveSeconds = 0; // 0: the wave itself
+let waveSolid = false; // one shape instead of bars
+let waveMirror = true;
+let waveLoud = []; // how loud each bar is, the newest last
+let waveClock = 0; // milliseconds of sound so far
+let waveTime = 0; // when the last sound data came
+let waveSample = false; // was it the sample song's?
 
 // Does this theme read --progress? (decided once the theme has loaded)
 let useProgress = false;
@@ -407,6 +418,7 @@ function stopWithoutApp() {
     resetPeaks();
     energy = 0;
     applySpectrum(new Array(eqLevels.length).fill(0));
+    resetWave();
     applyWave(new Array(WAVE_POINTS).fill(0));
     hideWhenPaused();
 }
@@ -597,26 +609,86 @@ function drawWave(points, high) {
 // How loud the sound is depends on the player's volume, so the loudest moment of the last seconds fills the height
 function applyWave(points) {
     const loudest = Math.max(...points.map(Math.abs));
-    waveHigh = Math.max(loudest, waveHigh * WAVE_KEEP);
-    drawWave(points, waveHigh);
+    if (waveSeconds) addLoudness(loudest);
+    // a waveform stays as magnified as it is while its loudest bar still shows
+    waveHigh = Math.max(loudest, waveHigh * WAVE_KEEP, ...(waveSeconds ? waveLoud : []));
+    if (waveSeconds) drawWaveform(waveHigh);
+    else drawWave(points, waveHigh);
+}
+
+// Forgets how loud it was
+function resetWave() {
+    waveHigh = 0;
+    waveLoud.fill(0);
+}
+
+// Reads the theme's waveform settings, and starts over when the number of bars changed
+function buildWave() {
+    waveSeconds = cssNumber("--wave-seconds", 0, 1, 60);
+    waveMirror = cssSetting("--wave-mirror") !== "0";
+    const count = Math.round(cssNumber("--wave-bars", WAVE_BARS, 0, WAVE_POINTS));
+    waveSolid = count === 0;
+    waveEl.toggleAttribute("data-solid", waveSeconds > 0 && waveSolid);
+    // one more than it shows: the oldest slides out while the newest comes in
+    const size = (count || WAVE_POINTS) + 1;
+    if (waveLoud.length !== size) waveLoud = new Array(size).fill(0);
+}
+
+// How many bars the waveform has moved so far. The part after the point is how far it is on its way to the next
+const waveMoved = () => (waveClock / (waveSeconds * 1000)) * (waveLoud.length - 1);
+
+// Moves the waveform on by the time that passed, and gives the newest bar this loudness
+function addLoudness(loudest) {
+    const before = Math.floor(waveMoved());
+    const now = performance.now();
+    waveClock += Math.min(now - waveTime, WAVE_BREAK);
+    waveTime = now;
+    for (let i = Math.floor(waveMoved()) - before; i > 0; i--) {
+        waveLoud.shift();
+        waveLoud.push(loudest);
+    }
+    waveLoud.push(Math.max(waveLoud.pop(), loudest));
+}
+
+// Draws the waveform: the newest bar on the right, and one as loud as `high` fills the height
+function drawWaveform(high) {
+    const last = waveLoud.length - 1;
+    const bars = waveLoud.map((loud, i) => {
+        const x = WAVE_POINTS - 1 - ((last - i + (waveMoved() % 1)) / last) * (WAVE_POINTS - 1);
+        const height = loud / Math.max(high, WAVE_QUIET);
+        // from the middle both ways (-1 is the top, 1 the bottom), or from the bottom up
+        const [top, bottom] = waveMirror ? [-height, height] : [1 - 2 * height, 1];
+        return { x: x.toFixed(2), top: top.toFixed(3), bottom: bottom.toFixed(3) };
+    });
+    const shown = bars.filter(bar => bar.x >= 0);
+    const tops = shown.map(bar => `${bar.x},${bar.top}`);
+    const bottoms = shown.map(bar => `${bar.x},${bar.bottom}`).reverse();
+    const path = waveSolid
+        ? `M${[...tops, ...bottoms].join("L")}Z`
+        : shown.map(bar => `M${bar.x},${bar.top}V${bar.bottom}`).join("");
+    wavePath.setAttribute("d", path);
 }
 
 // A made-up wave for the sample song: three notes together, on the same beat as sampleSpectrum
 function sampleWave() {
     const t = Date.now() / 1000;
     const beat = 1 - ((t * 2) % 1);
+    const swell = 0.7 + 0.3 * Math.sin(t * 1.3); // louder and quieter, so a waveform isn't the same all along
     return Array.from({ length: WAVE_POINTS }, (_, i) => {
         const x = (i / WAVE_POINTS) * 2 * Math.PI;
         const notes = 0.5 * Math.sin(x * 3) + 0.3 * Math.sin(x * 7 + t * 3) + 0.2 * Math.sin(x * 13 - t * 5);
-        return notes * (0.4 + 0.6 * beat);
+        return notes * (0.4 + 0.6 * beat) * swell;
     });
 }
 
-// The wave the app sent, or a made-up one while a preview shows the sample song. That one doesn't count as a loud
-// moment, or real music would start out as a flat line
+// The wave the app sent, or a made-up one while a preview shows the sample song. Real music starts over after that,
+// or it would start out as a flat line: the sample is much louder
 function showWave(points) {
-    if (sampleShown()) drawWave(sampleWave(), 1);
-    else applyWave(points);
+    if (waveSample !== sampleShown()) {
+        waveSample = sampleShown();
+        resetWave();
+    }
+    applyWave(waveSample ? sampleWave() : points);
 }
 
 // ============================================================
@@ -797,6 +869,7 @@ const PARTS = {
 // so one it already shows keeps its own layout. Runs at the start, and again when the editor changes a switch
 function applyParts() {
     buildBars();
+    buildWave();
     delete overlayEl.dataset.show;
     delete overlayEl.dataset.hide;
     const show = [];

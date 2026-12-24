@@ -1,0 +1,9 @@
+/* Test theme: a waveform of 10 bars, one for each tenth of a second */
+:root {
+    --wave-seconds: 1;
+    --wave-bars: 10;
+}
+
+#wave {
+    display: block;
+}

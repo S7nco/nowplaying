@@ -280,6 +280,11 @@ body[data-away="start"] {
     vector-effect: non-scaling-stroke; /* or stretching the wave would stretch the line's thickness too */
 }
 
+/* a waveform drawn as one solid shape (--wave-bars: 0) */
+#wave[data-solid] path {
+    fill: var(--wave-color, var(--accent, white));
+}
+
 /* ---------- Scrolling Text (Marquee) ---------- */
 
 .marquee {

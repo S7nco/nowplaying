@@ -346,6 +346,7 @@ foreach ($v in @($runs.Keys)) {
     $leftOut = @($runs[$v]["overlay 1"].leftOut) -join ", "
     $sampleSong = @($runs[$v]["overlay 1"].sampleSong) -join ", "
     $soundWave = @($runs[$v]["overlay 1"].soundWave) -join " | "
+    $waveform = @($runs[$v]["overlay 1"].waveform) -join " | "
     foreach ($n in 1..$overlayParts) {
         $one = $runs[$v]["overlay $n"]
         foreach ($row in $one.themes.PSObject.Properties) { $themes[$row.Name] = $row.Value }
@@ -354,7 +355,7 @@ foreach ($v in @($runs.Keys)) {
         foreach ($row in $one.barsShown.PSObject.Properties) { $barsShown[$row.Name] = $row.Value }
         $runs[$v].Remove("overlay $n")
     }
-    $runs[$v].overlay = [pscustomobject]@{ themes = [pscustomobject]$themes; energyVars = [pscustomobject]$energy; themeNames = $themeNames; partsShown = [pscustomobject]$partsShown; barsShown = [pscustomobject]$barsShown; whenPaused = $whenPaused; leftOut = $leftOut; sampleSong = $sampleSong; soundWave = $soundWave }
+    $runs[$v].overlay = [pscustomobject]@{ themes = [pscustomobject]$themes; energyVars = [pscustomobject]$energy; themeNames = $themeNames; partsShown = [pscustomobject]$partsShown; barsShown = [pscustomobject]$barsShown; whenPaused = $whenPaused; leftOut = $leftOut; sampleSong = $sampleSong; soundWave = $soundWave; waveform = $waveform }
 }
 if ($runs.baseline -is [hashtable]) {
     try {
@@ -422,6 +423,7 @@ Test-Check "every level lights a bar, with any number of bars (0.6.3 left some o
 $bad = @($bars.PSObject.Properties | Where-Object { $_.Name -notin "test-bars", "test-mirror", "strip" -and $_.Value -ne "8 bars: 0.125 0.5 0.8125, falls to 0.875" } | ForEach-Object { "$($_.Name): $($_.Value)" })
 Test-Check "the sample song goes on instead of jumping back, and its equalizer moves until a real song plays (0.6.4 jumped back every 10 seconds)" ($now.overlay.sampleSong -eq "bar at 36 40 45 2, bars move, real song: 0") $now.overlay.sampleSong
 Test-Check "the sound wave fills its height at any volume, only themes that show it ask for it, and the sample song has one (test-wave)" ($now.overlay.soundWave -eq "2 points before any sound | quiet 1.00, then loud 1.00, quiet again 0.10, later 1.00 | almost silent 0.10 | up is up, 256 points | app closed 0.00 | rgb(255, 0, 0) 5px 50px | asks for ?wave=1, default: nothing | sample song moves, real song flat | quiet music right after it 1.00") $now.overlay.soundWave
+Test-Check "the waveform shows how loud the last seconds were, moves left, waits while nothing comes in, and can be mirrored or solid (test-waveform)" ($now.overlay.waveform -eq "0 0 0 0 0 0 0 -0.5 -1 -1 -0.25 | a moment later 0 0 0 0 0 0 -0.5 -1 -1 -0.25 0 | after a break 0 0 0 0 -0.5 -1 -1 -0.25 0 0 0 | from the bottom 1 1 1 1 0 -1 -1 0.5 1 1 1 | solid: true rgb(255, 255, 255) | app closed 1 1 1 1 1 1 1 1 1 1 1") $now.overlay.waveform
 Test-Check "strip has 64 smooth bars, one for each band" ($bars.strip -eq "64 bars: 0 0.508 1, falls to 0.85") $bars.strip
 Test-Check "--eq-mirror puts the bass in the middle: 7 bars, high to low to high (test-mirror)" ($bars.'test-mirror' -eq "7 bars: 0.8 0.2 0.8, falls to 0.85") $bars.'test-mirror'
 Test-Check "every other theme keeps its 8 bars, in 16 blocks, from the 8 levels" ($bad.Count -eq 0 -and @($bars.PSObject.Properties).Count -gt $themeRows.Count) ($bad -join ", ")

@@ -256,6 +256,7 @@
             const leftOut = [];
             const sampleSong = [];
             const soundWave = [];
+            const waveform = [];
             if (part === 1) {
                 const frames = {
                     hides: await open("theme=test-paused"),
@@ -396,6 +397,45 @@
                 }
                 wf.remove();
 
+                // the waveform: how loud the last second was, in 10 bars that move left. The probe sets the clock
+                const ff = await open("theme=test-waveform");
+                const fw = ff.contentWindow;
+                if (fw.drawWaveform) {
+                    const d = () => ff.contentDocument.querySelector("#wave path").getAttribute("d");
+                    // each bar's top, from the oldest to the newest
+                    const tops = () => [...d().matchAll(/,(-?[\d.]+)V/g)].map(m => Number(m[1])).join(" ");
+                    let clock = 100000;
+                    fw.performance.now = () => clock;
+                    const hear = (loud, ms) => {
+                        clock += ms;
+                        fw.showWave(new Array(256).fill(loud));
+                    };
+                    const set = (name, value) => {
+                        fw.document.documentElement.style.setProperty(name, value);
+                        fw.applyParts();
+                    };
+                    fw.applyNowPlaying(song);
+                    hear(0, 1);
+                    for (const loud of [0.05, 0.1, 0.025]) for (let i = 0; i < 4; i++) hear(loud, 25);
+                    waveform.push(tops());
+                    for (let i = 0; i < 4; i++) hear(0, 25);
+                    waveform.push(`a moment later ${tops()}`);
+                    hear(0, 60000);
+                    waveform.push(`after a break ${tops()}`);
+                    set("--wave-mirror", "0");
+                    hear(0, 0);
+                    waveform.push(`from the bottom ${tops()}`);
+                    set("--wave-bars", "0");
+                    hear(0.05, 100);
+                    waveform.push(
+                        `solid: ${d().endsWith("Z")} ${fw.getComputedStyle(ff.contentDocument.querySelector("#wave path")).fill}`,
+                    );
+                    set("--wave-bars", "10");
+                    fw.stopWithoutApp();
+                    waveform.push(`app closed ${tops()}`);
+                }
+                ff.remove();
+
                 // each level alone, spread over 1 to 256 bars: the ones that light no bar at all
                 const { spread } = frames.never.contentWindow;
                 for (const size of spread ? [8, 64] : []) {
@@ -440,6 +480,7 @@
                     leftOut,
                     sampleSong,
                     soundWave,
+                    waveform,
                     themeNames: names2,
                 }),
             });
