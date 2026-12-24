@@ -14,10 +14,22 @@ use tokio::sync::broadcast;
 // Everything the handlers share
 #[derive(Clone)]
 pub(crate) struct AppState {
-    pub(crate) bands: audio::Bands,
-    // messages for every connected overlay: song updates, and spectrum levels
-    pub(crate) track_tx: broadcast::Sender<String>,
-    pub(crate) spectrum_tx: broadcast::Sender<String>,
+    bands: audio::Bands,
+    // messages for every connected overlay: song updates, spectrum levels, and the sound wave
+    track_tx: broadcast::Sender<String>,
+    spectrum_tx: broadcast::Sender<String>,
+    wave_tx: broadcast::Sender<String>,
+}
+
+impl AppState {
+    pub(crate) fn new(bands: audio::Bands) -> Self {
+        AppState {
+            bands,
+            track_tx: broadcast::channel(16).0,
+            spectrum_tx: broadcast::channel(16).0,
+            wave_tx: broadcast::channel(16).0,
+        }
+    }
 }
 
 /// How often the app looks for a new song or a pause
@@ -69,15 +81,26 @@ fn levels_json(levels: &audio::Levels) -> Value {
     json!({ "levels": round(&levels.bands), "wide": round(&levels.wide) })
 }
 
+/// The sound wave as the overlay reads it. More decimals than the levels, as quiet music has a small wave
+fn wave_json(wave: &[f32]) -> String {
+    let points: Vec<f64> = wave
+        .iter()
+        .map(|x| ((*x as f64) * 10000.0).round() / 10000.0)
+        .collect();
+    json!({ "type": "wave", "wave": points }).to_string()
+}
+
 // =============================================================================
 // Live updates: GET /ws (WebSocket)
 // The server sends a message when the song changes, and a stream of spectrum
-// levels to overlays that ask for them with /ws?spectrum=1
+// levels to overlays that ask for them with /ws?spectrum=1, and of the sound
+// wave with /ws?wave=1 (the overlay asks by itself, when its theme needs them)
 // =============================================================================
 
 #[derive(Deserialize)]
 pub(crate) struct WsParams {
     spectrum: Option<u8>,
+    wave: Option<u8>,
 }
 
 pub(crate) async fn ws_handler(
@@ -85,19 +108,24 @@ pub(crate) async fn ws_handler(
     Query(params): Query<WsParams>,
     State(state): State<AppState>,
 ) -> impl IntoResponse {
-    let want_spectrum = params.spectrum == Some(1);
-    ws.on_upgrade(move |socket| client_loop(socket, state, want_spectrum))
+    ws.on_upgrade(move |socket| client_loop(socket, state, params))
 }
 
 // One connected overlay
-async fn client_loop(mut socket: WebSocket, state: AppState, want_spectrum: bool) {
+async fn client_loop(mut socket: WebSocket, state: AppState, params: WsParams) {
+    let want_spectrum = params.spectrum == Some(1);
+    let want_wave = params.wave == Some(1);
     let mut track_rx = state.track_tx.subscribe();
-    // only overlays that want the spectrum listen for it (a spare channel stands in for the rest)
-    let mut spectrum_rx = if want_spectrum {
-        state.spectrum_tx.subscribe()
-    } else {
-        broadcast::channel::<String>(1).1
+    // only overlays that want the spectrum or the wave listen for it (a spare channel stands in for the rest)
+    let listen = |wanted: bool, tx: &broadcast::Sender<String>| {
+        if wanted {
+            tx.subscribe()
+        } else {
+            broadcast::channel(1).1
+        }
     };
+    let mut spectrum_rx = listen(want_spectrum, &state.spectrum_tx);
+    let mut wave_rx = listen(want_wave, &state.wave_tx);
 
     // show the current song straight away
     let first = json!({ "type": "nowplaying", "data": current_track().await }).to_string();
@@ -114,6 +142,11 @@ async fn client_loop(mut socket: WebSocket, state: AppState, want_spectrum: bool
                 Err(broadcast::error::RecvError::Closed) => break,
             },
             msg = spectrum_rx.recv(), if want_spectrum => match msg {
+                Ok(text) => Some(text),
+                Err(broadcast::error::RecvError::Lagged(_)) => None,
+                Err(broadcast::error::RecvError::Closed) => break,
+            },
+            msg = wave_rx.recv(), if want_wave => match msg {
                 Ok(text) => Some(text),
                 Err(broadcast::error::RecvError::Lagged(_)) => None,
                 Err(broadcast::error::RecvError::Closed) => break,
@@ -195,6 +228,21 @@ pub(crate) fn start_broadcasters(state: AppState) {
             let mut message = levels_json(&bands.lock().unwrap());
             message["type"] = json!("spectrum");
             let _ = spectrum_tx.send(message.to_string());
+        }
+    });
+
+    // The sound wave: about 30 times a second, but only while an overlay is listening
+    let wave_tx = state.wave_tx.clone();
+    let bands = state.bands.clone();
+    tokio::spawn(async move {
+        let mut tick = tokio::time::interval(Duration::from_millis(33));
+        tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
+        loop {
+            tick.tick().await;
+            if wave_tx.receiver_count() == 0 {
+                continue;
+            }
+            let _ = wave_tx.send(wave_json(&bands.lock().unwrap().wave));
         }
     });
 }

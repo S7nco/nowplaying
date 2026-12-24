@@ -7,7 +7,6 @@ use crate::{audio, config, log};
 use axum::http::{HeaderValue, header};
 use axum::{Router, routing::get};
 use std::sync::{Arc, Mutex};
-use tokio::sync::broadcast;
 use tower_http::{services::ServeDir, set_header::SetResponseHeaderLayer};
 
 // ============================================================
@@ -19,13 +18,7 @@ pub async fn run() {
     let bands: audio::Bands = Arc::new(Mutex::new(audio::Levels::silent()));
     audio::start(bands.clone());
 
-    let (track_tx, _) = broadcast::channel::<String>(16);
-    let (spectrum_tx, _) = broadcast::channel::<String>(16);
-    let state = AppState {
-        bands,
-        track_tx,
-        spectrum_tx,
-    };
+    let state = AppState::new(bands);
     start_broadcasters(state.clone());
 
     let app = router(state);
@@ -179,13 +172,7 @@ mod tests {
         let file = "static/themes/custom/zz-test-served.css";
         std::fs::write(file, ":root { --zz-test: 1; }").unwrap();
         let status = |path: &str| {
-            let (track_tx, _) = broadcast::channel(1);
-            let (spectrum_tx, _) = broadcast::channel(1);
-            let state = AppState {
-                bands: Arc::new(Mutex::new(audio::Levels::silent())),
-                track_tx,
-                spectrum_tx,
-            };
+            let state = AppState::new(Arc::new(Mutex::new(audio::Levels::silent())));
             // as a browser on this PC would ask (the guard checks both)
             let request = Request::get(path)
                 .header(header::HOST, "localhost:5000")
@@ -234,5 +221,67 @@ mod tests {
         }
         // the app's address on its own still leads to the gallery
         assert_eq!(status("/"), StatusCode::TEMPORARY_REDIRECT, "/");
+    }
+
+    // Themes that don't draw the sound wave or the equalizer mustn't get 30 messages a second for nothing
+    #[test]
+    fn only_overlays_that_ask_get_the_wave_and_the_spectrum() {
+        use std::io::{Read, Write};
+        // what an overlay asking for this address hears in half a second
+        let hears = |address: &'static str| {
+            tokio::runtime::Builder::new_current_thread()
+                .enable_all()
+                .build()
+                .unwrap()
+                .block_on(async move {
+                    let state = AppState::new(Arc::new(Mutex::new(audio::Levels::silent())));
+                    start_broadcasters(state.clone());
+                    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+                    let addr = listener.local_addr().unwrap();
+                    let app =
+                        router(state).into_make_service_with_connect_info::<std::net::SocketAddr>();
+                    tokio::spawn(async move { axum::serve(listener, app).await });
+                    tokio::task::spawn_blocking(move || {
+                        let mut socket = std::net::TcpStream::connect(addr).unwrap();
+                        write!(
+                            socket,
+                            "GET {address} HTTP/1.1\r\nHost: localhost:{}\r\nConnection: Upgrade\r\n\
+                            Upgrade: websocket\r\nSec-WebSocket-Version: 13\r\n\
+                            Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n\r\n",
+                            addr.port()
+                        )
+                        .unwrap();
+                        socket
+                            .set_read_timeout(Some(std::time::Duration::from_millis(100)))
+                            .unwrap();
+                        let mut heard = Vec::new();
+                        let started = std::time::Instant::now();
+                        while started.elapsed().as_millis() < 500 {
+                            let mut some = [0; 4096];
+                            if let Ok(n) = socket.read(&mut some) {
+                                heard.extend_from_slice(&some[..n]);
+                            }
+                        }
+                        String::from_utf8_lossy(&heard).into_owned()
+                    })
+                    .await
+                    .unwrap()
+                })
+        };
+        for (address, spectrum, wave) in [
+            ("/ws", false, false),
+            ("/ws?spectrum=1", true, false),
+            ("/ws?wave=1", false, true),
+            ("/ws?spectrum=1&wave=1", true, true),
+        ] {
+            let heard = hears(address);
+            assert!(heard.starts_with("HTTP/1.1 101"), "{address}: {heard}");
+            assert_eq!(
+                heard.contains(r#""type":"spectrum""#),
+                spectrum,
+                "{address}"
+            );
+            assert_eq!(heard.contains(r#""type":"wave""#), wave, "{address}");
+        }
     }
 }

@@ -16,12 +16,17 @@ const FFT_SIZE: usize = 2048;
 const WIDE_BANDS: usize = 64;
 const WIDE_FFT_SIZE: usize = 8192;
 const SAMPLE_RATE: f32 = 48000.0;
+// The sound wave, for themes that draw it as a line: the last 1/47 of a second, in 256 points
+const WAVE_SIZE: usize = 1024;
+const WAVE_POINTS: usize = 256;
 
-/// The latest levels, 0 to 1: 8 bands for the usual equalizer, and 64 for themes with more bars
+/// The latest levels, 0 to 1: 8 bands for the usual equalizer, and 64 for themes with more bars.
+/// `wave` is the sound wave itself, -1 to 1
 #[derive(Clone)]
 pub struct Levels {
     pub bands: Vec<f32>,
     pub wide: Vec<f32>,
+    pub wave: Vec<f32>,
 }
 
 impl Levels {
@@ -29,6 +34,7 @@ impl Levels {
         Levels {
             bands: vec![0.0; BANDS],
             wide: vec![0.0; WIDE_BANDS],
+            wave: vec![0.0; WAVE_POINTS],
         }
     }
 }
@@ -153,18 +159,23 @@ fn capture_loop(pid: u32, index: usize, bands: &Bands) -> Result<(), Box<dyn Err
         }
         queue.clear();
 
+        // The sound wave: every time (about 100 times a second), so an overlay always gets the newest
+        if let Some(start) = mono.len().checked_sub(WAVE_SIZE * 2) {
+            bands.lock().unwrap().wave = wave(&mono[start..]);
+        }
+
         // Enough new samples: analyse the latest ones (as often as before: every 4096 samples, ~85 ms)
         if fresh >= FFT_SIZE * 2 {
             let cfg = crate::config::get();
-            let levels = Levels {
-                bands: narrow.bands(&mono[mono.len() - FFT_SIZE..], BANDS, &cfg),
-                // silent for the first moment, until there are enough samples
-                wide: match mono.len().checked_sub(WIDE_FFT_SIZE) {
-                    Some(start) => wide.bands(&mono[start..], WIDE_BANDS, &cfg),
-                    None => vec![0.0; WIDE_BANDS],
-                },
+            let eight = narrow.bands(&mono[mono.len() - FFT_SIZE..], BANDS, &cfg);
+            // silent for the first moment, until there are enough samples
+            let many = match mono.len().checked_sub(WIDE_FFT_SIZE) {
+                Some(start) => wide.bands(&mono[start..], WIDE_BANDS, &cfg),
+                None => vec![0.0; WIDE_BANDS],
             };
-            *bands.lock().unwrap() = levels;
+            let mut levels = bands.lock().unwrap();
+            levels.bands = eight;
+            levels.wide = many;
             fresh = 0;
             // keep only what the longer FFT needs
             let extra = mono.len().saturating_sub(WIDE_FFT_SIZE);
@@ -201,6 +212,20 @@ fn capture_loop(pid: u32, index: usize, bands: &Bands) -> Result<(), Box<dyn Err
             }
         }
     }
+}
+
+/// The sound wave as WAVE_POINTS heights. `samples` are the latest WAVE_SIZE * 2.
+/// It starts where the sound rises through the middle, so a steady note stands still instead of jumping around
+fn wave(samples: &[f32]) -> Vec<f32> {
+    let last = samples.len() - WAVE_SIZE; // the newest place with enough samples after it
+    let start = (1..=last)
+        .rev()
+        .find(|&i| samples[i - 1] < 0.0 && samples[i] >= 0.0)
+        .unwrap_or(last);
+    samples[start..start + WAVE_SIZE]
+        .chunks(WAVE_SIZE / WAVE_POINTS)
+        .map(|few| few.iter().sum::<f32>() / few.len() as f32)
+        .collect()
 }
 
 /// One FFT size, prepared once: the FFT, its window shape, and its scaling
@@ -388,6 +413,29 @@ mod tests {
             (a - b).abs() < 0.1,
             "8 bands: {eight:?}\n64 bands: {many:?}"
         );
+    }
+
+    #[test]
+    fn a_steady_note_stands_still_in_the_wave() {
+        let sound = tone(200.0, 0.5, WAVE_SIZE * 4);
+        let first = wave(&sound[..WAVE_SIZE * 2]);
+        assert_eq!(first.len(), WAVE_POINTS);
+        // it starts in the middle, going up, and is as high as the sound
+        assert!(first[0].abs() < 0.05 && first[1] > first[0], "{first:?}");
+        let highest = first.iter().copied().fold(0.0, f32::max);
+        assert!((highest - 0.5).abs() < 0.01, "{highest}");
+        // the same picture whenever it's taken
+        for later in [100, 333, 1024] {
+            let next = wave(&sound[later..later + WAVE_SIZE * 2]);
+            for (a, b) in first.iter().zip(&next) {
+                assert!((a - b).abs() < 0.05, "{later} samples later: {a} and {b}");
+            }
+        }
+    }
+
+    #[test]
+    fn silence_is_a_flat_wave() {
+        assert_eq!(wave(&[0.0; WAVE_SIZE * 2]), Levels::silent().wave);
     }
 
     #[test]
