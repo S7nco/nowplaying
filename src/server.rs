@@ -1,5 +1,5 @@
 use crate::favorites::{add_favorite, get_favorites, put_favorites, remove_favorite};
-use crate::live::{AppState, nowplaying, spectrum, start_broadcasters, ws_handler};
+use crate::live::{AppState, nowplaying, spectrum, start_broadcasters, wave, ws_handler};
 use crate::media::detected_players;
 use crate::restart::restart;
 use crate::themes::get_themes;
@@ -110,6 +110,7 @@ pub(crate) fn router(state: AppState) -> Router {
         // Any address not listed here is looked up as a file in static (see fallback_service below)
         .route("/nowplaying", get(nowplaying))
         .route("/spectrum", get(spectrum))
+        .route("/wave", get(wave))
         .route("/themes.json", get(get_themes))
         .route("/fonts.css", get(crate::fonts::get_fonts))
         .route("/ws", get(ws_handler))
@@ -208,7 +209,7 @@ mod tests {
         assert_eq!(delete, StatusCode::METHOD_NOT_ALLOWED, "delete address");
         assert_eq!(rename, StatusCode::METHOD_NOT_ALLOWED, "rename address");
 
-        // the pages, and the theme list every page asks for first
+        // the pages, and what they ask for
         for page in [
             "/gallery.html",
             "/editor.html",
@@ -216,6 +217,9 @@ mod tests {
             "/overlay.html",
             "/themes.json",
             "/fonts.css",
+            // what an overlay asks for until its live connection is open
+            "/spectrum",
+            "/wave",
         ] {
             assert_eq!(status(page), StatusCode::OK, "{page}");
         }

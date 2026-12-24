@@ -125,7 +125,7 @@ let waveHigh = 0;
 let waveSeconds = 0; // 0: the wave itself
 let waveSolid = false; // one shape instead of bars
 let waveMirror = true;
-let waveLoud = []; // how loud each bar is, the newest last
+let waveBars = []; // how high each bar is, 0 to 1, the newest last
 let waveClock = 0; // milliseconds of sound so far
 let waveTime = 0; // when the last sound data came
 let waveSample = false; // was it the sample song's?
@@ -609,17 +609,20 @@ function drawWave(points, high) {
 // How loud the sound is depends on the player's volume, so the loudest moment of the last seconds fills the height
 function applyWave(points) {
     const loudest = Math.max(...points.map(Math.abs));
-    if (waveSeconds) addLoudness(loudest);
-    // a waveform stays as magnified as it is while its loudest bar still shows
-    waveHigh = Math.max(loudest, waveHigh * WAVE_KEEP, ...(waveSeconds ? waveLoud : []));
-    if (waveSeconds) drawWaveform(waveHigh);
-    else drawWave(points, waveHigh);
+    waveHigh = Math.max(loudest, waveHigh * WAVE_KEEP);
+    if (waveSeconds) {
+        // a bar keeps the height it comes in with, or all of them would grow and shrink together
+        addBar(loudest / Math.max(waveHigh, WAVE_QUIET));
+        drawWaveform();
+    } else {
+        drawWave(points, waveHigh);
+    }
 }
 
 // Forgets how loud it was
 function resetWave() {
     waveHigh = 0;
-    waveLoud.fill(0);
+    waveBars.fill(0);
 }
 
 // Reads the theme's waveform settings, and starts over when the number of bars changed
@@ -631,31 +634,30 @@ function buildWave() {
     waveEl.toggleAttribute("data-solid", waveSeconds > 0 && waveSolid);
     // one more than it shows: the oldest slides out while the newest comes in
     const size = (count || WAVE_POINTS) + 1;
-    if (waveLoud.length !== size) waveLoud = new Array(size).fill(0);
+    if (waveBars.length !== size) waveBars = new Array(size).fill(0);
 }
 
 // How many bars the waveform has moved so far. The part after the point is how far it is on its way to the next
-const waveMoved = () => (waveClock / (waveSeconds * 1000)) * (waveLoud.length - 1);
+const waveMoved = () => (waveClock / (waveSeconds * 1000)) * (waveBars.length - 1);
 
-// Moves the waveform on by the time that passed, and gives the newest bar this loudness
-function addLoudness(loudest) {
+// Moves the waveform on by the time that passed, and gives the newest bar this height
+function addBar(height) {
     const before = Math.floor(waveMoved());
     const now = performance.now();
     waveClock += Math.min(now - waveTime, WAVE_BREAK);
     waveTime = now;
     for (let i = Math.floor(waveMoved()) - before; i > 0; i--) {
-        waveLoud.shift();
-        waveLoud.push(loudest);
+        waveBars.shift();
+        waveBars.push(height);
     }
-    waveLoud.push(Math.max(waveLoud.pop(), loudest));
+    waveBars.push(Math.max(waveBars.pop(), height));
 }
 
-// Draws the waveform: the newest bar on the right, and one as loud as `high` fills the height
-function drawWaveform(high) {
-    const last = waveLoud.length - 1;
-    const bars = waveLoud.map((loud, i) => {
+// Draws the waveform: the newest bar on the right
+function drawWaveform() {
+    const last = waveBars.length - 1;
+    const bars = waveBars.map((height, i) => {
         const x = WAVE_POINTS - 1 - ((last - i + (waveMoved() % 1)) / last) * (WAVE_POINTS - 1);
-        const height = loud / Math.max(high, WAVE_QUIET);
         // from the middle both ways (-1 is the top, 1 the bottom), or from the bottom up
         const [top, bottom] = waveMirror ? [-height, height] : [1 - 2 * height, 1];
         return { x: x.toFixed(2), top: top.toFixed(3), bottom: bottom.toFixed(3) };
@@ -689,6 +691,18 @@ function showWave(points) {
         resetWave();
     }
     applyWave(waveSample ? sampleWave() : points);
+}
+
+// Until the live connection is open, which can take Firefox half a minute after the app restarts
+function updateWave() {
+    if (!useWave) return;
+    if (window.__previewPaused) return;
+    if (socketOpen) return;
+
+    fetch(`${API}/wave`)
+        .then(response => response.json())
+        .then(data => showWave(data.wave))
+        .catch(() => {}); // ignore errors while the server restarts
 }
 
 // ============================================================
@@ -918,6 +932,7 @@ function start() {
     setInterval(updateNowPlaying, NOWPLAYING_POLL_MS);
     setInterval(tickProgressBar, PROGRESS_TICK_MS);
     setInterval(updateSpectrum, SPECTRUM_POLL_MS);
+    setInterval(updateWave, SPECTRUM_POLL_MS);
     updateNowPlaying();
     connectSocket();
     // Tell the gallery (if this is a preview) that the theme is applied

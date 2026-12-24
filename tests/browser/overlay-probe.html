@@ -382,6 +382,12 @@
                         f.contentWindow.__socketUrls.map(url => url.split("/ws")[1] || "nothing").join(" then ");
                     soundWave.push(`asks for ${asks(wf)}, default: ${asks(frames.never)}`);
 
+                    // no live connection yet (the stub never opens one): it asks the app for the wave instead
+                    for (let i = 0; i < 40 && !ww.__answerWave; i++) await sleep(50);
+                    ww.__answerWave?.(new Array(256).fill(0.2));
+                    await sleep(50);
+                    const others = frames.never.contentWindow.__answerWave ? "asks too" : "doesn't ask";
+                    soundWave.push(`without a connection ${highest()}, default ${others}`);
                     const sample = await open("theme=test-wave&preview=1");
                     const samplePath = sample.contentDocument.querySelector("#wave path");
                     const drawn = data => {
@@ -415,9 +421,12 @@
                         fw.applyParts();
                     };
                     fw.applyNowPlaying(song);
-                    hear(0, 1);
-                    for (const loud of [0.05, 0.1, 0.025]) for (let i = 0; i < 4; i++) hear(loud, 25);
+                    hear(0, 12);
+                    for (let i = 0; i < 4; i++) hear(0.05, 25);
+                    for (let i = 0; i < 8; i++) hear(0.025, 25);
                     waveform.push(tops());
+                    for (let i = 0; i < 4; i++) hear(0.5, 25);
+                    waveform.push(`then loud ${tops()}`);
                     for (let i = 0; i < 4; i++) hear(0, 25);
                     waveform.push(`a moment later ${tops()}`);
                     hear(0, 60000);

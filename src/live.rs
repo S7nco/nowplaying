@@ -81,13 +81,18 @@ fn levels_json(levels: &audio::Levels) -> Value {
     json!({ "levels": round(&levels.bands), "wide": round(&levels.wide) })
 }
 
+/// GET /wave: the latest sound wave as JSON (fallback for /ws)
+pub(crate) async fn wave(State(state): State<AppState>) -> Json<Value> {
+    Json(wave_json(&state.bands.lock().unwrap().wave))
+}
+
 /// The sound wave as the overlay reads it. More decimals than the levels, as quiet music has a small wave
-fn wave_json(wave: &[f32]) -> String {
+fn wave_json(wave: &[f32]) -> Value {
     let points: Vec<f64> = wave
         .iter()
         .map(|x| ((*x as f64) * 10000.0).round() / 10000.0)
         .collect();
-    json!({ "type": "wave", "wave": points }).to_string()
+    json!({ "type": "wave", "wave": points })
 }
 
 // =============================================================================
@@ -242,7 +247,7 @@ pub(crate) fn start_broadcasters(state: AppState) {
             if wave_tx.receiver_count() == 0 {
                 continue;
             }
-            let _ = wave_tx.send(wave_json(&bands.lock().unwrap().wave));
+            let _ = wave_tx.send(wave_json(&bands.lock().unwrap().wave).to_string());
         }
     });
 }
