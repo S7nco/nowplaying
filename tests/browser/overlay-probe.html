@@ -389,6 +389,9 @@
                         return /[1-9]/.test(samplePath.getAttribute("d").replace(/\d+,/g, "")) ? "moves" : "flat";
                     };
                     soundWave.push(`sample song ${drawn(nothing)}, real song ${drawn(song)}`);
+                    sample.contentWindow.showWave(new Array(256).fill(0.05));
+                    const first = Number(samplePath.getAttribute("d").match(/^M0,(-?[\d.]+)/)[1]);
+                    soundWave.push(`quiet music right after it ${Math.abs(first).toFixed(2)}`);
                     sample.remove();
                 }
                 wf.remove();

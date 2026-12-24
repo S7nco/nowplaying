@@ -588,13 +588,17 @@ function updateSpectrum() {
 // Sound wave (themes turn it on with #wave { display: block })
 // ============================================================
 
-// Draws the wave: 256 points, from -1 to 1. How loud it is depends on the player's volume, so the loudest moment of
-// the last seconds fills the height
+// Draws the wave: 256 points, from -1 to 1. One as loud as `high` fills the height
+function drawWave(points, high) {
+    const scale = -1 / Math.max(high, WAVE_QUIET); // minus, because in a picture up is less
+    wavePath.setAttribute("d", "M" + points.map((point, i) => `${i},${(point * scale).toFixed(3)}`).join("L"));
+}
+
+// How loud the sound is depends on the player's volume, so the loudest moment of the last seconds fills the height
 function applyWave(points) {
     const loudest = Math.max(...points.map(Math.abs));
     waveHigh = Math.max(loudest, waveHigh * WAVE_KEEP);
-    const scale = -1 / Math.max(waveHigh, WAVE_QUIET); // minus, because in a picture up is less
-    wavePath.setAttribute("d", "M" + points.map((point, i) => `${i},${(point * scale).toFixed(3)}`).join("L"));
+    drawWave(points, waveHigh);
 }
 
 // A made-up wave for the sample song: three notes together, on the same beat as sampleSpectrum
@@ -608,9 +612,11 @@ function sampleWave() {
     });
 }
 
-// The wave the app sent, or a made-up one while a preview shows the sample song
+// The wave the app sent, or a made-up one while a preview shows the sample song. That one doesn't count as a loud
+// moment, or real music would start out as a flat line
 function showWave(points) {
-    applyWave(sampleShown() ? sampleWave() : points);
+    if (sampleShown()) drawWave(sampleWave(), 1);
+    else applyWave(points);
 }
 
 // ============================================================

@@ -19,6 +19,10 @@ const SAMPLE_RATE: f32 = 48000.0;
 // The sound wave, for themes that draw it as a line: the last 1/47 of a second, in 256 points
 const WAVE_SIZE: usize = 1024;
 const WAVE_POINTS: usize = 256;
+// A new picture of the wave every 30 ms. It's searched for in the last 85 ms, where it looks most like the one before
+const WAVE_STEP: usize = 1440;
+const WAVE_LOOK: usize = 4096;
+const WAVE_STEADY: f32 = 0.6; // how much of the picture before stays in the new one, so the line glides
 
 /// The latest levels, 0 to 1: 8 bands for the usual equalizer, and 64 for themes with more bars.
 /// `wave` is the sound wave itself, -1 to 1
@@ -142,6 +146,7 @@ fn capture_loop(pid: u32, index: usize, bands: &Bands) -> Result<(), Box<dyn Err
     // the latest samples (up to the longer FFT's size), and how many came since the last analysis
     let mut mono: Vec<f32> = Vec::new();
     let mut fresh = 0;
+    let mut wave_fresh = 0; // the same for the sound wave
     let mut last_player_check = Instant::now();
     let mut last_process_check = Instant::now();
 
@@ -156,12 +161,16 @@ fn capture_loop(pid: u32, index: usize, bands: &Bands) -> Result<(), Box<dyn Err
             let r = f32::from_le_bytes([frame[4], frame[5], frame[6], frame[7]]);
             mono.push((l + r) / 2.0);
             fresh += 1;
+            wave_fresh += 1;
         }
         queue.clear();
 
-        // The sound wave: every time (about 100 times a second), so an overlay always gets the newest
-        if let Some(start) = mono.len().checked_sub(WAVE_SIZE * 2) {
-            bands.lock().unwrap().wave = wave(&mono[start..]);
+        // The sound wave: about as often as the overlays get it (every 33 ms)
+        if wave_fresh >= WAVE_STEP && mono.len() >= WAVE_LOOK {
+            let last = bands.lock().unwrap().wave.clone();
+            let next = wave(&mono[mono.len() - WAVE_LOOK..], &last);
+            bands.lock().unwrap().wave = next;
+            wave_fresh = 0;
         }
 
         // Enough new samples: analyse the latest ones (as often as before: every 4096 samples, ~85 ms)
@@ -214,17 +223,24 @@ fn capture_loop(pid: u32, index: usize, bands: &Bands) -> Result<(), Box<dyn Err
     }
 }
 
-/// The sound wave as WAVE_POINTS heights. `samples` are the latest WAVE_SIZE * 2.
-/// It starts where the sound rises through the middle, so a steady note stands still instead of jumping around
-fn wave(samples: &[f32]) -> Vec<f32> {
-    let last = samples.len() - WAVE_SIZE; // the newest place with enough samples after it
-    let start = (1..=last)
-        .rev()
-        .find(|&i| samples[i - 1] < 0.0 && samples[i] >= 0.0)
-        .unwrap_or(last);
-    samples[start..start + WAVE_SIZE]
+/// The sound wave as WAVE_POINTS heights. `samples` are the latest WAVE_LOOK, `last` is the wave before.
+/// It takes the part that looks most like the one before, so the line changes shape instead of jumping around
+fn wave(samples: &[f32], last: &[f32]) -> Vec<f32> {
+    let points: Vec<f32> = samples
         .chunks(WAVE_SIZE / WAVE_POINTS)
         .map(|few| few.iter().sum::<f32>() / few.len() as f32)
+        .collect();
+    let times = |a: &[f32], b: &[f32]| a.iter().zip(b).map(|(x, y)| x * y).sum::<f32>();
+    // every second place is close enough, and half the work. When all are alike (silence), the newest wins
+    let (_, best) = points
+        .windows(WAVE_POINTS)
+        .step_by(2)
+        .map(|part| (times(part, last) / (times(part, part) + 1e-9).sqrt(), part))
+        .max_by(|(a, _), (b, _)| a.total_cmp(b))
+        .expect("WAVE_LOOK is longer than one wave");
+    last.iter()
+        .zip(best)
+        .map(|(was, now)| was * WAVE_STEADY + now * (1.0 - WAVE_STEADY))
         .collect()
 }
 
@@ -415,27 +431,62 @@ mod tests {
         );
     }
 
+    // the waves drawn while this sound plays, one every WAVE_STEP
+    fn waves(sound: &[f32]) -> Vec<Vec<f32>> {
+        let mut last = Levels::silent().wave;
+        (WAVE_LOOK..=sound.len())
+            .step_by(WAVE_STEP)
+            .map(|end| {
+                last = wave(&sound[end - WAVE_LOOK..end], &last);
+                last.clone()
+            })
+            .collect()
+    }
+
+    // how much the wave changes from one picture to the next: 0 stands still, 1.4 has nothing in common
+    fn change(waves: &[Vec<f32>]) -> f32 {
+        let size = |v: &[f32]| v.iter().map(|x| x * x).sum::<f32>().sqrt();
+        let steps = waves.windows(2).map(|two| {
+            let gap: Vec<f32> = two[0].iter().zip(&two[1]).map(|(a, b)| a - b).collect();
+            size(&gap) / size(&two[1])
+        });
+        steps.sum::<f32>() / (waves.len() - 1) as f32
+    }
+
     #[test]
     fn a_steady_note_stands_still_in_the_wave() {
-        let sound = tone(200.0, 0.5, WAVE_SIZE * 4);
-        let first = wave(&sound[..WAVE_SIZE * 2]);
-        assert_eq!(first.len(), WAVE_POINTS);
-        // it starts in the middle, going up, and is as high as the sound
-        assert!(first[0].abs() < 0.05 && first[1] > first[0], "{first:?}");
-        let highest = first.iter().copied().fold(0.0, f32::max);
-        assert!((highest - 0.5).abs() < 0.01, "{highest}");
-        // the same picture whenever it's taken
-        for later in [100, 333, 1024] {
-            let next = wave(&sound[later..later + WAVE_SIZE * 2]);
-            for (a, b) in first.iter().zip(&next) {
-                assert!((a - b).abs() < 0.05, "{later} samples later: {a} and {b}");
-            }
-        }
+        let all = waves(&tone(200.0, 0.5, 48000));
+        let settled = &all[10..];
+        assert!(change(settled) < 0.05, "{}", change(settled));
+        // all of its points, and as high as the sound
+        assert_eq!(settled[0].len(), WAVE_POINTS);
+        let highest = settled[0].iter().copied().fold(0.0, f32::max);
+        assert!((highest - 0.5).abs() < 0.02, "{highest}");
+    }
+
+    // starting each picture where the sound rises through the middle made the line jump with real music
+    #[test]
+    fn several_notes_at_once_do_not_make_the_wave_jump() {
+        let sound: Vec<f32> = tone(98.0, 0.2, 48000)
+            .iter()
+            .zip(tone(311.0, 0.2, 48000))
+            .zip(tone(523.0, 0.2, 48000))
+            .map(|((a, b), c)| a + b + c)
+            .collect();
+        let change = change(&waves(&sound)[10..]);
+        assert!(change < 0.4, "{change}");
     }
 
     #[test]
     fn silence_is_a_flat_wave() {
-        assert_eq!(wave(&[0.0; WAVE_SIZE * 2]), Levels::silent().wave);
+        let flat = Levels::silent().wave;
+        assert_eq!(wave(&[0.0; WAVE_LOOK], &flat), flat);
+        // and the line comes to rest when the music stops
+        let mut last = waves(&tone(200.0, 0.5, 48000)).pop().unwrap();
+        for _ in 0..30 {
+            last = wave(&[0.0; WAVE_LOOK], &last);
+        }
+        assert!(last.iter().all(|x| x.abs() < 0.0001), "{last:?}");
     }
 
     #[test]
