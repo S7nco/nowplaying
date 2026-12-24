@@ -1,0 +1,85 @@
+/* Oscilloscope: the sound wave as a glowing line on an old green screen, with the song above and the times below */
+@font-face {
+    font-family: "VT323";
+    src: url("/fonts/VT323/VT323-Regular.ttf") format("truetype");
+    font-display: swap;
+}
+
+:root {
+    --font: "VT323", "Courier New", monospace;
+    --accent: #5dff8f;
+    --text: var(--accent);
+    --text-shadow: 0 0 6px var(--glow);
+
+    --panel-bg: radial-gradient(ellipse at center, #0d2a18, #040c07 80%);
+    --border: 2px solid #24452f;
+    --radius: 14px;
+    --padding: 10px 16px;
+
+    --wave-height: 96px;
+    --wave-width: 2.5px;
+    --time-size: 20px;
+
+    --glow: rgba(93, 255, 143, 0.6); /* the glow around the line and the text */
+    --grid: rgba(93, 255, 143, 0.13); /* the lines of the screen's grid */
+}
+
+/* its own layer, so the grid below can go behind the text but not behind the panel */
+#overlay {
+    isolation: isolate;
+    align-items: flex-start;
+}
+
+#artwork,
+#title,
+#artist,
+#album,
+#progress {
+    display: none;
+}
+
+/* "Title - Artist" on one line */
+#line {
+    display: block;
+    margin: 0;
+    font-size: 26px;
+    font-weight: 400;
+    line-height: 1;
+}
+
+/* the grid: 10 squares wide and 6 high, with a brighter line through the middle, where the wave rests */
+#overlay::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border-radius: inherit;
+    background:
+        linear-gradient(var(--grid), var(--grid)) center / 100% 1px no-repeat,
+        repeating-linear-gradient(to right, transparent 0 calc(10% - 1px), var(--grid) calc(10% - 1px) 10%),
+        repeating-linear-gradient(
+            to bottom,
+            transparent 0 calc(100% / 6 - 1px),
+            var(--grid) calc(100% / 6 - 1px) calc(100% / 6)
+        );
+}
+
+/* the wave, from edge to edge in the middle of the screen */
+#wave {
+    display: block;
+    position: absolute;
+    left: 0;
+    top: calc(50% - var(--wave-height) / 2);
+    filter: drop-shadow(0 0 3px var(--glow)) drop-shadow(0 0 10px var(--glow));
+}
+
+/* the times, in the bottom corners */
+#time {
+    display: flex;
+    justify-content: space-between;
+    position: absolute;
+    left: 16px;
+    right: 16px;
+    bottom: 8px;
+    line-height: 1;
+}
