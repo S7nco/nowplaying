@@ -254,6 +254,7 @@
             // paused: test-paused hides after its second, but not in a preview, and a theme without the setting never does
             const whenPaused = [];
             const leftOut = [];
+            const sampleSong = [];
             if (part === 1) {
                 const frames = {
                     hides: await open("theme=test-paused"),
@@ -316,6 +317,35 @@
                 await send("app back", song, "1");
                 whenPaused.push(state());
 
+                // the sample song in a preview: its bar goes on when the app says "nothing playing" again, and starts over
+                // at the end. The equalizer moves by itself, until a real song plays
+                const eq = await open("theme=eq&preview=1");
+                const w = eq.contentWindow;
+                const start = Date.now();
+                const sampleAt = seconds => {
+                    w.Date.now = () => start + seconds * 1000;
+                    w.applyNowPlaying(nothing);
+                    w.tickProgressBar();
+                    return Math.round(parseFloat(eq.contentDocument.getElementById("progress-bar").style.width));
+                };
+                const bars = () =>
+                    [...eq.contentDocument.querySelectorAll("#eq span")].map(b =>
+                        Number(b.style.getPropertyValue("--level")),
+                    );
+                sampleSong.push(`bar at ${[0, 10, 20, 140].map(sampleAt).join(" ")}`);
+                w.Date.now = Date.now;
+                w.applyNowPlaying(nothing);
+                const seen = new Set();
+                for (let i = 0; i < 100 && seen.size < 5; i++) {
+                    if (bars().every(level => level > 0)) seen.add(bars().join());
+                    await sleep(50);
+                }
+                sampleSong.push(seen.size < 5 ? `bars don't move: ${bars().join(" ")}` : "bars move");
+                w.applyNowPlaying(song);
+                for (let i = 0; i < 100 && Math.max(...bars()) > 0; i++) await sleep(50);
+                sampleSong.push(`real song: ${Math.max(...bars())}`);
+                eq.remove();
+
                 // each level alone, spread over 1 to 256 bars: the ones that light no bar at all
                 const { spread } = frames.never.contentWindow;
                 for (const size of spread ? [8, 64] : []) {
@@ -358,6 +388,7 @@
                     barsShown,
                     whenPaused,
                     leftOut,
+                    sampleSong,
                     themeNames: names2,
                 }),
             });

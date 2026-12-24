@@ -1216,6 +1216,7 @@
     r.eqMirror = `eq: ${layout()}`;
     choose("eqMirror", "select", "1");
     const rising = [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8];
+    frame().contentWindow.stopWithoutApp(); // the sample song's bars back to 0
     frame().contentWindow.applySpectrum(rising, new Array(64).fill(0));
     const heights = [...frame().contentDocument.querySelectorAll("#eq span")].map(s =>
         s.style.getPropertyValue("--level"),

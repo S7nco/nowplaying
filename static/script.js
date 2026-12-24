@@ -362,8 +362,15 @@ function updateArtwork(data) {
     }
 }
 
+// Whether this is a preview showing the sample song
+const sampleShown = () => lastData?.artwork === SAMPLE_COVER;
+
 function applyNowPlaying(data) {
-    if (!data.title && PREVIEW) data = SAMPLE;
+    if (!data.title && PREVIEW) {
+        // the app says "nothing playing" every 10 seconds: the sample goes on from where it is, and starts over at its end
+        const position = sampleShown() ? estimatedPosition() % SAMPLE.duration : SAMPLE.position;
+        data = { ...SAMPLE, position };
+    }
     lastData = data;
     setMarquee("title", data.title);
     setMarquee("artist", data.artist);
@@ -533,6 +540,25 @@ function applySpectrum(levels, wide = []) {
     updateRing();
 }
 
+// Made-up levels for the sample song: a beat in the bass, and slow waves over all of it
+function sampleSpectrum() {
+    const t = Date.now() / 1000;
+    const beat = 1 - ((t * 2) % 1); // twice a second, from 1 down to 0
+    // x: 0 for the lowest note, 1 for the highest
+    const level = x => {
+        const wave = 0.5 + 0.5 * Math.sin(t * 1.7 + x * 9) * Math.sin(t * 2.3 - x * 5);
+        return 0.2 + 0.4 * wave * (1 - 0.4 * x) + 0.35 * beat * (1 - x) ** 2;
+    };
+    const bars = count => Array.from({ length: count }, (_, i) => level(i / (count - 1)));
+    return { levels: bars(8), wide: bars(64) };
+}
+
+// The levels the app sent, or made-up ones while a preview shows the sample song
+function showSpectrum(data) {
+    const { levels, wide } = sampleShown() ? sampleSpectrum() : data;
+    applySpectrum(levels, wide);
+}
+
 function updateSpectrum() {
     // skip the request if the theme doesn't include the equalizer
     if (!useSpectrum) return;
@@ -541,7 +567,7 @@ function updateSpectrum() {
 
     fetch(`${API}/spectrum`)
         .then(response => response.json())
-        .then(data => applySpectrum(data.levels, data.wide))
+        .then(showSpectrum)
         .catch(() => {}); // ignore errors while the server restarts
 }
 
@@ -559,7 +585,7 @@ function connectSocket() {
         if (msg.type === "nowplaying") {
             applyNowPlaying(msg.data);
         } else if (msg.type === "spectrum" && !window.__previewPaused) {
-            applySpectrum(msg.levels, msg.wide);
+            showSpectrum(msg);
         }
     };
     socket.onclose = () => {
