@@ -138,6 +138,7 @@ function readTags(frame) {
     const tags = [];
     if (setting("--popup") === "1") tags.push("popup");
     if (shown("eq")) tags.push("equalizer");
+    if (shown("wave")) tags.push("sound wave");
     if (setting("--spectrum") === "1" || setting("--ring-bars")) tags.push("music reactive");
     if (shown("artwork")) tags.push("cover");
     if (shown("progress")) tags.push("progress bar");

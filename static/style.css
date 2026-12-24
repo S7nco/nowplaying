@@ -208,6 +208,7 @@ body[data-away="start"] {
 
 /* ---------- Optional parts (hidden until a theme turns them on) ---------- */
 #eq,
+#wave,
 #label,
 #station,
 #line,
@@ -225,7 +226,8 @@ body[data-away="start"] {
 #overlay[data-hide~="album"] #album,
 #overlay[data-hide~="bar"] #progress,
 #overlay[data-hide~="time"] #time,
-#overlay[data-hide~="eq"] #eq {
+#overlay[data-hide~="eq"] #eq,
+#overlay[data-hide~="wave"] #wave {
     display: none !important;
 }
 
@@ -233,7 +235,8 @@ body[data-away="start"] {
 #overlay[data-show~="title"] #title,
 #overlay[data-show~="artist"] #artist,
 #overlay[data-show~="album"] #album,
-#overlay[data-show~="bar"] #progress {
+#overlay[data-show~="bar"] #progress,
+#overlay[data-show~="wave"] #wave {
     display: block;
 }
 
@@ -260,6 +263,21 @@ body[data-away="start"] {
     bottom: min(var(--peak, 0) * 100%, 100% - 2px); /* never above the top */
     height: 2px;
     background: var(--eq-peak-color, var(--eq-color, var(--accent, white)));
+}
+
+/* ---------- The sound wave (themes turn it on with #wave { display: block }) ---------- */
+#wave {
+    width: 100%;
+    height: var(--wave-height, 60px);
+    overflow: visible;
+}
+
+#wave path {
+    fill: none;
+    stroke: var(--wave-color, var(--accent, white));
+    stroke-width: var(--wave-width, 2px);
+    stroke-linejoin: round;
+    vector-effect: non-scaling-stroke; /* or stretching the wave would stretch the line's thickness too */
 }
 
 /* ---------- Scrolling Text (Marquee) ---------- */

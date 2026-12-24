@@ -255,6 +255,7 @@
             const whenPaused = [];
             const leftOut = [];
             const sampleSong = [];
+            const soundWave = [];
             if (part === 1) {
                 const frames = {
                     hides: await open("theme=test-paused"),
@@ -346,6 +347,52 @@
                 sampleSong.push(`real song: ${Math.max(...bars())}`);
                 eq.remove();
 
+                // the sound wave: magnified so the loudest moment fills the height, whatever the player's volume
+                const wf = await open("theme=test-wave");
+                const ww = wf.contentWindow;
+                const path = wf.contentDocument.querySelector("#wave path");
+                if (path) {
+                    const heights = () =>
+                        path
+                            .getAttribute("d")
+                            .slice(1)
+                            .split("L")
+                            .map(p => Number(p.split(",")[1]));
+                    const highest = () => Math.max(...heights().map(Math.abs)).toFixed(2);
+                    const play = (loud, times = 1) => {
+                        for (let i = 0; i < times; i++)
+                            ww.applyWave(Array.from({ length: 256 }, (_, n) => loud * Math.sin(n / 10)));
+                        return highest();
+                    };
+                    soundWave.push(`${heights().length} points before any sound`);
+                    soundWave.push(
+                        `quiet ${play(0.05)}, then loud ${play(0.5)}, quiet again ${play(0.05)}, later ${play(0.05, 400)}`,
+                    );
+                    soundWave.push(`almost silent ${play(0.0005, 1000)}`);
+                    ww.applyWave(Array.from({ length: 256 }, (_, n) => (n === 9 ? 0.3 : 0)));
+                    soundWave.push(`up is ${heights()[9] < 0 ? "up" : "down"}, ${heights().length} points`);
+                    ww.stopWithoutApp();
+                    soundWave.push(`app closed ${highest()}`);
+                    const look = ww.getComputedStyle(path);
+                    soundWave.push(
+                        `${look.stroke} ${look.strokeWidth} ${ww.getComputedStyle(path.parentElement).height}`,
+                    );
+                    const asks = f =>
+                        f.contentWindow.__socketUrls.map(url => url.split("/ws")[1] || "nothing").join(" then ");
+                    soundWave.push(`asks for ${asks(wf)}, default: ${asks(frames.never)}`);
+
+                    const sample = await open("theme=test-wave&preview=1");
+                    const samplePath = sample.contentDocument.querySelector("#wave path");
+                    const drawn = data => {
+                        sample.contentWindow.applyNowPlaying(data);
+                        sample.contentWindow.showWave(new Array(256).fill(0));
+                        return /[1-9]/.test(samplePath.getAttribute("d").replace(/\d+,/g, "")) ? "moves" : "flat";
+                    };
+                    soundWave.push(`sample song ${drawn(nothing)}, real song ${drawn(song)}`);
+                    sample.remove();
+                }
+                wf.remove();
+
                 // each level alone, spread over 1 to 256 bars: the ones that light no bar at all
                 const { spread } = frames.never.contentWindow;
                 for (const size of spread ? [8, 64] : []) {
@@ -389,6 +436,7 @@
                     whenPaused,
                     leftOut,
                     sampleSong,
+                    soundWave,
                     themeNames: names2,
                 }),
             });

@@ -2,7 +2,8 @@
 // Now Playing Overlay
 // Sections: Settings, Page Elements, State, Theme Loading,
 //           Helpers, Progress Bar, Data Polling, Marquee Text,
-//           Equalizer, Ring of Bars, Popup mode, Start
+//           Equalizer, Sound Wave, Live Updates, Ring of Bars,
+//           Popup mode, Start
 //
 // ============================================================
 
@@ -66,6 +67,11 @@ const EQ_FALL = 0.85; // how much of its height a bar keeps at each update, for 
 const PEAK_WAIT = 8; // updates a peak marker stays up for: a bit over half a second
 const PEAK_DROP = 0.04; // how far it sinks at each update after that: from the top in about 2 seconds
 
+// Sound wave
+const WAVE_POINTS = 256; // as many as the app sends (audio.rs)
+const WAVE_KEEP = 0.99; // how much of the loudest moment is kept at each update: half of it is gone in about 2 seconds
+const WAVE_QUIET = 0.005; // sound quieter than this isn't magnified any further, or silence would show as noise
+
 // ============================================================
 // Page Elements
 // ============================================================
@@ -76,6 +82,8 @@ const artworkEl = document.getElementById("artwork");
 const stationEl = document.getElementById("station");
 const eqEl = document.getElementById("eq");
 let eqBars = [...document.querySelectorAll("#eq span")]; // 8, or as many as the theme's --eq-bars
+const waveEl = document.getElementById("wave");
+const wavePath = waveEl.querySelector("path");
 const progressEl = document.getElementById("progress-bar");
 const elapsedEl = document.getElementById("time-elapsed"); // may not exist in every theme
 const totalEl = document.getElementById("time-total"); // may not exist in every theme
@@ -106,6 +114,10 @@ let barPeaks = eqBars.map(() => ({ at: 0, wait: 0 })); // how high each marker i
 // Does this theme want audio levels? (decided once the theme has loaded)
 let useSpectrum = false;
 let energy = 0;
+
+// Does it show the sound wave? And how loud the loudest moment of the last seconds was
+let useWave = false;
+let waveHigh = 0;
 
 // Does this theme read --progress? (decided once the theme has loaded)
 let useProgress = false;
@@ -395,6 +407,7 @@ function stopWithoutApp() {
     resetPeaks();
     energy = 0;
     applySpectrum(new Array(eqLevels.length).fill(0));
+    applyWave(new Array(WAVE_POINTS).fill(0));
     hideWhenPaused();
 }
 
@@ -571,12 +584,44 @@ function updateSpectrum() {
         .catch(() => {}); // ignore errors while the server restarts
 }
 
+// ============================================================
+// Sound wave (themes turn it on with #wave { display: block })
+// ============================================================
+
+// Draws the wave: 256 points, from -1 to 1. How loud it is depends on the player's volume, so the loudest moment of
+// the last seconds fills the height
+function applyWave(points) {
+    const loudest = Math.max(...points.map(Math.abs));
+    waveHigh = Math.max(loudest, waveHigh * WAVE_KEEP);
+    const scale = -1 / Math.max(waveHigh, WAVE_QUIET); // minus, because in a picture up is less
+    wavePath.setAttribute("d", "M" + points.map((point, i) => `${i},${(point * scale).toFixed(3)}`).join("L"));
+}
+
+// A made-up wave for the sample song: three notes together, on the same beat as sampleSpectrum
+function sampleWave() {
+    const t = Date.now() / 1000;
+    const beat = 1 - ((t * 2) % 1);
+    return Array.from({ length: WAVE_POINTS }, (_, i) => {
+        const x = (i / WAVE_POINTS) * 2 * Math.PI;
+        const notes = 0.5 * Math.sin(x * 3) + 0.3 * Math.sin(x * 7 + t * 3) + 0.2 * Math.sin(x * 13 - t * 5);
+        return notes * (0.4 + 0.6 * beat);
+    });
+}
+
+// The wave the app sent, or a made-up one while a preview shows the sample song
+function showWave(points) {
+    applyWave(sampleShown() ? sampleWave() : points);
+}
+
+// ============================================================
+// Live updates from the app
+// ============================================================
 let socket = null;
 let socketOpen = false;
 
 function connectSocket() {
-    const url = API.replace(/^http/, "ws") + "/ws" + (useSpectrum ? "?spectrum=1" : "");
-    socket = new WebSocket(url);
+    const asks = [useSpectrum && "spectrum=1", useWave && "wave=1"].filter(Boolean).join("&");
+    socket = new WebSocket(API.replace(/^http/, "ws") + "/ws" + (asks && "?" + asks));
     socket.onopen = () => {
         socketOpen = true;
     };
@@ -586,6 +631,8 @@ function connectSocket() {
             applyNowPlaying(msg.data);
         } else if (msg.type === "spectrum" && !window.__previewPaused) {
             showSpectrum(msg);
+        } else if (msg.type === "wave" && !window.__previewPaused) {
+            showWave(msg.wave);
         }
     };
     socket.onclose = () => {
@@ -737,6 +784,7 @@ const PARTS = {
     bar: "progress",
     time: "time",
     eq: "eq",
+    wave: "wave",
 };
 
 // Lists the switched parts in data-show and data-hide, for style.css. "Show" is only for a part the theme hides,
@@ -765,6 +813,12 @@ function applyParts() {
     if (!useSpectrum && (getComputedStyle(eqEl).display !== "none" || cssSetting("--spectrum") === "1")) {
         useSpectrum = true;
         buildRing();
+        socket?.close();
+    }
+
+    // the same for the sound wave
+    if (!useWave && getComputedStyle(waveEl).display !== "none") {
+        useWave = true;
         socket?.close();
     }
 }

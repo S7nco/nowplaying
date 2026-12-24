@@ -1,0 +1,10 @@
+/* Test theme: the sound wave as a thick red line */
+:root {
+    --wave-color: #ff0000;
+    --wave-width: 5px;
+    --wave-height: 50px;
+}
+
+#wave {
+    display: block;
+}
