@@ -56,6 +56,9 @@
     --preview-focus: #b9cdf5;
     /* keyboard focus ring on the page */
     --focus: #b9cdf5;
+    /* sliders: the filled part, and the rest */
+    --slider: #6b8bd0;
+    --slider-track: #3a4052;
 }
 
 /* light mode: picked on the Settings page, or Auto on a PC set to light (common.js sets data-look) */
@@ -91,6 +94,8 @@
     --strong-text: #000;
     --well: #e9ecf2;
     --focus: #1f6feb;
+    --slider: #4d6aa8;
+    --slider-track: #c4c9d6;
 }
 
 /* black mode: dark mode with a true black page and dimmer panels, so an OLED screen keeps most pixels off */
@@ -215,8 +220,37 @@ input[type="search"] {
     font: inherit;
 }
 
+/* Edge and OBS: with a fill this bright, they draw the rest of the slider dark in dark mode */
 input[type="range"] {
-    accent-color: var(--accent-line);
+    accent-color: var(--slider);
+}
+
+/* Firefox always draws the rest almost white, so its sliders are drawn here */
+@supports selector(::-moz-range-track) {
+    input[type="range"] {
+        appearance: none;
+        background: none;
+    }
+
+    input[type="range"]::-moz-range-track {
+        height: 6px;
+        border-radius: 3px;
+        background: var(--slider-track);
+    }
+
+    input[type="range"]::-moz-range-progress {
+        height: 6px;
+        border-radius: 3px;
+        background: var(--slider);
+    }
+
+    input[type="range"]::-moz-range-thumb {
+        height: 16px;
+        width: 16px;
+        border: 0;
+        border-radius: 50%;
+        background: var(--slider);
+    }
 }
 
 .chip {

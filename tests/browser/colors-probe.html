@@ -32,6 +32,7 @@
             <span class="status bad" data-name="settings error">Couldn't save</span>
             <span class="badge on" data-name="In your list badge">In your list</span>
             <div class="notice" data-name="warning box">Restart Now Playing to use the new port.</div>
+            <input type="range" />
             <div class="bars"><span data-name="equalizer bar" data-graphic style="height: 50px"></span></div>
         </div>
         <dialog id="ask" open>
@@ -92,6 +93,11 @@
                         const ratio = Math.round(contrast(front, back) * 10) / 10;
                         if (ratio < (graphic || icon ? 3 : 4.5)) result.low.push(`${el.dataset.name} ${ratio}`);
                     }
+                    // Edge draws the rest of a slider almost white in dark mode, unless the filled part stands out on dark gray
+                    const track = result.look === "light" ? [239, 239, 239] : [59, 59, 59];
+                    const slider = parse(getComputedStyle(document.querySelector("input[type=range]")).accentColor);
+                    const stands = Math.round(contrast(slider, track) * 10) / 10;
+                    if (stands < 3) result.low.push(`slider ${stands}`);
                 } catch (e) {
                     result.error = String(e);
                 }
