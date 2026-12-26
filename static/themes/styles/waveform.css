@@ -48,6 +48,10 @@
     display: block;
     grid-column: 2;
     align-self: center;
+    /* room for the round ends of the bars, or the fade below would cut them off */
+    box-sizing: border-box;
+    height: calc(var(--wave-height) + var(--wave-width));
+    padding: calc(var(--wave-width) / 2);
     /* the oldest bars fade away on the left */
     mask-image: linear-gradient(to right, transparent, black 15%);
 }

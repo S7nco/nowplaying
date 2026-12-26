@@ -120,6 +120,8 @@ let energy = 0;
 // Does it show the sound wave? And how loud the loudest moment of the last seconds was
 let useWave = false;
 let waveHigh = 0;
+let waveSteady = 0; // --wave-steady: how much of the last picture stays in the next one, so the line is calmer
+let waveShown = new Array(WAVE_POINTS).fill(0); // the points as last drawn
 
 // A waveform (--wave-seconds) shows how loud the last seconds were, instead of the wave itself
 let waveSeconds = 0; // 0: the wave itself
@@ -608,6 +610,7 @@ function drawWave(points, high) {
 
 // How loud the sound is depends on the player's volume, so the loudest moment of the last seconds fills the height
 function applyWave(points) {
+    if (!waveSeconds) points = steadyWave(points);
     const loudest = Math.max(...points.map(Math.abs));
     waveHigh = Math.max(loudest, waveHigh * WAVE_KEEP);
     if (waveSeconds) {
@@ -619,14 +622,22 @@ function applyWave(points) {
     }
 }
 
+// The new points, mixed with the last picture
+function steadyWave(points) {
+    waveShown = waveShown.map((was, i) => was * waveSteady + points[i] * (1 - waveSteady));
+    return waveShown;
+}
+
 // Forgets how loud it was
 function resetWave() {
     waveHigh = 0;
     waveBars.fill(0);
+    waveShown.fill(0);
 }
 
-// Reads the theme's waveform settings, and starts over when the number of bars changed
+// Reads the theme's wave settings, and starts the waveform over when the number of bars changed
 function buildWave() {
+    waveSteady = cssNumber("--wave-steady", 0, 0, 0.95);
     waveSeconds = cssNumber("--wave-seconds", 0, 1, 60);
     waveMirror = cssSetting("--wave-mirror") !== "0";
     const count = Math.round(cssNumber("--wave-bars", WAVE_BARS, 0, WAVE_POINTS));

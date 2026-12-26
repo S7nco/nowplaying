@@ -18,6 +18,7 @@
 
     --wave-height: 96px;
     --wave-width: 2.5px;
+    --wave-steady: 0.8; /* up to 0.95: higher is calmer, but follows the music later */
     --time-size: 20px;
 
     --glow: rgba(93, 255, 143, 0.6); /* the glow around the line and the text */

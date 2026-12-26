@@ -382,6 +382,23 @@
                         f.contentWindow.__socketUrls.map(url => url.split("/ws")[1] || "nothing").join(" then ");
                     soundWave.push(`asks for ${asks(wf)}, default: ${asks(frames.never)}`);
 
+                    // --wave-steady: a sudden change comes in step by step, and it still fills the height
+                    const steps = steady => {
+                        ww.document.documentElement.style.setProperty("--wave-steady", steady);
+                        ww.applyParts();
+                        ww.resetWave();
+                        for (let i = 0; i < 99; i++) ww.applyWave(new Array(256).fill(0.1));
+                        return [1, 2, 3].map(() => {
+                            ww.applyWave(new Array(256).fill(-0.1));
+                            return -heights()[0];
+                        });
+                    };
+                    soundWave.push(
+                        `steady 0: ${steps("0").join(" ")}, 0.5: ${steps("0.5").join(" ")}, 2: ${steps("2").join(" ")}`,
+                    );
+                    ww.document.documentElement.style.removeProperty("--wave-steady");
+                    ww.applyParts();
+
                     // no live connection yet (the stub never opens one): it asks the app for the wave instead
                     for (let i = 0; i < 40 && !ww.__answerWave; i++) await sleep(50);
                     ww.__answerWave?.(new Array(256).fill(0.2));
