@@ -40,7 +40,7 @@ const eqColor = doc => {
     const bar = doc.querySelector("#eq span");
     const colorsOf = part => {
         const cs = doc.defaultView.getComputedStyle(bar, part);
-        return `${cs.backgroundImage} ${cs.backgroundColor}`.match(new RegExp(COLOR, "g")) ?? []; // COLOR is in editor.js
+        return `${cs.backgroundImage} ${cs.backgroundColor}`.match(new RegExp(COLOR, "g")) ?? []; // COLOR is in editor-values.js
     };
     const painted = ["::after", "::before", null].flatMap(colorsOf).find(color => readColor(color).alpha);
     // read from a hidden box, which turns any kind of color into a plain one
@@ -497,7 +497,7 @@ const CONTROLS = [
         type: "fill",
         about: "The panel behind the cover and text",
         vars: ["--panel-bg"],
-        read: doc => panelFill(doc), // panelFill is in editor.js, which loads after this file
+        read: doc => panelFill(doc), // panelFill is in editor-values.js, which loads after this file
     },
     {
         id: "radius",
