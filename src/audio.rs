@@ -159,7 +159,7 @@ fn capture_loop(pid: u32, index: usize, bands: &Bands) -> Result<(), Box<dyn Err
         for frame in queue.make_contiguous().as_chunks::<8>().0 {
             let l = f32::from_le_bytes([frame[0], frame[1], frame[2], frame[3]]);
             let r = f32::from_le_bytes([frame[4], frame[5], frame[6], frame[7]]);
-            mono.push((l + r) / 2.0);
+            mono.push(mix(l, r));
             fresh += 1;
             wave_fresh += 1;
         }
@@ -221,6 +221,13 @@ fn capture_loop(pid: u32, index: usize, bands: &Bands) -> Result<(), Box<dyn Err
             }
         }
     }
+}
+
+/// Left and right as one sample. One that isn't a real number counts as silence:
+/// each wave keeps part of the one before, so it would stay in there until the music pauses
+fn mix(l: f32, r: f32) -> f32 {
+    let sample = (l + r) / 2.0;
+    if sample.is_finite() { sample } else { 0.0 }
 }
 
 /// The sound wave as WAVE_POINTS heights. `samples` are the latest WAVE_LOOK, `last` is the wave before.
@@ -487,6 +494,15 @@ mod tests {
             last = wave(&[0.0; WAVE_LOOK], &last);
         }
         assert!(last.iter().all(|x| x.abs() < 0.0001), "{last:?}");
+    }
+
+    // up to 0.6.6 one such sample from the player flattened the wave until the music paused
+    #[test]
+    fn a_sample_that_is_not_a_number_counts_as_silence() {
+        assert_eq!(mix(0.25, 0.75), 0.5);
+        assert_eq!(mix(f32::NAN, 0.5), 0.0);
+        assert_eq!(mix(0.5, f32::INFINITY), 0.0);
+        assert_eq!(mix(f32::INFINITY, f32::NEG_INFINITY), 0.0);
     }
 
     #[test]
