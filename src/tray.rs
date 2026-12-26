@@ -29,6 +29,9 @@ enum Action {
     Quit,
 }
 
+/// What each menu item does, by its id. Shared with the click handler, because the favorites can change while the app runs
+type Actions = Arc<Mutex<HashMap<MenuId, Action>>>;
+
 /// The status text shared between threads: (menu line, tooltip).
 pub type Status = Arc<Mutex<(String, String)>>;
 
@@ -118,7 +121,7 @@ fn rebuild_favorites(
     open_menu: &Submenu,
     copy_menu: &Submenu,
     net_menu: Option<&Submenu>, // only when other devices can connect
-    actions: &Arc<Mutex<HashMap<MenuId, Action>>>,
+    actions: &Actions,
     items: &mut Vec<MenuItem>,
 ) {
     let installed = themes::installed();
@@ -233,6 +236,72 @@ pub fn start_status_thread() -> Status {
     shared
 }
 
+/// A menu item that does this when it's clicked
+fn action_item(text: &str, action: Action, actions: &Actions) -> MenuItem {
+    let item = MenuItem::new(text, true, None);
+    actions.lock().unwrap().insert(item.id().clone(), action);
+    item
+}
+
+fn copy_text(text: String) {
+    if let Ok(mut clipboard) = arboard::Clipboard::new() {
+        let _ = clipboard.set_text(text);
+    }
+}
+
+/// Does what a clicked menu item is for
+fn run_action(action: Action) {
+    match action {
+        Action::Open(url) => {
+            let _ = open::that(url);
+        }
+        Action::Copy(url) => copy_text(url),
+        // look up the address now, in case it changed since the app started
+        Action::CopyNetwork(theme) => match network_host() {
+            Some(host) => copy_text(overlay_url(&host, &theme)),
+            None => crate::show_message(
+                "Couldn't find this PC's network address, so nothing was copied.\n\n\
+                Check that this PC is connected to your network, then try again.",
+                true,
+            ),
+        },
+        Action::ToggleStartup => {
+            let on = !crate::startup::status().enabled;
+            if let Err(e) = crate::startup::set(on) {
+                crate::show_message(&e, true);
+            }
+        }
+        Action::Restart => match crate::settings::restart_problem() {
+            Some(problem) => {
+                crate::show_message(&format!("Now Playing didn't restart.\n\n{problem}"), true)
+            }
+            None => restart_app(),
+        },
+        Action::Quit => unsafe { PostQuitMessage(0) },
+    }
+}
+
+/// Left-click on the icon opens the Theme Gallery (right-click shows the menu)
+/// A double-click arrives as two clicks, so ignore one within a second of the last.
+fn open_on_left_click(gallery_url: String) {
+    let last_open: Mutex<Option<Instant>> = Mutex::new(None);
+    TrayIconEvent::set_event_handler(Some(move |event: TrayIconEvent| {
+        if let TrayIconEvent::Click {
+            button: MouseButton::Left,
+            button_state: MouseButtonState::Up,
+            ..
+        } = event
+        {
+            let mut last = last_open.lock().unwrap();
+            if last.is_some_and(|t| t.elapsed() < Duration::from_secs(1)) {
+                return;
+            }
+            *last = Some(Instant::now());
+            let _ = open::that(&gallery_url);
+        }
+    }));
+}
+
 /// Builds the tray icon and menu, then runs the Windows message loop forever.
 pub fn run(shared: Status) {
     // Enable dark menus
@@ -242,8 +311,7 @@ pub fn run(shared: Status) {
     let menu = Menu::new();
     let status_item = MenuItem::new("Starting...", false, None); // false = greyed out
 
-    // shared with the click handler, because the favorites can change while the app runs
-    let actions: Arc<Mutex<HashMap<MenuId, Action>>> = Arc::new(Mutex::new(HashMap::new()));
+    let actions = Actions::default();
 
     // the two favorites submenus: filled from the favorites list (picked in the gallery)
     let open_menu = Submenu::new("Open in Browser", true);
@@ -262,23 +330,11 @@ pub fn run(shared: Status) {
         &mut fav_items,
     );
 
-    // Opens the theme gallery page in the browser
-    let gallery_url = format!("http://localhost:{}/gallery.html", config::get().port);
-    let gallery = MenuItem::new("Theme Gallery", true, None);
-    actions
-        .lock()
-        .unwrap()
-        .insert(gallery.id().clone(), Action::Open(gallery_url.clone()));
-
-    // Opens the settings page in the browser
-    let settings = MenuItem::new("Settings", true, None);
-    actions.lock().unwrap().insert(
-        settings.id().clone(),
-        Action::Open(format!(
-            "http://localhost:{}/settings.html",
-            config::get().port
-        )),
-    );
+    // Pages that open in the browser
+    let page = |name: &str| format!("http://localhost:{}/{name}.html", config::get().port);
+    let gallery_url = page("gallery");
+    let gallery = action_item("Theme Gallery", Action::Open(gallery_url.clone()), &actions);
+    let settings = action_item("Settings", Action::Open(page("settings")), &actions);
 
     // Start with Windows: a checkmark that follows the registry
     let startup_item = CheckMenuItem::new(
@@ -292,34 +348,22 @@ pub fn run(shared: Status) {
         .unwrap()
         .insert(startup_item.id().clone(), Action::ToggleStartup);
 
-    let restart = MenuItem::new("Restart", true, None);
-    actions
-        .lock()
-        .unwrap()
-        .insert(restart.id().clone(), Action::Restart);
-
-    let quit = MenuItem::new("Quit", true, None);
-    actions
-        .lock()
-        .unwrap()
-        .insert(quit.id().clone(), Action::Quit);
+    let restart = action_item("Restart", Action::Restart, &actions);
+    let quit = action_item("Quit", Action::Quit, &actions);
 
     // the app's version (from Cargo.toml at build time); clicking it opens the releases page
-    let version = MenuItem::new(format!("Version {}", env!("CARGO_PKG_VERSION")), true, None);
-    actions.lock().unwrap().insert(
-        version.id().clone(),
+    let version = action_item(
+        &format!("Version {}", env!("CARGO_PKG_VERSION")),
         Action::Open(format!("{}/releases", env!("CARGO_PKG_REPOSITORY"))),
+        &actions,
     );
 
     // Opens nowplaying.log (the app runs from its own folder, so the log is there)
     let log_path = std::env::current_dir()
         .unwrap_or_default()
         .join("nowplaying.log");
-    let open_log = MenuItem::new("Open Log", true, None);
-    actions.lock().unwrap().insert(
-        open_log.id().clone(),
-        Action::Open(log_path.to_string_lossy().into_owned()),
-    );
+    let log_path = log_path.to_string_lossy().into_owned();
+    let open_log = action_item("Open Log", Action::Open(log_path), &actions);
 
     menu.append(&status_item).unwrap();
     menu.append(&PredefinedMenuItem::separator()).unwrap();
@@ -340,63 +384,11 @@ pub fn run(shared: Status) {
     let handler_actions = actions.clone();
     MenuEvent::set_event_handler(Some(Arc::new(move |event: MenuEvent| {
         let action = handler_actions.lock().unwrap().get(&event.id).cloned();
-        match action {
-            Some(Action::Open(url)) => {
-                let _ = open::that(url);
-            }
-            Some(Action::Copy(url)) => {
-                if let Ok(mut clipboard) = arboard::Clipboard::new() {
-                    let _ = clipboard.set_text(url.clone());
-                }
-            }
-            // look up the address now, in case it changed since the app started
-            Some(Action::CopyNetwork(theme)) => match network_host() {
-                Some(host) => {
-                    if let Ok(mut clipboard) = arboard::Clipboard::new() {
-                        let _ = clipboard.set_text(overlay_url(&host, &theme));
-                    }
-                }
-                None => crate::show_message(
-                    "Couldn't find this PC's network address, so nothing was copied.\n\n\
-                    Check that this PC is connected to your network, then try again.",
-                    true,
-                ),
-            },
-            Some(Action::ToggleStartup) => {
-                let on = !crate::startup::status().enabled;
-                if let Err(e) = crate::startup::set(on) {
-                    crate::show_message(&e, true);
-                }
-            }
-            Some(Action::Restart) => match crate::settings::restart_problem() {
-                Some(problem) => {
-                    crate::show_message(&format!("Now Playing didn't restart.\n\n{problem}"), true)
-                }
-                None => restart_app(),
-            },
-            Some(Action::Quit) => unsafe { PostQuitMessage(0) },
-            None => {}
+        if let Some(action) = action {
+            run_action(action);
         }
     })));
-
-    // Left-click on the icon opens the Theme Gallery (right-click shows the menu)
-    // A double-click arrives as two clicks, so ignore one within a second of the last.
-    let last_open: Mutex<Option<Instant>> = Mutex::new(None);
-    TrayIconEvent::set_event_handler(Some(move |event: TrayIconEvent| {
-        if let TrayIconEvent::Click {
-            button: MouseButton::Left,
-            button_state: MouseButtonState::Up,
-            ..
-        } = event
-        {
-            let mut last = last_open.lock().unwrap();
-            if last.is_some_and(|t| t.elapsed() < Duration::from_secs(1)) {
-                return;
-            }
-            *last = Some(Instant::now());
-            let _ = open::that(&gallery_url);
-        }
-    }));
+    open_on_left_click(gallery_url);
 
     let icon = Icon::from_path("icon.ico", Some((32, 32))).unwrap();
     let tray = TrayIconBuilder::new()
