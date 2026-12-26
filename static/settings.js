@@ -10,6 +10,8 @@ const netStatus = document.getElementById("network-status");
 const hostsEl = document.getElementById("hosts");
 const portBox = document.getElementById("port");
 const restartBox = document.getElementById("restart-box");
+const autosaveBox = document.getElementById("autosave");
+const autosaveStatus = document.getElementById("autosave-status");
 let defaults = {};
 
 // ==============================
@@ -49,6 +51,8 @@ function showState(state) {
     notice.textContent = notes.join("\n\n");
     notice.hidden = notes.length === 0;
     showNetworkState(state);
+    // don't replace a time someone is still typing
+    if (document.activeElement !== autosaveBox) autosaveBox.value = state.settings.autosave_minutes;
 }
 
 // ==============================
@@ -480,6 +484,18 @@ document.getElementById("restart").addEventListener("click", async event => {
     restarting = false;
     connectBars();
     button.disabled = false;
+});
+
+// ==============================
+// Theme Editor
+// ==============================
+
+autosaveBox.addEventListener("change", async () => {
+    const minutes = Number(autosaveBox.value);
+    const good = autosaveBox.value !== "" && Number.isInteger(minutes) && minutes >= 0 && minutes <= 60;
+    if (!good) setStatus(autosaveStatus, "The time must be a whole number from 0 to 60.", true);
+    if (good && (await save({ autosave_minutes: minutes }, autosaveStatus))) return;
+    autosaveBox.value = (await getState()).settings.autosave_minutes; // back to what's in config.toml
 });
 
 // ==============================

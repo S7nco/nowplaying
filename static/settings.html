@@ -137,6 +137,21 @@
             </section>
 
             <section class="panel">
+                <h2>Theme Editor</h2>
+                <label class="field">
+                    <span
+                        >Auto save, in minutes
+                        <small
+                            >Keeps a draft of your unsaved changes this often. 0 turns it off. Also the shortest time
+                            between two copies in File &gt; Restore.</small
+                        ></span
+                    >
+                    <input type="number" id="autosave" min="0" max="60" />
+                </label>
+                <span id="autosave-status" class="status"></span>
+            </section>
+
+            <section class="panel">
                 <h2>Startup</h2>
                 <label class="choice">
                     <input type="checkbox" id="startup" />

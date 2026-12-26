@@ -22,7 +22,7 @@ const rows = new Map(); // control id -> its row on the page
 const parts = new Map(); // the part's name -> its button at the top and the section with its settings
 let openPart = GROUPS[0]; // the part and the setting that were opened last, to show them again on the next theme
 let openSetting = "";
-let newItems = 0; // how many list items (shadow layers) were added, so each gets its own id
+let newItems = Date.now(); // counts up for each list item (shadow layer) added, so its id is new, also beside a draft's
 
 const $ = id => document.getElementById(id);
 const capital = text => text.replace(/^./, c => c.toUpperCase());
@@ -36,6 +36,7 @@ function record(before) {
     future = [];
     copied = false;
     updateButtons();
+    planDraft();
 }
 
 function goTo(state) {
@@ -45,6 +46,7 @@ function goTo(state) {
     applyAll();
     showValues();
     updateButtons();
+    planDraft();
 }
 
 function undo() {
@@ -368,6 +370,7 @@ function openTheme(name) {
     past = [];
     future = [];
     copied = true;
+    cancelDraft();
     rows.clear();
     $("controls").inert = true;
     $("output").hidden = true;
@@ -385,6 +388,7 @@ function openTheme(name) {
     const cssText = fetch(themeHref(name), { cache: "no-store" })
         .then(r => (r.ok ? r.text() : ""))
         .catch(() => "");
+    const draft = readDraft(name);
 
     if (frame && frame !== shown) frame.remove();
     const mine = (frame = el("iframe", {
@@ -399,9 +403,11 @@ function openTheme(name) {
                 // give the cover and fonts a moment, then see what the theme responds to
                 setTimeout(async () => {
                     const text = await cssText;
+                    const { minutes = 0, time, changes: kept } = await draft;
                     if (frame !== mine) return; // another theme was picked meanwhile
                     // check against the full sample, as a live stream has no progress bar to find
                     // Your own song comes back with the next update
+                    autosave = minutes;
                     win.applyNowPlaying({}); // no song, so the overlay shows its sample
                     buildControls(text);
                     shown?.remove();
@@ -409,6 +415,7 @@ function openTheme(name) {
                     mine.style.visibility = "";
                     new win.ResizeObserver(fit).observe(win.document.getElementById("overlay"));
                     fit();
+                    if (kept) offerDraft(time, kept);
                 }, 500);
             };
             if (win.overlayReady) ready();
@@ -507,6 +514,9 @@ function nameProblem(name) {
 }
 
 async function saveTheme(name, overwrite) {
+    // a draft sent now could arrive after the save, and stay
+    cancelDraft();
+    await drafting;
     const values = {};
     for (const control of controls) {
         if (!(control.id in changes)) continue;
@@ -540,6 +550,7 @@ async function saveTheme(name, overwrite) {
                 : "Couldn't reach Now Playing. Is it running?",
         );
     }
+    if (!saved) planDraft();
     return saved;
 }
 
@@ -713,6 +724,7 @@ function ask(question, okLabel, name, problem) {
     dialog.returnValue = "";
     $("askText").textContent = question;
     $("askOk").textContent = okLabel;
+    $("askCancel").textContent = "Cancel";
     const danger = okLabel === "Delete";
     $("askOk").classList.toggle("danger", danger);
     $("askOk").classList.toggle("primary", !danger);
@@ -767,7 +779,7 @@ $("saveAs").addEventListener("click", saveAs);
 $("save").addEventListener("click", save);
 $("delete").addEventListener("click", deleteTheme);
 $("rename").addEventListener("click", renameTheme);
-$("askCancel").addEventListener("click", () => $("ask").close());
+$("askCancel").addEventListener("click", () => $("ask").close("cancel")); // Esc closes it with ""
 $("export").addEventListener("click", exportTheme);
 
 // Compare: while held, the preview shows the theme without the changes

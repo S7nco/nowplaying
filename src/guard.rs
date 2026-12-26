@@ -77,11 +77,11 @@ fn this_pc_rule(path: &str, changes: bool, from_this_pc: bool) -> Option<&'stati
     if changes {
         return Some("Changes can only be made on the PC running Now Playing");
     }
-    matches!(
+    let private = matches!(
         path,
         "/settings" | "/startup" | "/players/detected" | "/backups"
-    )
-    .then_some("Settings are only available on the PC running Now Playing")
+    ) || path.starts_with("/drafts/");
+    private.then_some("Settings are only available on the PC running Now Playing")
 }
 
 fn refuse(why: &'static str) -> Response {
@@ -194,7 +194,13 @@ mod tests {
     // 0.3.4: with "Other devices" on, they could read the settings and which media apps were open
     #[test]
     fn other_devices_can_watch_but_not_read_settings_or_change_anything() {
-        for path in ["/settings", "/startup", "/players/detected", "/backups"] {
+        for path in [
+            "/settings",
+            "/startup",
+            "/players/detected",
+            "/backups",
+            "/drafts/neon",
+        ] {
             assert!(this_pc_rule(path, false, false).is_some(), "{path}");
             assert_eq!(this_pc_rule(path, false, true), None, "{path}");
         }

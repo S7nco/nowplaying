@@ -1,7 +1,7 @@
 // The editor's API, used by the theme editor
 
 use crate::theme_file::{theme_delete, theme_exists, theme_rename, theme_write};
-use crate::{backups, themes};
+use crate::{backups, drafts, themes};
 use axum::{Json, http::StatusCode, response::IntoResponse, response::Response};
 use serde::Deserialize;
 use serde_json::{Map, Value, json};
@@ -48,7 +48,12 @@ pub async fn save_theme(Json(update): Json<ThemeUpdate>) -> Response {
             .into_response();
     }
     match theme_write(&update.base, &update.new_name, &update.changes) {
-        Ok(()) => Json(json!({ "saved": update.new_name })).into_response(),
+        Ok(()) => {
+            // the work is in the theme now
+            drafts::remove(&update.base);
+            drafts::remove(&update.new_name);
+            Json(json!({ "saved": update.new_name })).into_response()
+        }
         Err(message) => (StatusCode::BAD_REQUEST, message).into_response(),
     }
 }
@@ -62,6 +67,7 @@ pub async fn delete_theme(
     }
     match theme_delete(&theme_name) {
         Ok(()) => {
+            drafts::remove(&theme_name);
             crate::favorites::set_one(&theme_name, false);
             Json(json!({ "deleted": theme_name })).into_response()
         }
@@ -121,6 +127,7 @@ pub async fn rename_theme(
     }
     match theme_rename(&theme_name, &rename.new_name) {
         Ok(()) => {
+            drafts::rename(&theme_name, &rename.new_name);
             if crate::favorites::get().contains(&theme_name) {
                 // set the old name to false, the new name to true
                 crate::favorites::set_one(&theme_name, false);
@@ -167,7 +174,10 @@ pub async fn restore_theme(
             .into_response();
     }
     match backups::restore(&theme_name, restore.time) {
-        Ok(()) => Json(json!({ "restored": theme_name })).into_response(),
+        Ok(()) => {
+            drafts::remove(&theme_name);
+            Json(json!({ "restored": theme_name })).into_response()
+        }
         Err(e) => (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()).into_response(),
     }
 }
@@ -350,6 +360,43 @@ mod tests {
         assert_eq!(a_text.unwrap(), "/* a */");
         assert_eq!(b_text.unwrap(), "/* b */");
         assert!(!c_made && !con_made);
+    }
+
+    #[test]
+    fn saving_or_deleting_a_theme_removes_its_draft() {
+        let theme = "zz-test-draft-save";
+        let path = format!("static/themes/custom/{theme}.css");
+        let run = |answer: std::pin::Pin<Box<dyn Future<Output = Response>>>| {
+            tokio::runtime::Builder::new_current_thread()
+                .build()
+                .unwrap()
+                .block_on(answer)
+                .status()
+        };
+        let draft = || {
+            let put = drafts::put_draft(axum::extract::Path(theme.into()), "{}".into());
+            assert_eq!(run(Box::pin(put)), StatusCode::NO_CONTENT);
+        };
+        let exists = || std::path::Path::new(&format!("backups/{theme}.draft.json")).exists();
+
+        std::fs::write(&path, ":root {\n}\n").unwrap();
+        draft();
+        let before = exists();
+        let saved = run(Box::pin(save_theme(Json(ThemeUpdate {
+            base: theme.into(),
+            new_name: theme.into(),
+            changes: Map::new(),
+            overwrite: true,
+        }))));
+        let after_save = exists();
+        draft();
+        let deleted = run(Box::pin(delete_theme(axum::extract::Path(theme.into()))));
+        let after_delete = exists();
+        let _ = std::fs::remove_file(&path);
+        let _ = std::fs::remove_dir_all(format!("backups/{theme}"));
+
+        assert_eq!((saved, deleted), (StatusCode::OK, StatusCode::OK));
+        assert!(before && !after_save && !after_delete);
     }
 
     #[test]

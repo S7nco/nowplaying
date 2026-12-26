@@ -30,6 +30,10 @@ app_id_match = "applemusic, spotify"
 # with the star in the Theme Gallery. After that, your favorites are used instead.
 # tray_themes = ["default", "eq", "popup"]
 
+# Auto save in the Theme Editor: unsaved changes are kept as a draft after this many minutes (0 to 60).
+# 0 turns it off. It's also the shortest time between two copies of a theme in File > Restore.
+# autosave_minutes = 10
+
 # Equalizer tuning: a bar is full at eq_ceil_db and empty at eq_floor_db
 # Bars barely moving: make both more negative.
 # Bars maxed out or bouncing at the top: make eq_ceil_db less negative

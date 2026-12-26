@@ -54,7 +54,7 @@ $edge = @("${env:ProgramFiles(x86)}\Microsoft\Edge\Application\msedge.exe", "$en
 if (-not $edge) { throw "Microsoft Edge wasn't found" }
 
 # ---------- the fake server ----------
-$settingsState = '{"settings":{"port":5000,"process_name":"AmpLibraryAgent.exe, spotify.exe","app_id_match":"applemusic, spotify","eq_floor_db":-82.0,"eq_ceil_db":-27.0,"eq_tilt_db":3.0,"eq_min_hz":60.0,"eq_max_hz":12000.0,"tray_themes":["default"],"bind_address":"127.0.0.1","allowed_hosts":["desktop-abc.lan"]},"defaults":{"port":5000,"eq_floor_db":-73.0,"eq_ceil_db":-27.0,"eq_tilt_db":3.0,"eq_min_hz":60.0,"eq_max_hz":12000.0},"restart_needed":false,"unknown":[],"problems":["app_id_match: test problem"],"error":null,"network_url":null}'
+$settingsState = '{"settings":{"port":5000,"process_name":"AmpLibraryAgent.exe, spotify.exe","app_id_match":"applemusic, spotify","eq_floor_db":-82.0,"eq_ceil_db":-27.0,"eq_tilt_db":3.0,"eq_min_hz":60.0,"eq_max_hz":12000.0,"autosave_minutes":10,"tray_themes":["default"],"bind_address":"127.0.0.1","allowed_hosts":["desktop-abc.lan"]},"defaults":{"port":5000,"eq_floor_db":-73.0,"eq_ceil_db":-27.0,"eq_tilt_db":3.0,"eq_min_hz":60.0,"eq_max_hz":12000.0},"restart_needed":false,"unknown":[],"problems":["app_id_match: test problem"],"error":null,"network_url":null}'
 $png = [Convert]::FromBase64String("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M/AAwAFAQH/ijAFJQAAAABJRU5ErkJggg==")
 $types = @{ ".css" = "text/css"; ".js" = "text/javascript"; ".ttf" = "font/ttf"; ".html" = "text/html"; ".ico" = "image/x-icon"; ".png" = "image/png"; ".jpg" = "image/jpeg" }
 
@@ -459,6 +459,7 @@ Test-Check "with nothing playing, the gallery's previews show a sample song, unt
 Test-Check "no script errors in the gallery" (-not $now.gallery.errors) $now.gallery.errors
 Test-Check "two EQ sliders moved quickly are both saved (0.3.0 lost one)" ($now.settings.twoSlidersSaved -match 'eq_ceil_db":-20' -and $now.settings.twoSlidersSaved -match 'eq_floor_db":-90') $now.settings.twoSlidersSaved
 Test-Check "the equalizer's range shows in Hz, and moving it saves it" ($now.settings.sliders -match "-27 dB" -and $now.settings.range -eq "60 Hz to 12000 Hz" -and $now.settings.rangeSaved -match 'eq_min_hz":40') "$($now.settings.sliders) / $($now.settings.range) / $($now.settings.rangeSaved)"
+Test-Check "the auto save time is saved, and an empty box or a wrong time goes back" ($now.settings.autosave -eq '10 | /settings {"autosave_minutes":5}, 10 | nothing sent, 10 | nothing sent, 10 | nothing sent, 10' -and $now.settings.autosaveSays -eq "The time must be a whole number from 0 to 60.") "$($now.settings.autosave) / $($now.settings.autosaveSays)"
 Test-Check "the settings page shows the 8 bars and the 64, each with their own levels" ($now.settings.bars -eq "8: 25% to 25% / 64: 0% to 100%") $now.settings.bars
 Test-Check "'Saved' clears after a couple of seconds" (-not $now.settings.statusLater) $now.settings.statusLater
 Test-Check "no script errors on the settings page" (-not $now.settings.errors) $now.settings.errors
@@ -527,6 +528,11 @@ Test-Check "holding Ctrl+S, or pressing it in a question, saves nothing more" ($
 Test-Check "File > Restore lists the copies of every theme, says which are deleted, and picks nothing by itself" ($save.copies -eq "custom-default-1: 2, Deleted: gone-theme: 1 / dated / nothing picked") $save.copies
 Test-Check "Restore asks first, warns about unsaved changes, and Cancel sends nothing" ($save.restoreAsks -eq "names it / warns / Restore / default 41 / 0") $save.restoreAsks
 Test-Check "Restore brings the copy back and opens the theme, also a deleted one" ($save.restored -like "Restored gone-theme from *. / gone-theme / /backups/gone-theme/restore {`"time`":1699000000} / first: gone-theme / keeps a copy") $save.restored
+Test-Check "auto save off sends no drafts" ($save.draftsWhenOff -eq 0) $save.draftsWhenOff
+Test-Check "auto save keeps one draft of all the changes, and undoing them removes it" ($save.draftSent -eq "default {`"titleSize`":34} / Auto saved a draft. Use Save to put your changes in the theme." -and $save.draftUndone -eq '["default "]') "$($save.draftSent) | $($save.draftUndone)"
+Test-Check "a draft is offered when its theme opens, and Enter doesn't throw it away" ($save.draftAsks -eq "Bring back your unsaved changes to `"default`" from (date)? / Bring Back / askOk") $save.draftAsks
+Test-Check "Esc keeps the draft for later, Bring Back brings the changes back (Undo too), Discard removes it" ($save.draftOffered -eq "the theme's Discard 0 | 35 Discard 0 unsaved | default {`"titleSize`":36} | undone | the theme's Discard 1 | removed") $save.draftOffered
+Test-Check "saving before the auto save makes no draft afterwards" ($save.draftAfterSave -eq 0) $save.draftAfterSave
 Test-Check "no script errors while saving, deleting or renaming" (-not $save.errors) $save.errors
 Test-Check "the artist and album sizes start from the theme's own, which can differ (sunset: 19 and 15)" ($edit.sizesStart -eq "19 / 15") $edit.sizesStart
 Test-Check "changing the artist size leaves the album as it was, in the preview and in what's saved" ($edit.sizesApart -eq "30 / 15 / 30px 15px" -and $edit.sizesSaved -eq "--artist-size: 30px") "$($edit.sizesApart) | saved: $($edit.sizesSaved)"

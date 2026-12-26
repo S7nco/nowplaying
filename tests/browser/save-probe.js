@@ -57,8 +57,21 @@
     let offline = false;
     let listFails = false;
     let alreadyGone = false;
+    // plays the app's part for the drafts (drafts.rs). Auto save is off until its own checks
+    const drafts = { minutes: 0, kept: {}, sent: [] };
     const realFetch = window.fetch;
+
     window.fetch = (url, options) => {
+        if (url.startsWith("/drafts/")) {
+            const name = url.slice("/drafts/".length);
+            if (options?.method === "PUT") {
+                drafts.sent.push(name + " " + options.body);
+                drafts.kept[name] = options.body || null;
+                return Promise.resolve(new Response(null, { status: 204 }));
+            }
+            const changes = drafts.kept[name] ?? null;
+            return Promise.resolve(Response.json({ minutes: drafts.minutes, time: changes && 1699000000, changes }));
+        }
         if (listFails && url === "/themes.json") return Promise.reject(new TypeError("offline"));
         if (options?.method === "POST" && url.endsWith("/rename")) {
             log.push("rename " + url + " " + options.body);
@@ -467,6 +480,68 @@
     await until(() => message().startsWith("Renamed"));
     r.renamedButNoList = message();
     listFails = false;
+
+    // Auto save: off so far, so nothing was sent
+    r.draftsWhenOff = drafts.sent.length;
+    drafts.minutes = 0.005; // 0.3 s
+    await pick("neon");
+    await pick("default");
+    const themeSize = titleBox().value;
+    // two quick changes make one draft, and taking them back removes it
+    setTitle(33);
+    setTitle(34);
+    await until(() => drafts.sent.length);
+    await sleep(400);
+    r.draftSent = [drafts.sent.splice(0).join(" + "), message()].join(" / ");
+    el("undo").click();
+    el("undo").click();
+    await until(() => drafts.sent.length);
+    r.draftUndone = JSON.stringify(drafts.sent.splice(0));
+
+    // left with a draft, it's offered the next time. Esc keeps it, Bring Back uses it, Discard removes it
+    setTitle(35);
+    await until(() => drafts.sent.length);
+    const reopen = async press => {
+        reply = pressOk;
+        await pick("neon");
+        looked = null;
+        let cancel = "";
+        reply = () => {
+            cancel = el("askCancel").textContent;
+            press();
+        };
+        drafts.sent.length = 0;
+        choose("default");
+        await until(() => looked);
+        await opened("default");
+        reply = pressOk;
+        return [titleBox().value === themeSize ? "the theme's" : titleBox().value, cancel, drafts.sent.length].join(
+            " ",
+        );
+    };
+    const escaped = await reopen(() => el("ask").close());
+    r.draftAsks = [looked.question.replace(/from .*2023.*\?/, "from (date)?"), looked.button, looked.focus].join(" / ");
+    // a setting the theme no longer has is left out
+    drafts.kept.default = JSON.stringify({ ...JSON.parse(drafts.kept.default), noLongerThere: 1 });
+    const brought = (await reopen(pressOk)) + (leaving() ? " unsaved" : " saved");
+    setTitle(36);
+    await until(() => drafts.sent.length);
+    const next = drafts.sent.at(-1);
+    el("undo").click();
+    el("undo").click();
+    const undone = titleBox().value === themeSize ? "undone" : titleBox().value;
+    setTitle(37);
+    await sleep(400);
+    const discarded = await reopen(pressCancel);
+    r.draftOffered = [escaped, brought, next, undone, discarded, drafts.kept.default ?? "removed"].join(" | ");
+
+    // a save before the time is up: no draft is made afterwards
+    drafts.sent.length = 0;
+    setTitle(38);
+    await press("saveAs", "saved-in-time");
+    await opened("saved-in-time");
+    await sleep(400);
+    r.draftAfterSave = drafts.sent.length;
 
     r.errors = errors.join("; ");
     await realFetch("/__result", { method: "POST", body: JSON.stringify(r) });

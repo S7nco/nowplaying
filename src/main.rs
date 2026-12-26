@@ -42,6 +42,8 @@ mod settings;
 mod editor;
 // copies of custom themes from before a save or a delete
 mod backups;
+// drafts of unsaved work in the theme editor
+mod drafts;
 // Start with Windows: the registry entry, for the settings page and the tray
 mod startup;
 // this PC's address on your network

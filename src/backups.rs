@@ -7,7 +7,8 @@ use std::time::{SystemTime, UNIX_EPOCH};
 /// The most copies of one theme
 const KEEP: usize = 10;
 /// Saving again within this many seconds of the newest copy doesn't make another one,
-/// or a few quick saves would push out the version from before them
+/// or a few quick saves would push out the version from before them.
+/// It's the auto save time from Settings, or this when auto save is off
 const GAP: u64 = 10 * 60;
 
 fn folder(theme: &str) -> String {
@@ -62,14 +63,18 @@ pub fn times(theme: &str) -> Vec<u64> {
 pub fn keep(theme: &str, always: bool) -> Result<()> {
     let css = std::fs::read(own_theme(theme))?;
     let now = SystemTime::now().duration_since(UNIX_EPOCH);
-    keep_at(theme, &css, now.unwrap_or_default().as_secs(), always)
+    let gap = match crate::config::get().autosave_minutes {
+        _ if always => 0,
+        0 => GAP,
+        minutes => u64::from(minutes) * 60,
+    };
+    keep_at(theme, &css, now.unwrap_or_default().as_secs(), gap)
 }
 
-fn keep_at(theme: &str, css: &[u8], now: u64, always: bool) -> Result<()> {
+fn keep_at(theme: &str, css: &[u8], now: u64, gap: u64) -> Result<()> {
     let newest = times(theme).first().copied().unwrap_or(0);
     // either way round, in case the PC's clock was set back
-    let recent = now.abs_diff(newest) < GAP;
-    if recent && !always {
+    if now.abs_diff(newest) < gap {
         return Ok(());
     }
 
@@ -128,17 +133,17 @@ mod tests {
     fn quick_saves_keep_the_version_from_before_them() {
         let theme = "zz-test-backup-gap";
         clean_up(&[theme]);
-        let keep = |css: &str, after, always| {
-            keep_at(theme, css.as_bytes(), START + after, always).unwrap();
+        let keep = |css: &str, after, gap| {
+            keep_at(theme, css.as_bytes(), START + after, gap).unwrap();
             times(theme).len()
         };
         let made = [
-            keep("yesterday", 0, false),
-            keep("a", 60, false),      // too soon
-            keep("b", GAP - 1, false), // still
-            keep("c", GAP, false),     // long enough
-            keep("d", GAP + 1, true),  // a delete doesn't wait
-            keep("e", GAP + 1, true),  // not even in the same second
+            keep("yesterday", 0, GAP),
+            keep("a", 60, GAP),      // too soon
+            keep("b", GAP - 1, GAP), // still
+            keep("c", GAP, GAP),     // long enough
+            keep("d", GAP + 1, 0),   // a delete doesn't wait
+            keep("e", GAP + 1, 0),   // not even in the same second
         ];
         let oldest = std::fs::read_to_string(file(theme, START));
         clean_up(&[theme]);
@@ -150,8 +155,8 @@ mod tests {
     fn a_clock_set_back_does_not_stop_the_copies() {
         let theme = "zz-test-backup-clock";
         clean_up(&[theme]);
-        keep_at(theme, b"a", START, false).unwrap();
-        keep_at(theme, b"b", START - 24 * 60 * 60, false).unwrap();
+        keep_at(theme, b"a", START, GAP).unwrap();
+        keep_at(theme, b"b", START - 24 * 60 * 60, GAP).unwrap();
         let made = times(theme).len();
         clean_up(&[theme]);
         assert_eq!(made, 2);
@@ -162,7 +167,7 @@ mod tests {
         let theme = "zz-test-backup-many";
         clean_up(&[theme]);
         for i in 0..KEEP as u64 + 3 {
-            keep_at(theme, i.to_string().as_bytes(), START + i * GAP, false).unwrap();
+            keep_at(theme, i.to_string().as_bytes(), START + i * GAP, GAP).unwrap();
         }
         let left = times(theme);
         clean_up(&[theme]);
@@ -176,7 +181,7 @@ mod tests {
         let theme = "zz-test-backup-restore";
         clean_up(&[theme]);
         let read = || std::fs::read_to_string(own_theme(theme)).unwrap();
-        keep_at(theme, b"old", START, true).unwrap();
+        keep_at(theme, b"old", START, 0).unwrap();
         let missing = restore(theme, START + 1).is_err();
 
         // a deleted theme: only the copy is left
@@ -205,8 +210,8 @@ mod tests {
         let (old, new) = ("zz-test-backup-old", "zz-test-backup-new");
         clean_up(&[old, new]);
         rename(old, new).unwrap(); // nothing to move is fine
-        keep_at(old, b"a", START, false).unwrap();
-        keep_at(old, b"b", START + GAP, false).unwrap();
+        keep_at(old, b"a", START, GAP).unwrap();
+        keep_at(old, b"b", START + GAP, GAP).unwrap();
         rename(old, new).unwrap();
         let (left, moved) = (times(old), times(new));
         clean_up(&[old, new]);
