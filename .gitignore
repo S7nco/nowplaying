@@ -10,6 +10,7 @@
 /favorites.json
 /favorites.json.tmp
 /config.toml.tmp
+/backups
 
 # My Personal settings (config.example.toml is the shared template)
 /config.toml

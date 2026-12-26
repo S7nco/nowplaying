@@ -40,6 +40,8 @@ mod files;
 mod settings;
 // the editor API: read and change theme files to create custom themes
 mod editor;
+// copies of custom themes from before a save or a delete
+mod backups;
 // Start with Windows: the registry entry, for the settings page and the tray
 mod startup;
 // this PC's address on your network

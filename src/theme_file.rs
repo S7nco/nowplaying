@@ -1,6 +1,6 @@
 // Writing the custom theme file: changes only the settings asked for, keeping the file's formatting
 
-use crate::themes;
+use crate::{backups, themes};
 use serde_json::{Map, Value};
 
 /// The longest value a setting can have: room for about 50 shadows
@@ -38,6 +38,13 @@ pub(crate) fn theme_write(
     if !themes::valid_name(new_name) {
         return Err(format!("\"{new_name}\" is not a valid theme name"));
     }
+    // starting again from another theme always keeps a copy: everything in the old one goes.
+    // If the copy can't be made, the save still goes on: the new work matters more
+    if theme_exists(new_name)
+        && let Err(e) = backups::keep(new_name, base != new_name)
+    {
+        crate::log(&format!("Couldn't back up the theme {new_name}: {e}"));
+    }
     let new_file = format!("static/themes/custom/{new_name}.css");
     crate::files::write_atomic(&new_file, text.as_bytes()).map_err(|e| e.to_string())?;
     Ok(())
@@ -66,12 +73,14 @@ pub fn theme_exists(name: &str) -> bool {
     std::path::Path::new(&format!("static/themes/custom/{name}.css")).exists()
 }
 
-/// Verifies that the theme name is valid, then removes the file.
+/// Verifies that the theme name is valid, then keeps a copy and removes the file.
 /// The caller must check that the theme isn't included and exists
 pub fn theme_delete(name: &str) -> Result<(), String> {
     if !themes::valid_name(name) {
         return Err(format!("\"{name}\" isn't a valid theme name"));
     }
+    backups::keep(name, true)
+        .map_err(|e| format!("Couldn't keep a copy, so nothing was deleted: {e}"))?;
     let path = &format!("static/themes/custom/{name}.css");
     std::fs::remove_file(path).map_err(|e| e.to_string())
 }
@@ -87,7 +96,11 @@ pub fn theme_rename(old_name: &str, new_name: &str) -> Result<(), String> {
         format!("static/themes/custom/{old_name}.css"),
         format!("static/themes/custom/{new_name}.css"),
     )
-    .map_err(|e| e.to_string())
+    .map_err(|e| e.to_string())?;
+    if let Err(e) = backups::rename(old_name, new_name) {
+        crate::log(&format!("Couldn't move the backups of {old_name}: {e}"));
+    }
+    Ok(())
 }
 
 /// if an existing variable is there then replace it
@@ -314,6 +327,37 @@ mod tests {
         assert_eq!(result, Ok(()));
         assert_eq!(moved.unwrap(), "/* moved */");
         assert!(!old_left);
+    }
+
+    #[test]
+    fn a_copy_is_kept_before_a_theme_is_replaced_or_deleted() {
+        let name = "zz-test-backup-theme";
+        let path = format!("static/themes/custom/{name}.css");
+        let folder = format!("backups/{name}");
+        let _ = std::fs::remove_dir_all(&folder);
+        std::fs::write(&path, ":root { --title-size: 1px; }").unwrap();
+        let copies = || backups::times(name).len();
+        let save = |base, size: &str| {
+            let changes = Map::from_iter([("--title-size".to_string(), size.into())]);
+            theme_write(base, name, &changes).unwrap();
+            copies()
+        };
+        let made = [
+            save(name, "2px"),      // the first save
+            save(name, "3px"),      // right after it: no new copy
+            save("default", "4px"), // starts again from another theme
+        ];
+        let deleted = theme_delete(name);
+        let after_delete = copies();
+        let newest = std::fs::read_to_string(format!("{folder}/{}.css", backups::times(name)[0]));
+        // clean up before checking
+        let _ = std::fs::remove_file(&path);
+        let _ = std::fs::remove_dir_all(&folder);
+
+        assert_eq!(made, [1, 1, 2]);
+        assert_eq!(deleted, Ok(()));
+        assert_eq!(after_delete, 3);
+        assert!(newest.unwrap().contains("4px"));
     }
 
     #[test]
