@@ -142,6 +142,20 @@ The included themes with an equalizer also take these. A theme you write uses th
 
 The equalizer (_#eq_) turns the music levels on by itself when a theme shows it.
 
+### Sound Wave
+
+A theme shows the sound wave with _#wave { display: block; }_. It's a line that moves with the sound, like in _oscilloscope_, or a waveform of the last seconds, like in _waveform_. The loudest moment of the last few seconds fills its height, whatever the player's volume.
+
+| Variable         | Default    | What it does                                                                                                            |
+| ---------------- | ---------- | ----------------------------------------------------------------------------------------------------------------------- |
+| `--wave-color`   | `--accent` | Color of the line or the bars                                                                                           |
+| `--wave-width`   | `2px`      | How thick the line or each bar is                                                                                       |
+| `--wave-height`  | `60px`     | How tall the loudest moment is                                                                                          |
+| `--wave-steady`  | `0`        | How calmly the line moves, 0 to 0.95. Higher is calmer, but follows the music a little later. A waveform doesn't use it |
+| `--wave-seconds` | `off`      | Set to a number of seconds, 1 to 60, to show a waveform of that much of the song instead of the line                    |
+| `--wave-bars`    | `100`      | How many bars the waveform has, 1 to 256. _0_ draws one solid shape                                                     |
+| `--wave-mirror`  | `on`       | Set to _0_ to let the waveform grow up from the bottom, instead of both ways from the middle                            |
+
 ### Showing and Hiding Parts
 
 Each one is _1_ to show the part or _0_ to hide it. Left out, the part stays as the theme has it.
@@ -155,6 +169,7 @@ Each one is _1_ to show the part or _0_ to hide it. Left out, the part stays as 
 | `--show-bar`    | The progress bar                                                                |
 | `--show-time`   | The times                                                                       |
 | `--show-eq`     | The equalizer. It only shows something in themes that style its bars, like _eq_ |
+| `--show-wave`   | The sound wave. In a theme that doesn't place it, it lands beside the text      |
 
 A part the theme hides, shown with _1_, gets a plain layout: the times sit at both ends of a row, and the equalizer's bars side by side. A theme that shows the title and artist on one line (_#line_, like _ticker_) shows them twice if you switch the title or artist on.
 

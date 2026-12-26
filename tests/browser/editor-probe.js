@@ -1283,6 +1283,48 @@
     choose("eqPeaks", "select", "0");
     r.eqPeaks += `, off again: ${marker().content}`;
 
+    // the sound wave has a part of its own: the line and the waveform each offer only what they use
+    const waveRows = () =>
+        ["showWave", "waveColor", "waveWidth", "waveHeight", "waveSteady", "waveSeconds", "waveBars", "waveMirror"]
+            .map(id => (box(id, "select") ?? box(id, "input.hex") ?? box(id, "input[type=number]"))?.value ?? "-")
+            .join(" ");
+    // the included ones too (0.6.5 has none, so its test run skips them)
+    const has = name => [...document.querySelectorAll("#theme option")].some(o => o.value === name);
+    r.waveRows = [];
+    for (const name of ["default", "test-wave", "test-waveform", "oscilloscope", "waveform"].filter(has)) {
+        await opened(name);
+        r.waveRows.push(`${name}: ${waveRows()}`);
+    }
+    r.waveRows = r.waveRows.join(", ");
+    const waveSaved = () =>
+        changeBlock()
+            .match(/--(show-)?wave[\w-]*: [#\w.]+/g)
+            ?.join(", ") ?? "not saved";
+    await opened("test-wave");
+    pickPart("Sound wave");
+    r.wavePart = partNow();
+    if (box("waveWidth", "input[type=number]")) {
+        enter(box("waveColor", "input.hex"), "#00ff00");
+        enter(box("waveWidth", "input[type=number]"), 2.5);
+        enter(box("waveHeight", "input[type=number]"), 80);
+        enter(box("waveSteady", "input[type=number]"), 50);
+        r.wavePicked = `${css("#wave path", "stroke")} ${css("#wave path", "strokeWidth")} ${css("#wave", "height")} / ${waveSaved()}`;
+        choose("showWave", "select", "0");
+        await sleep(300);
+        r.waveOff = css("#wave", "display");
+        await opened("test-waveform");
+        enter(box("waveSeconds", "input[type=number]"), 3);
+        choose("waveBars", "select", "20");
+        choose("waveMirror", "select", "0");
+        const win = frame().contentWindow;
+        const drawn = () => frame().contentDocument.querySelector("#wave path").getAttribute("d");
+        win.showWave(new Array(256).fill(0));
+        r.wavePicked += ` | ${drawn().split("M").length - 1} bars ending at ${drawn().split("V").pop()} / ${waveSaved()}`;
+        choose("waveBars", "select", "0");
+        win.showWave(new Array(256).fill(0));
+        r.wavePicked += ` | solid: ${drawn().endsWith("Z")}`;
+    }
+
     // hiding while paused is offered for every theme, starting from the theme's own
     const pausedRow = () => box("hidePaused", "select")?.value ?? "none";
     r.hidePaused = `eq: ${pausedRow()}`;

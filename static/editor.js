@@ -268,7 +268,10 @@ function readGradient({ color, image }) {
 // What the theme itself uses, before any changes
 function themeValue(control) {
     const css = control.read(frame.contentDocument);
-    if (control.type === "size") return Math.round(parseFloat(css)) || 0;
+    if (control.type === "size") {
+        const step = control.step ?? 1;
+        return Math.round(parseFloat(css) / step) * step || 0;
+    }
     if (control.type === "font") return css.split(",")[0].replace(/["']/g, "").trim();
     if (control.type === "percent") return Math.round(parseFloat(css) * 100);
     if (control.type === "choice") return css;
@@ -900,7 +903,7 @@ function numberRow({ control, set, numberField }) {
         control.max,
         control.limits,
         set,
-        control.type === "seconds" ? 0.1 : 1,
+        control.step ?? (control.type === "seconds" ? 0.1 : 1),
     );
     return { field: number.slider, side: number.side, show: number.show };
 }

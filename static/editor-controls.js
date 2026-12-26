@@ -53,6 +53,18 @@ const eqColor = doc => {
     return color;
 };
 
+// Whether the theme shows the sound wave, and whether as a waveform (--wave-seconds) or as the line itself.
+// cssNumber is the overlay's own, so a value it ignores counts as missing here too
+const waveShown = doc => style("#wave", "display")(doc) !== "none";
+const waveSeconds = doc => doc.defaultView.cssNumber("--wave-seconds", 0, 1, 60);
+
+// The wave's height without the room a theme leaves around it, like waveform's for its round ends
+const waveHeight = doc => {
+    const cs = doc.defaultView.getComputedStyle(doc.getElementById("wave"));
+    const room = cs.boxSizing === "border-box" ? parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom) : 0;
+    return `${parseFloat(cs.height) - room}px`;
+};
+
 // The parts of the overlay, in the order of their buttons
 const GROUPS = [
     "Text",
@@ -63,12 +75,13 @@ const GROUPS = [
     "Cover",
     "Progress bar",
     "Equalizer",
+    "Sound wave",
     "Panel",
     "Theme colors",
     "Popup",
 ];
 
-// "min" and "max" are a size slider's range; "limits" is how far a typed number may go
+// "min" and "max" are a size slider's range; "limits" is how far a typed number may go; "step" is 1 unless given
 const CONTROLS = [
     // Text Group Variables ==================================================
     {
@@ -681,6 +694,100 @@ const CONTROLS = [
         read: variable("--eq-fall"),
         // the ring of bars around a record falls the same way
         when: doc => eqShown(doc) || !!doc.getElementById("ring"),
+    },
+    // Sound Wave Group Variables ==================================================
+    {
+        ...partSwitch("showWave", "Sound wave", "Show the sound wave", "Whether the sound wave shows", "--show-wave"),
+        // only for themes that style the wave: in others it would land wherever there's room
+        when: doc =>
+            [...(doc.getElementById("theme-link").sheet?.cssRules ?? [])].some(rule => rule.cssText.includes("#wave")),
+    },
+    {
+        id: "waveColor",
+        group: "Sound wave",
+        label: "Sound wave color",
+        type: "color",
+        about: "What color the sound wave is",
+        vars: ["--wave-color"],
+        read: style("#wave path", "stroke"),
+    },
+    {
+        id: "waveWidth",
+        group: "Sound wave",
+        label: "Sound wave thickness",
+        type: "size",
+        min: 1,
+        max: 20,
+        limits: [0.5, 100],
+        step: 0.5,
+        about: "How thick the line is, or each bar of a waveform",
+        vars: ["--wave-width"],
+        read: style("#wave path", "strokeWidth"),
+        when: waveShown,
+    },
+    {
+        id: "waveHeight",
+        group: "Sound wave",
+        label: "Sound wave height",
+        type: "size",
+        min: 10,
+        max: 200,
+        limits: [1, 1000],
+        about: "How tall the loudest moment is",
+        vars: ["--wave-height"],
+        read: waveHeight,
+    },
+    {
+        id: "waveSteady",
+        group: "Sound wave",
+        label: "Sound wave steadiness",
+        type: "percent",
+        min: 0,
+        max: 95,
+        limits: [0, 95],
+        about: "How calmly the line moves. Higher is calmer, but follows the music a little later",
+        vars: ["--wave-steady"],
+        read: doc => doc.defaultView.cssNumber("--wave-steady", 0, 0, 0.95),
+        when: doc => waveShown(doc) && !waveSeconds(doc),
+    },
+    {
+        id: "waveSeconds",
+        group: "Sound wave",
+        label: "Sound wave length",
+        type: "seconds",
+        fallback: 5,
+        min: 1,
+        max: 20,
+        limits: [1, 60],
+        about: "How many seconds of the song the waveform shows. More seconds scroll by more slowly",
+        vars: ["--wave-seconds"],
+        read: variable("--wave-seconds"),
+        when: doc => waveShown(doc) && waveSeconds(doc) > 0,
+    },
+    {
+        id: "waveBars",
+        group: "Sound wave",
+        label: "Sound wave bars",
+        type: "choice",
+        options: [["0", "One solid shape"], ...["20", "40", "60", "80", "100", "150", "200"].map(n => [n, n])],
+        about: "How many bars the waveform has, or one solid shape without bars",
+        vars: ["--wave-bars"],
+        read: doc => String(Math.round(doc.defaultView.cssNumber("--wave-bars", 100, 0, 256))),
+        when: doc => waveShown(doc) && waveSeconds(doc) > 0,
+    },
+    {
+        id: "waveMirror",
+        group: "Sound wave",
+        label: "Sound wave layout",
+        type: "choice",
+        options: [
+            ["1", "From the middle"],
+            ["0", "From the bottom"],
+        ],
+        about: "Whether the waveform grows both ways from the middle, or up from the bottom",
+        vars: ["--wave-mirror"],
+        read: doc => (variable("--wave-mirror")(doc) === "0" ? "0" : "1"),
+        when: doc => waveShown(doc) && waveSeconds(doc) > 0,
     },
     // Popup Group Variables ==================================================
     {

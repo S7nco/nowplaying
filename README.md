@@ -16,6 +16,7 @@ serves the overlay as a local web page, and ships with themes, an audio equalize
 - Popup mode: appears when the song changes, then fades out.
 - Can hide itself while the music is paused, and come back when it plays again (off unless you turn it on for a theme).
 - A Theme Gallery to preview every theme, with search, folder and feature filters, favorites and test backgrounds. Click a theme to see it bigger, with the exact OBS size.
+- A sound wave that moves with the music: a line like on an oscilloscope, or a waveform of the last few seconds.
 - A Theme Editor to show or hide parts of the overlay and change a theme's colors, equalizer, gradients, fonts (your own too) and text style, sizes, shadows, borders, cover filters, and popup timing, see it as you go, hold Compare to see the original, and save, rename, export or delete your own themes.
 - A Settings page for the equalizer, players, network, starting with Windows and the page look, with no files to edit.
 - Auto, Light, Dark and Black looks for the Gallery, Editor and Settings pages, picked in Settings (Auto follows Windows).
@@ -82,9 +83,9 @@ Your favorites also appear in the tray menu, under **Open in Browser** and **Cop
 
 Change a theme and watch the preview update. It shows only the controls that theme responds to. Drag a slider, type an exact number or color code, and use **Undo**, **Redo** (Ctrl+Z, Ctrl+Y), ↺ beside a setting, or **Edit > Reset All**. Hold **Compare** to see the theme without your changes.
 
-Pick a part of the overlay at the top: **Text**, **Title**, **Artist**, **Album**, **Time**, **Cover**, **Progress bar**, **Equalizer**, **Panel**, **Theme colors**, or **Popup**. Only the parts the theme uses are shown, and a dot marks the ones you've changed.
+Pick a part of the overlay at the top: **Text**, **Title**, **Artist**, **Album**, **Time**, **Cover**, **Progress bar**, **Equalizer**, **Sound wave**, **Panel**, **Theme colors**, or **Popup**. Only the parts the theme uses are shown, and a dot marks the ones you've changed.
 
-Most parts start with a **Show** switch, such as **Show the title**, to hide that part of the overlay. When the equalizer is showing, **Equalizer** has its settings: how many bars (8 to 128), blocks or smooth, bass on the left or in the middle, bar width, gap and color, peak markers, and how fast the bars fall. **Hide when paused**, in **Panel**, hides the overlay while the music is paused or stopped, after the wait you pick. You see it in OBS, not in the preview.
+Most parts start with a **Show** switch, such as **Show the title**, to hide that part of the overlay. When the equalizer is showing, **Equalizer** has its settings: how many bars (8 to 128), blocks or smooth, bass on the left or in the middle, bar width, gap and color, peak markers, and how fast the bars fall. In themes with one, **Sound wave** has its color, thickness and height, how calmly the line moves, and for a waveform how many seconds and bars it shows. **Hide when paused**, in **Panel**, hides the overlay while the music is paused or stopped, after the wait you pick. You see it in OBS, not in the preview.
 
 Shadows, borders, filters and the background are one line each, showing what they're set to. Click a line to open it. Each shadow, filter and gradient color has its own card: click a card to edit it, or remove it with **×**. Shadows and filters can also be moved, or switched **Off** without losing their settings (ones that are off aren't saved).
 
@@ -173,7 +174,7 @@ Themes with glows may also add empty space around the overlay (`--offset`). Make
 Themes are CSS files:
 
 - `static/themes/examples/` holds the example themes. Each one shows off a single feature (equalizer, popup mode, time display, blurred cover background, artwork size, beat pulse, bass meter, and so on).
-- `static/themes/styles/` holds finished styles, such as Strip: 64 smooth equalizer bars along the bottom of the screen.
+- `static/themes/styles/` holds finished styles, such as Strip: 64 smooth equalizer bars along the bottom of the screen, or Oscilloscope and Waveform, which draw the sound itself.
 - `static/themes/game-inspired/` holds themes inspired by games.
 - `static/themes/seasonal/` holds seasonal themes.
 - `static/themes/custom/` is for your own themes. Name the file with letters, numbers, `-` and `_` only, e.g. `my-theme.css`.
