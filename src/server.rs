@@ -142,6 +142,11 @@ pub(crate) fn router(state: AppState) -> Router {
             "/themes/custom/{theme_name}/rename",
             axum::routing::post(crate::editor::rename_theme),
         )
+        .route("/backups", get(crate::editor::get_backups))
+        .route(
+            "/backups/{theme_name}/restore",
+            axum::routing::post(crate::editor::restore_theme),
+        )
         .with_state(state)
         // Serve static files from the "static" directory.
         .fallback_service(ServeDir::new("static"))
@@ -217,6 +222,7 @@ mod tests {
             "/overlay.html",
             "/themes.json",
             "/fonts.css",
+            "/backups",
             // what an overlay asks for until its live connection is open
             "/spectrum",
             "/wave",

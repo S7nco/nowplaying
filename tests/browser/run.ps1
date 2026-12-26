@@ -196,6 +196,14 @@ function Invoke-Request($pg, $c) {
             }
             break
         }
+        # copies to restore: of a theme in the list and a deleted one. Restoring gives the default theme's CSS
+        '^/backups$' { Send-Text $c 200 "application/json" '[{"theme":"custom-default-1","times":[1700086400,1700000000]},{"theme":"gone-theme","times":[1699000000]}]'; break }
+        '^/backups/([^/]+)/restore$' {
+            $name = $Matches[1]
+            Copy-Item "$root\themes\examples\default.css" "$root\themes\custom\$name.css" -Force
+            $pg.themeList = Get-ThemeList $root
+            Send-Text $c 200 "application/json" "{`"restored`":`"$name`"}"; break
+        }
         # saving a theme: the same answers as the app (see editor.rs), but into this run's temporary copy
         '^/themes/custom$' {
             $save = (New-Object IO.StreamReader($c.Request.InputStream)).ReadToEnd() | ConvertFrom-Json
@@ -516,6 +524,9 @@ Test-Check "Ctrl+S on an included theme is Save As, never Replace" ($save.ctrlSI
 Test-Check "Ctrl+S closes an open menu as it saves" ($save.ctrlSClosesMenus -eq "2 open -> 0 open") $save.ctrlSClosesMenus
 Test-Check "Ctrl+Shift+S is Save As" ($save.ctrlShiftS -eq "Save as a new theme named: / 0") $save.ctrlShiftS
 Test-Check "holding Ctrl+S, or pressing it in a question, saves nothing more" ($save.ctrlSRepeatOrDialog -eq 0 -and $save.ctrlSInDialogStopsBrowser -eq $true) "saved: $($save.ctrlSRepeatOrDialog) | stops the browser's own Save: $($save.ctrlSInDialogStopsBrowser)"
+Test-Check "File > Restore lists the copies of every theme, says which are deleted, and picks nothing by itself" ($save.copies -eq "custom-default-1: 2, Deleted: gone-theme: 1 / dated / nothing picked") $save.copies
+Test-Check "Restore asks first, warns about unsaved changes, and Cancel sends nothing" ($save.restoreAsks -eq "names it / warns / Restore / default 41 / 0") $save.restoreAsks
+Test-Check "Restore brings the copy back and opens the theme, also a deleted one" ($save.restored -like "Restored gone-theme from *. / gone-theme / /backups/gone-theme/restore {`"time`":1699000000} / first: gone-theme / keeps a copy") $save.restored
 Test-Check "no script errors while saving, deleting or renaming" (-not $save.errors) $save.errors
 Test-Check "the artist and album sizes start from the theme's own, which can differ (sunset: 19 and 15)" ($edit.sizesStart -eq "19 / 15") $edit.sizesStart
 Test-Check "changing the artist size leaves the album as it was, in the preview and in what's saved" ($edit.sizesApart -eq "30 / 15 / 30px 15px" -and $edit.sizesSaved -eq "--artist-size: 30px") "$($edit.sizesApart) | saved: $($edit.sizesSaved)"

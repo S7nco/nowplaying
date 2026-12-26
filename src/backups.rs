@@ -18,6 +18,24 @@ fn file(theme: &str, time: u64) -> String {
     format!("backups/{theme}/{time}.css")
 }
 
+fn own_theme(theme: &str) -> String {
+    format!("static/themes/custom/{theme}.css")
+}
+
+/// The themes that have copies, also deleted ones
+pub fn all_themes() -> Vec<String> {
+    let Ok(dir) = std::fs::read_dir("backups") else {
+        return Vec::new(); // no copies yet
+    };
+    let mut names: Vec<String> = dir
+        .flatten()
+        .filter_map(|entry| entry.file_name().into_string().ok())
+        .filter(|name| crate::themes::valid_name(name) && !times(name).is_empty())
+        .collect();
+    crate::themes::sort_names(&mut names);
+    names
+}
+
 /// When this theme's copies were made, the newest first
 pub fn times(theme: &str) -> Vec<u64> {
     let Ok(dir) = std::fs::read_dir(folder(theme)) else {
@@ -42,7 +60,7 @@ pub fn times(theme: &str) -> Vec<u64> {
 /// Copies a custom theme as it is now. With `always`, also when the newest copy is recent.
 /// The caller must check that the name is valid
 pub fn keep(theme: &str, always: bool) -> Result<()> {
-    let css = std::fs::read(format!("static/themes/custom/{theme}.css"))?;
+    let css = std::fs::read(own_theme(theme))?;
     let now = SystemTime::now().duration_since(UNIX_EPOCH);
     keep_at(theme, &css, now.unwrap_or_default().as_secs(), always)
 }
@@ -55,6 +73,12 @@ fn keep_at(theme: &str, css: &[u8], now: u64, always: bool) -> Result<()> {
         return Ok(());
     }
 
+    // a version that already has a copy doesn't need another, like after going back and forth with Restore
+    let same = |time: &u64| std::fs::read(file(theme, *time)).is_ok_and(|old| old == css);
+    if times(theme).iter().any(same) {
+        return Ok(());
+    }
+
     std::fs::create_dir_all(folder(theme))?;
     // two copies in the same second would have the same name
     let time = now.max(newest + 1);
@@ -63,6 +87,16 @@ fn keep_at(theme: &str, css: &[u8], now: u64, always: bool) -> Result<()> {
         std::fs::remove_file(file(theme, old))?;
     }
     Ok(())
+}
+
+/// Brings a copy back, after keeping the theme as it is now (if it wasn't deleted).
+/// The caller must check that the name is valid
+pub fn restore(theme: &str, time: u64) -> Result<()> {
+    let css = std::fs::read(file(theme, time))?;
+    if std::path::Path::new(&own_theme(theme)).exists() {
+        keep(theme, true)?;
+    }
+    crate::files::write_atomic(&own_theme(theme), &css)
 }
 
 /// Moves a theme's copies along when it gets a new name
@@ -128,13 +162,42 @@ mod tests {
         let theme = "zz-test-backup-many";
         clean_up(&[theme]);
         for i in 0..KEEP as u64 + 3 {
-            keep_at(theme, b"css", START + i * GAP, false).unwrap();
+            keep_at(theme, i.to_string().as_bytes(), START + i * GAP, false).unwrap();
         }
         let left = times(theme);
         clean_up(&[theme]);
         assert_eq!(left.len(), KEEP);
         assert_eq!(left[0], START + (KEEP as u64 + 2) * GAP);
         assert_eq!(left[KEEP - 1], START + 3 * GAP);
+    }
+
+    #[test]
+    fn a_copy_comes_back_and_the_version_before_it_is_kept() {
+        let theme = "zz-test-backup-restore";
+        clean_up(&[theme]);
+        let read = || std::fs::read_to_string(own_theme(theme)).unwrap();
+        keep_at(theme, b"old", START, true).unwrap();
+        let missing = restore(theme, START + 1).is_err();
+
+        // a deleted theme: only the copy is left
+        restore(theme, START).unwrap();
+        let deleted = (read(), times(theme).len());
+        // one that has changed since
+        std::fs::write(own_theme(theme), "new").unwrap();
+        restore(theme, START).unwrap();
+        let changed = (read(), times(theme).len());
+        // and back to the newer version: both already have a copy
+        restore(theme, times(theme)[0]).unwrap();
+        let back = (read(), times(theme).len());
+        let listed = all_themes().contains(&theme.to_string());
+        let _ = std::fs::remove_file(own_theme(theme));
+        clean_up(&[theme]);
+
+        assert!(missing);
+        assert_eq!(deleted, ("old".to_string(), 1));
+        assert_eq!(changed, ("old".to_string(), 2));
+        assert_eq!(back, ("new".to_string(), 2));
+        assert!(listed);
     }
 
     #[test]

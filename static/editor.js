@@ -565,7 +565,7 @@ async function deleteTheme() {
     const name = theme;
     if (
         !(await ask(
-            `Delete the theme "${name}"? This can't be undone. OBS sources using it will show the plain style.`,
+            `Delete the theme "${name}"? File > Restore can bring it back. OBS sources using it will show the plain style.`,
             "Delete",
         ))
     )
@@ -633,6 +633,70 @@ async function renameTheme() {
         showMessage(
             renamed
                 ? "Renamed, but the theme list couldn't be reloaded. Refresh the page."
+                : "Couldn't reach Now Playing. Is it running?",
+        );
+    }
+}
+
+// ============================================================
+// Restore: brings back a copy from before a save or a delete (see backups.rs)
+// ============================================================
+const timeText = time => new Date(time * 1000).toLocaleString([], { dateStyle: "medium", timeStyle: "short" });
+
+const isCustom = name =>
+    themes.some(f => f.name === "custom" && f.themes.some(t => t.toLowerCase() === name.toLowerCase()));
+
+// Fills File > Restore: the copies of the theme that's open first, then the other themes'
+async function listBackups() {
+    const line = text => el("option", { disabled: true }, text);
+    let groups;
+    try {
+        const res = await fetch("/backups", { cache: "no-store" });
+        const all = await res.json();
+        all.sort((a, b) => (b.theme === theme) - (a.theme === theme));
+        groups = all.map(({ theme: name, times }) =>
+            el(
+                "optgroup",
+                { label: isCustom(name) ? name : `Deleted: ${name}` },
+                ...times.map(time => el("option", { value: `${name}/${time}` }, timeText(time))),
+            ),
+        );
+        if (!all.length) groups = [line("No copies yet")];
+    } catch {
+        groups = [line("Couldn't load the copies")];
+    }
+    $("backup").replaceChildren(...groups);
+    $("backup").value = ""; // nothing picked yet
+}
+
+async function restoreTheme() {
+    const [name, time] = $("backup").value.split("/");
+    $("backup").value = "";
+    if (!time) return;
+    const kept = isCustom(name) ? " The version you have now is kept as a copy." : "";
+    const lost = unsaved() ? " Your unsaved changes will be lost." : "";
+    if (!(await ask(`Bring back "${name}" from ${timeText(time)}?${kept}${lost}`, "Restore"))) return;
+    let restored = false;
+    try {
+        const res = await fetch("/backups/" + encodeURIComponent(name) + "/restore", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ time: Number(time) }),
+        });
+        if (res.ok) {
+            restored = true;
+            showMessage(`Restored ${name} from ${timeText(time)}.`);
+            await loadThemes();
+            const all = themes.flatMap(f => f.themes);
+            openTheme(all.find(t => t.toLowerCase() === name.toLowerCase()));
+        } else {
+            const message = await res.text();
+            showMessage(`Couldn't restore the theme. ${message}`);
+        }
+    } catch {
+        showMessage(
+            restored
+                ? "Restored, but the theme list couldn't be reloaded. Refresh the page."
                 : "Couldn't reach Now Playing. Is it running?",
         );
     }
@@ -715,7 +779,7 @@ function compare(on) {
     applyAll();
 }
 
-// File > Open: the arrow keys only move the highlight. A click or Enter opens the theme
+// File > Open and Restore: the arrow keys only move the highlight. A click or Enter picks it
 async function pickTheme() {
     if ($("theme").value === theme) return;
     if (unsaved() && !(await ask("Leave this theme? Your changes haven't been saved.", "Leave"))) {
@@ -724,16 +788,24 @@ async function pickTheme() {
     }
     openTheme($("theme").value);
 }
-$("theme").addEventListener("click", pickTheme);
-$("theme").addEventListener("keydown", e => {
-    if (e.key !== "Enter") return;
-    e.preventDefault();
-    $("fileMenu").hidePopover();
-    pickTheme();
-});
+for (const [id, pick] of [
+    ["theme", pickTheme],
+    ["backup", restoreTheme],
+]) {
+    $(id).addEventListener("click", pick);
+    $(id).addEventListener("keydown", e => {
+        if (e.key !== "Enter") return;
+        e.preventDefault();
+        $("fileMenu").hidePopover();
+        pick();
+    });
+}
 // opening File > Open again highlights the theme that's open, not one arrowed to and left
 $("openMenu").addEventListener("beforetoggle", e => {
     if (e.newState === "open") $("theme").value = theme;
+});
+$("restoreMenu").addEventListener("beforetoggle", e => {
+    if (e.newState === "open") listBackups();
 });
 
 $("compare").addEventListener("pointerdown", () => compare(true));

@@ -534,20 +534,20 @@
     border: 0;
 }
 
-/* File > Open: the themes in a scrolling list */
-#openMenu select {
+/* File > Open and Restore: the themes, or their copies, in a scrolling list */
+:is(#openMenu, #restoreMenu) select {
     width: 220px;
     border: 0;
     background: transparent;
 }
 
-#openMenu option {
+:is(#openMenu, #restoreMenu) option {
     cursor: pointer;
     padding: 2px;
     border-radius: 5px;
 }
 
-#openMenu option:hover:not(:checked) {
+:is(#openMenu, #restoreMenu) option:hover:not(:checked, :disabled) {
     background: var(--hover);
 }
 

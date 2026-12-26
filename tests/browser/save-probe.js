@@ -51,6 +51,7 @@
     // remember what the page sends, and what it's told
     const sent = [];
     const deletes = [];
+    const restores = [];
     // saves and renames in the order they're sent
     const log = [];
     let offline = false;
@@ -63,6 +64,7 @@
             log.push("rename " + url + " " + options.body);
             return realFetch(url, options);
         }
+        if (options?.method === "POST" && url.endsWith("/restore")) restores.push(url + " " + options.body);
         if (options?.method === "POST" && url.endsWith("/delete")) {
             deletes.push(url);
             // as if another tab deleted it first
@@ -349,6 +351,48 @@
     listFails = true;
     r.deletedButNoList = await press("delete");
     listFails = false;
+
+    // File > Restore: a copy of any theme, also a deleted one
+    await pick("default");
+    const openCopies = async () => {
+        el("backup").replaceChildren();
+        document.querySelector("[popovertarget=fileMenu]").click();
+        document.querySelector("[popovertarget=restoreMenu]").click();
+        await until(() => el("backup").options.length);
+    };
+    const pickCopy = async value => {
+        looked = null;
+        el("backup").value = value;
+        el("backup").click();
+        await until(() => looked);
+    };
+    await openCopies();
+    const groups = [...el("backup").children].map(group => `${group.label}: ${group.children.length}`);
+    const dated = [...el("backup").options].every(option => /2023/.test(option.textContent));
+    r.copies = [groups.join(", "), dated ? "dated" : "no dates", el("backup").value || "nothing picked"].join(" / ");
+    setTitle(41);
+    reply = pressCancel;
+    await pickCopy("gone-theme/1699000000");
+    await sleep(100);
+    r.restoreAsks = [
+        looked.question.includes('"gone-theme"') ? "names it" : looked.question,
+        looked.question.includes("unsaved changes will be lost") ? "warns" : "no warning",
+        looked.button,
+        el("theme").value + " " + titleBox().value,
+        restores.length,
+    ].join(" / ");
+    reply = pressOk;
+    await openCopies();
+    await pickCopy("gone-theme/1699000000");
+    await opened("gone-theme");
+    r.restored = [message(), el("theme").value, restores.join(",")].join(" / ");
+    // now it's the open theme, so its copies come first, and what it is now would be kept
+    await openCopies();
+    r.restored += " / first: " + el("backup").children[0].label;
+    reply = pressCancel;
+    await pickCopy("gone-theme/1699000000");
+    r.restored += looked.question.includes("is kept as a copy") ? " / keeps a copy" : " / keeps nothing";
+    reply = pressOk;
 
     // Rename: only on custom themes
     await pick("default");

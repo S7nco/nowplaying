@@ -1,7 +1,7 @@
 // The editor's API, used by the theme editor
 
 use crate::theme_file::{theme_delete, theme_exists, theme_rename, theme_write};
-use crate::themes;
+use crate::{backups, themes};
 use axum::{Json, http::StatusCode, response::IntoResponse, response::Response};
 use serde::Deserialize;
 use serde_json::{Map, Value, json};
@@ -129,6 +129,46 @@ pub async fn rename_theme(
             Json(json!({ "renamed": rename.new_name })).into_response()
         }
         Err(message) => (StatusCode::INTERNAL_SERVER_ERROR, message).into_response(),
+    }
+}
+
+/// GET /backups: the themes that have copies, with the time of each copy, the newest first
+pub async fn get_backups() -> Json<Value> {
+    let list = backups::all_themes()
+        .into_iter()
+        .map(|theme| json!({ "times": backups::times(&theme), "theme": theme }))
+        .collect();
+    Json(Value::Array(list))
+}
+
+#[derive(Deserialize)]
+pub(crate) struct RestoreRequest {
+    time: u64,
+}
+
+/// POST /backups/{theme_name}/restore
+pub async fn restore_theme(
+    axum::extract::Path(theme_name): axum::extract::Path<String>,
+    Json(restore): Json<RestoreRequest>,
+) -> Response {
+    // an included theme can have the name by now, if it came with an update
+    if !themes::valid_name(&theme_name) || included_theme(&theme_name) {
+        return (
+            StatusCode::BAD_REQUEST,
+            format!("\"{theme_name}\" can't be the name of a custom theme."),
+        )
+            .into_response();
+    }
+    if !backups::times(&theme_name).contains(&restore.time) {
+        return (
+            StatusCode::NOT_FOUND,
+            format!("That copy of \"{theme_name}\" isn't there anymore."),
+        )
+            .into_response();
+    }
+    match backups::restore(&theme_name, restore.time) {
+        Ok(()) => Json(json!({ "restored": theme_name })).into_response(),
+        Err(e) => (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()).into_response(),
     }
 }
 
@@ -310,6 +350,26 @@ mod tests {
         assert_eq!(a_text.unwrap(), "/* a */");
         assert_eq!(b_text.unwrap(), "/* b */");
         assert!(!c_made && !con_made);
+    }
+
+    #[test]
+    fn restore_refuses_bad_and_included_names_and_missing_copies() {
+        for (name, expected) in [
+            ("not a name", StatusCode::BAD_REQUEST),
+            ("NEON", StatusCode::BAD_REQUEST),
+            ("no-such-theme-for-tests", StatusCode::NOT_FOUND),
+        ] {
+            let answer = restore_theme(
+                axum::extract::Path(name.to_string()),
+                Json(RestoreRequest { time: 1 }),
+            );
+            let status = tokio::runtime::Builder::new_current_thread()
+                .build()
+                .unwrap()
+                .block_on(answer)
+                .status();
+            assert_eq!(status, expected, "{name}");
+        }
     }
 
     // The editor shows these messages as they are, so every refusal says which

@@ -52,7 +52,7 @@ To start the app with Windows, turn on **Start with Windows** in the tray menu o
 
 Quit the app from the tray, then unzip the new release to the same place as before, so its `NowPlaying` folder lands on top of your old one. Choose **Replace** when Windows asks. Your `config.toml`, `favorites.json`, custom themes and custom fonts are not in the zip, so they stay as they are.
 
-If you unzip into a new folder instead, copy `config.toml`, `favorites.json`, `static\themes\custom` and `static\fonts\custom` over from the old one. If you forget `favorites.json`, open the Theme Gallery once and it copies the stars saved in your browser back into the app.
+If you unzip into a new folder instead, copy `config.toml`, `favorites.json`, `backups`, `static\themes\custom` and `static\fonts\custom` over from the old one. If you forget `favorites.json`, open the Theme Gallery once and it copies the stars saved in your browser back into the app.
 
 If you use **Start with Windows** and move the app to a new folder, open Settings and turn it on again so it points to the new location.
 
@@ -97,9 +97,10 @@ The tab at the top shows the theme you're editing, and whether it's **custom** (
 - **Save** (Ctrl+S): updates the custom theme you're editing. On an included theme, Ctrl+S does **Save As** instead.
 - **File > Save As** (Ctrl+Shift+S): asks for a theme name and keeps your changes as a new theme in `static\themes\custom`, and it appears in the gallery. If a name can't be used, the box says why as you type.
 - **File > Rename:** gives one of your own themes a new name, saving your changes first. Update the `?theme=` part of the URL in OBS, or the source shows the plain style.
+- **File > Restore:** brings back an earlier version of one of your own themes, or one you deleted. The app keeps a copy before you save over a theme (at most one every 10 minutes) and before you delete one, and holds on to the last 10 copies of each theme. Restoring keeps a copy of the version you have now too.
 - **File > Export:** downloads the theme, with your changes, as a `.css` file to keep or share.
-- **File > Delete:** removes one of your own themes, after asking. This can't be undone, and OBS sources using it show the plain style. Rename and Delete are grayed out for included themes.
-- **Replace custom-neon:** what **Save** says when you open an included theme, such as Neon, that you already have a version of. It starts again from the original, so earlier changes to `custom-neon` are lost. To keep them, open `custom-neon` instead.
+- **File > Delete:** removes one of your own themes, after asking. OBS sources using it show the plain style. **File > Restore** can bring it back. Rename and Delete are grayed out for included themes.
+- **Replace custom-neon:** what **Save** says when you open an included theme, such as Neon, that you already have a version of. It starts again from the original, so earlier changes to `custom-neon` are gone from it, but **File > Restore** has a copy. To build on them, open `custom-neon` instead.
 - The included themes can't be overwritten, and saving only works on the PC running the app.
 - **Edit > Copy CSS:** copies the whole theme as text, with your changes at the end.
 - **Preview:** changes the background behind the preview. Popup themes get **Replay popup** to play the popup again with your timing.
@@ -252,6 +253,7 @@ Now Playing runs entirely on your PC. It doesn't send anything to the internet: 
 
 - `config.toml`: your settings
 - `favorites.json`: your favorite themes
+- `backups`: earlier versions of your own themes, for **File > Restore**
 - `nowplaying.log` and `nowplaying.old.log`: what the app did. They don't contain your Windows user name or song titles, but check them before posting them anywhere.
 - `static\cover.jpg`: the current song's cover, for the overlay
 - **Start with Windows**, if you turn it on, adds a `NowPlaying` entry to your Windows startup list in the registry. Turning it off removes it.
