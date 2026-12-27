@@ -60,11 +60,21 @@ async function offerDraft(time, text) {
         if ($("ask").returnValue === "cancel") sendDraft("");
         return;
     }
-    past.push(changes);
-    changes = JSON.parse(text);
+    const before = changes;
+    try {
+        changes = JSON.parse(text);
+        applyAll();
+        buildControls(themeText);
+    } catch {
+        // cut off, or with a value that can't be shown: the theme as it is, with all its settings
+        changes = before;
+        applyAll();
+        buildControls(themeText);
+        showMessage("Couldn't bring back the draft, because its file is damaged. Discard removes it.");
+        return;
+    }
+    past.push(before);
     copied = false;
-    applyAll();
-    buildControls(themeText);
     // settings the theme no longer has, if its file was changed since
     for (const id of Object.keys(changes)) if (!rows.has(id)) delete changes[id];
     updateButtons();

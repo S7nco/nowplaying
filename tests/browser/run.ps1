@@ -542,6 +542,9 @@ Test-Check "auto save keeps one draft of all the changes, and undoing them remov
 Test-Check "a draft is offered when its theme opens, and Enter doesn't throw it away" ($save.draftAsks -eq "Bring back your unsaved changes to `"default`" from (date)? / Bring Back / askOk") $save.draftAsks
 Test-Check "Esc keeps the draft for later, Bring Back brings the changes back (Undo too), Discard removes it" ($save.draftOffered -eq "the theme's Discard 0 | 35 Discard 0 unsaved | default {`"titleSize`":36} | undone | the theme's Discard 1 | removed") $save.draftOffered
 Test-Check "saving before the auto save makes no draft afterwards" ($save.draftAfterSave -eq 0) $save.draftAfterSave
+
+$damaged = "the theme's Discard 0 / Couldn't bring back the draft, because its file is damaged. Discard removes it. / all rows / false"
+Test-Check "a damaged draft says so, and the theme opens as it is (0.6.7 gave only a script error)" ($save.draftDamaged -eq "$damaged | $damaged") $save.draftDamaged
 Test-Check "Import suggests a free name like the file's, and a taken, included or reserved one gets a number" ($save.importNames -eq "My-Theme-1, neon-1, Saved-In-Time-1, imported, con-1, 60 long") $save.importNames
 Test-Check "Import warns about unsaved changes, adds the theme and opens it with its own values" ($save.imported -eq "Your unsaved changes will be lost. Import as a new theme named: / Import / Imported my-import. / my-import / 31 / asks for a file") $save.imported
 Test-Check "a file that isn't a theme, or is too large, says so and nothing opens" ($save.importRefused -eq "Couldn't import the theme. That file isn't a theme: it has no CSS in it. / Couldn't import the theme. The file is larger than 5 MB. / my-import") $save.importRefused

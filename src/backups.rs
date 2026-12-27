@@ -80,7 +80,11 @@ fn keep_at(theme: &str, css: &[u8], now: u64, gap: u64) -> Result<()> {
 
     // a version that already has a copy doesn't need another, like after going back and forth with Restore
     let same = |time: &u64| std::fs::read(file(theme, *time)).is_ok_and(|old| old == css);
-    if times(theme).iter().any(same) {
+    if let Some(old) = times(theme).into_iter().find(same) {
+        // it's the latest version again, so it goes to the top of the list
+        if old != newest {
+            std::fs::rename(file(theme, old), file(theme, now.max(newest + 1)))?;
+        }
         return Ok(());
     }
 
@@ -203,6 +207,21 @@ mod tests {
         assert_eq!(changed, ("old".to_string(), 2));
         assert_eq!(back, ("new".to_string(), 2));
         assert!(listed);
+    }
+
+    // 0.6.7: a copy that was already there stayed where it was in the list
+    #[test]
+    fn after_a_delete_the_newest_copy_is_the_deleted_version() {
+        let theme = "zz-test-backup-top";
+        clean_up(&[theme]);
+        keep_at(theme, b"one", START, 0).unwrap(); // saved over with two
+        keep_at(theme, b"two", START + 60, 0).unwrap(); // one is restored
+        keep_at(theme, b"one", START + 120, 0).unwrap(); // and deleted
+        let copies = times(theme);
+        let top = std::fs::read_to_string(file(theme, copies[0]));
+        clean_up(&[theme]);
+        assert_eq!(top.unwrap(), "one");
+        assert_eq!(copies, [START + 120, START + 60]);
     }
 
     #[test]

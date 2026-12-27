@@ -543,6 +543,22 @@
     await sleep(400);
     r.draftAfterSave = drafts.sent.length;
 
+    // a damaged draft: cut off, or with a value that can't be shown (0.6.7 gave only a script error, and lost rows)
+    const rowCount = () => document.querySelectorAll(".control").length;
+    await pick("default");
+    const allRows = rowCount();
+    r.draftDamaged = [];
+    for (const damaged of ['{"titleSize":3', '{"titleSize":30,"coverShadow":{}}']) {
+        drafts.kept.default = damaged;
+        el("statusUpdate").textContent = "";
+        const after = await reopen(pressOk);
+        r.draftDamaged.push(
+            [after, message(), rowCount() === allRows ? "all rows" : rowCount(), leaving()].join(" / "),
+        );
+    }
+    r.draftDamaged = r.draftDamaged.join(" | ");
+    drafts.kept = {};
+
     // Import: a file picked in File > Import
     drafts.minutes = 0;
     const pickFile = (name, text) => {
