@@ -138,15 +138,15 @@
 
             <section class="panel">
                 <h2>Theme Editor</h2>
-                <label class="field">
+                <label class="choice">
+                    <input type="checkbox" id="autosave" />
                     <span
-                        >Auto save, in minutes
+                        >Auto save drafts
                         <small
-                            >Keeps a draft of your unsaved changes this often. 0 turns it off. Also the shortest time
-                            between two copies in File &gt; Restore.</small
+                            >Keeps your unsaved changes in case the page or the PC closes. Your theme only changes when
+                            you save.</small
                         ></span
                     >
-                    <input type="number" id="autosave" min="0" max="60" />
                 </label>
                 <span id="autosave-status" class="status"></span>
             </section>

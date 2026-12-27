@@ -97,12 +97,12 @@ The tab at the top shows the theme you're editing, and whether it's **custom** (
 - **Save** (Ctrl+S): updates the custom theme you're editing. On an included theme, Ctrl+S does **Save As** instead.
 - **File > Save As** (Ctrl+Shift+S): asks for a theme name and keeps your changes as a new theme in `static\themes\custom`, and it appears in the gallery. If a name can't be used, the box says why as you type.
 - **File > Rename:** gives one of your own themes a new name, saving your changes first. Update the `?theme=` part of the URL in OBS, or the source shows the plain style.
-- **File > Restore:** brings back an earlier version of one of your own themes, or one you deleted. The app keeps a copy before you save over a theme (at most one every 10 minutes, or the auto save time you set) and before you delete one, and holds on to the last 10 copies of each theme. Restoring keeps a copy of the version you have now too.
+- **File > Restore:** brings back an earlier version of one of your own themes, or one you deleted. The app keeps a copy before you save over a theme (at most one every 10 minutes) and before you delete one, and holds on to the last 10 copies of each theme. Restoring keeps a copy of the version you have now too.
 - **File > Import:** adds a theme from a `.css` file, such as one someone exported and shared. It asks for a name first, and it never replaces a theme you have.
 - **File > Export:** downloads the theme, with your changes, as a `.css` file to keep or share.
 - **File > Delete:** removes one of your own themes, after asking. OBS sources using it show the plain style. **File > Restore** can bring it back. Rename and Delete are grayed out for included themes.
 - **Replace custom-neon:** what **Save** says when you open an included theme, such as Neon, that you already have a version of. It starts again from the original, so earlier changes to `custom-neon` are gone from it, but **File > Restore** has a copy. To build on them, open `custom-neon` instead.
-- **Auto save:** every 10 minutes, the app keeps a draft of changes you haven't saved, in case the page or the PC closes. The theme itself only changes when you save. The next time you open that theme, the editor asks whether to bring the draft back. **Settings > Theme Editor** changes the time or turns it off.
+- **Auto save:** about 30 seconds after a change, the app keeps a draft of everything you haven't saved, in case the page or the PC closes. The theme itself only changes when you save. The next time you open that theme, the editor asks whether to bring the draft back. You can switch it off in **Settings > Theme Editor**.
 - The included themes can't be overwritten, and saving only works on the PC running the app.
 - **Edit > Copy CSS:** copies the whole theme as text, with your changes at the end.
 - **Preview:** changes the background behind the preview. Popup themes get **Replay popup** to play the popup again with your timing.
@@ -117,7 +117,7 @@ Right-click the tray icon and choose **Settings**, or open `http://localhost:500
 - **Players:** add or remove players. **Detected right now** lists the media apps Windows can see, each with an **Add** button
 - **Browsers:** if you add one, such as Firefox, any video or audio it reports to Windows can show on the overlay, not just music, and the equalizer reacts to all of the browser's sound
 - **Network:** choose who can connect, change the port, and add other names for this PC. If a change needs a restart, a **Restart Now** button appears
-- **Theme Editor:** how often the editor auto saves a draft of your unsaved changes
+- **Theme Editor:** switch off **Auto save drafts** if you don't want the editor to keep your unsaved changes
 - **Startup:** start Now Playing when you sign in to Windows
 - **Appearance:** choose how the Gallery, Editor and Settings pages look: Auto (follows Windows), Light, Dark, or Black, a true black page that's easier on OLED screens. This one is saved in your browser, not in `config.toml`
 
@@ -195,20 +195,20 @@ A new theme file shows up in the Theme Gallery after you refresh the page. Star 
 
 Most settings can be changed on the [Settings](#settings) page. To edit them by hand, copy `config.example.toml` to `config.toml` (next to `nowplaying.exe`). Every setting is optional. Changes are picked up within a couple of seconds while the app runs. `port` and `bind_address` need a **Restart**.
 
-| Setting            | Default                              | What it does                                                                                                                    |
-| ------------------ | ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------- |
-| `port`             | 5000                                 | Port the overlay server uses                                                                                                    |
-| `bind_address`     | `"127.0.0.1"`                        | Who can connect: `"127.0.0.1"` is this PC only. `"0.0.0.0"` lets other devices on your network connect (see Network Note)       |
-| `allowed_hosts`    | `[]`                                 | Extra names the overlay can be opened by from other devices. IP addresses and this PC's own name always work (see Network Note) |
-| `process_name`     | `"AmpLibraryAgent.exe, Spotify.exe"` | The players' process names, used to capture audio for the equalizer                                                             |
-| `app_id_match`     | `"applemusic, spotify"`              | Part of the player's Windows media ID, used to find the right player                                                            |
-| `tray_themes`      | `["default"]`                        | Themes shown in the tray menu until you pick favorites in the gallery                                                           |
-| `eq_floor_db`      | `-73.0`                              | Equalizer level shown as an empty bar (see below)                                                                               |
-| `eq_ceil_db`       | `-27.0`                              | Equalizer level shown as a full bar (see below)                                                                                 |
-| `eq_tilt_db`       | `3.0`                                | How much each higher band is boosted (see below)                                                                                |
-| `eq_min_hz`        | `60.0`                               | Where the first bar starts, in Hz: 20 to 1000 (see below)                                                                       |
-| `eq_max_hz`        | `12000.0`                            | Where the last bar ends, in Hz: 2000 to 20000 (see below)                                                                       |
-| `autosave_minutes` | `10`                                 | Minutes between auto saves in the Theme Editor: 0 to 60. 0 turns it off                                                         |
+| Setting         | Default                              | What it does                                                                                                                    |
+| --------------- | ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------- |
+| `port`          | 5000                                 | Port the overlay server uses                                                                                                    |
+| `bind_address`  | `"127.0.0.1"`                        | Who can connect: `"127.0.0.1"` is this PC only. `"0.0.0.0"` lets other devices on your network connect (see Network Note)       |
+| `allowed_hosts` | `[]`                                 | Extra names the overlay can be opened by from other devices. IP addresses and this PC's own name always work (see Network Note) |
+| `process_name`  | `"AmpLibraryAgent.exe, Spotify.exe"` | The players' process names, used to capture audio for the equalizer                                                             |
+| `app_id_match`  | `"applemusic, spotify"`              | Part of the player's Windows media ID, used to find the right player                                                            |
+| `tray_themes`   | `["default"]`                        | Themes shown in the tray menu until you pick favorites in the gallery                                                           |
+| `eq_floor_db`   | `-73.0`                              | Equalizer level shown as an empty bar (see below)                                                                               |
+| `eq_ceil_db`    | `-27.0`                              | Equalizer level shown as a full bar (see below)                                                                                 |
+| `eq_tilt_db`    | `3.0`                                | How much each higher band is boosted (see below)                                                                                |
+| `eq_min_hz`     | `60.0`                               | Where the first bar starts, in Hz: 20 to 1000 (see below)                                                                       |
+| `eq_max_hz`     | `12000.0`                            | Where the last bar ends, in Hz: 2000 to 20000 (see below)                                                                       |
+| `autosave`      | `true`                               | Keep a draft of unsaved changes in the Theme Editor. `false` turns it off                                                       |
 
 `process_name` and `app_id_match` take a comma-separated list, matched by position: the first entry in each belongs to the first player, the second to the second player, and so on. The overlay follows the player that is playing, and stays on the last one when nothing is.
 

@@ -58,7 +58,7 @@
     let listFails = false;
     let alreadyGone = false;
     // plays the app's part for the drafts (drafts.rs). Auto save is off until its own checks
-    const drafts = { minutes: 0, kept: {}, sent: [] };
+    const drafts = { wait: 0, kept: {}, sent: [] };
     const realFetch = window.fetch;
 
     window.fetch = (url, options) => {
@@ -70,7 +70,7 @@
                 return Promise.resolve(new Response(null, { status: 204 }));
             }
             const changes = drafts.kept[name] ?? null;
-            return Promise.resolve(Response.json({ minutes: drafts.minutes, time: changes && 1699000000, changes }));
+            return Promise.resolve(Response.json({ wait: drafts.wait, time: changes && 1699000000, changes }));
         }
         if (listFails && url === "/themes.json") return Promise.reject(new TypeError("offline"));
         if (options?.method === "POST" && url.endsWith("/rename")) {
@@ -483,10 +483,12 @@
 
     // Auto save: off so far, so nothing was sent
     r.draftsWhenOff = drafts.sent.length;
-    drafts.minutes = 0.005; // 0.3 s
+    drafts.wait = 0.3; // seconds
     await pick("neon");
     await pick("default");
     const themeSize = titleBox().value;
+    el("statusUpdate").textContent = "";
+
     // two quick changes make one draft, and taking them back removes it
     setTitle(33);
     setTitle(34);
@@ -560,7 +562,7 @@
     drafts.kept = {};
 
     // Import: a file picked in File > Import
-    drafts.minutes = 0;
+    drafts.wait = 0;
     const pickFile = (name, text) => {
         const files = new DataTransfer();
         files.items.add(new File([text], name));

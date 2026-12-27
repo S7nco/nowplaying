@@ -51,8 +51,7 @@ function showState(state) {
     notice.textContent = notes.join("\n\n");
     notice.hidden = notes.length === 0;
     showNetworkState(state);
-    // don't replace a time someone is still typing
-    if (document.activeElement !== autosaveBox) autosaveBox.value = state.settings.autosave_minutes;
+    autosaveBox.checked = state.settings.autosave;
 }
 
 // ==============================
@@ -491,11 +490,8 @@ document.getElementById("restart").addEventListener("click", async event => {
 // ==============================
 
 autosaveBox.addEventListener("change", async () => {
-    const minutes = Number(autosaveBox.value);
-    const good = autosaveBox.value !== "" && Number.isInteger(minutes) && minutes >= 0 && minutes <= 60;
-    if (!good) setStatus(autosaveStatus, "The time must be a whole number from 0 to 60.", true);
-    if (good && (await save({ autosave_minutes: minutes }, autosaveStatus))) return;
-    autosaveBox.value = (await getState()).settings.autosave_minutes; // back to what's in config.toml
+    const saved = await save({ autosave: autosaveBox.checked }, autosaveStatus);
+    if (!saved) autosaveBox.checked = !autosaveBox.checked; // back to what it was
 });
 
 // ==============================

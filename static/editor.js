@@ -403,11 +403,11 @@ function openTheme(name) {
                 // give the cover and fonts a moment, then see what the theme responds to
                 setTimeout(async () => {
                     const text = await cssText;
-                    const { minutes = 0, time, changes: kept } = await draft;
+                    const { wait = 0, time, changes: kept } = await draft;
                     if (frame !== mine) return; // another theme was picked meanwhile
                     // check against the full sample, as a live stream has no progress bar to find
                     // Your own song comes back with the next update
-                    autosave = minutes;
+                    draftWait = wait;
                     win.applyNowPlaying({}); // no song, so the overlay shows its sample
                     buildControls(text);
                     shown?.remove();

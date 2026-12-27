@@ -8,6 +8,9 @@ use serde_json::{Value, json};
 use std::io::Result;
 use std::time::UNIX_EPOCH;
 
+/// The editor sends a draft this many seconds after a change
+const WAIT: u32 = 30;
+
 fn file(theme: &str) -> String {
     format!("backups/{theme}.draft.json")
 }
@@ -43,11 +46,16 @@ pub fn rename(old: &str, new: &str) {
     let _ = std::fs::rename(file(old), file(new));
 }
 
-/// GET /drafts/{theme_name}: the draft, if there is one, and how often the editor should auto save
+/// GET /drafts/{theme_name}: the draft, if there is one, and how long the editor waits
+/// before it auto saves (0 when that's switched off in Settings)
 pub async fn get_draft(Path(theme_name): Path<String>) -> Json<Value> {
     let (time, changes) = read(&theme_name).unzip();
-    let minutes = crate::config::get().autosave_minutes;
-    Json(json!({ "minutes": minutes, "time": time, "changes": changes }))
+    let wait = if crate::config::get().autosave {
+        WAIT
+    } else {
+        0
+    };
+    Json(json!({ "wait": wait, "time": time, "changes": changes }))
 }
 
 /// PUT /drafts/{theme_name}: the changes as text, or nothing to remove the draft

@@ -146,9 +146,6 @@ fn check(c: &Config, errors: &mut Errors) {
     if !(2000.0..=20000.0).contains(&c.eq_max_hz) {
         bad("eq_max_hz", "Must be between 2000 and 20000");
     }
-    if c.autosave_minutes > 60 {
-        bad("autosave_minutes", "Must be between 0 and 60");
-    }
     let players = crate::media::split_list(&c.process_name).len();
     if crate::media::split_list(&c.app_id_match).len() != players {
         bad(
@@ -258,7 +255,6 @@ mod tests {
             ("eq_tilt_db", Box::new(|c| c.eq_tilt_db = 20.0)),
             ("eq_min_hz", Box::new(|c| c.eq_min_hz = 5.0)),
             ("eq_max_hz", Box::new(|c| c.eq_max_hz = 30000.0)),
-            ("autosave_minutes", Box::new(|c| c.autosave_minutes = 61)),
             (
                 "app_id_match",
                 Box::new(|c| c.app_id_match = "applemusic".into()),

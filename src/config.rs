@@ -14,8 +14,8 @@ pub struct Config {
     pub eq_tilt_db: f32,            // boost for higher bands, per band
     pub eq_min_hz: f32,             // where the first bar starts
     pub eq_max_hz: f32,             // where the last bar ends
-    pub autosave_minutes: u16, // how often the editor keeps a draft of unsaved changes. 0 = never
-    pub tray_themes: Vec<String>, // themes listed in the tray menu (the gallery shows all)
+    pub autosave: bool,             // whether the editor keeps a draft of unsaved changes
+    pub tray_themes: Vec<String>,   // themes listed in the tray menu (the gallery shows all)
     pub bind_address: String, // who can connect: "0.0.0.0" = any device on your network, "127.0.0.1" = only your own machine
     pub allowed_hosts: Vec<String>, // extra names the overlay may be opened by (this PC's own name always works)
 }
@@ -26,6 +26,8 @@ static RESTART_NOTED: Mutex<Option<(u16, String)>> = Mutex::new(None);
 // The current settings. A reload swaps in a new copy; code still using the old one finishes safely
 static CONFIG: OnceLock<RwLock<Arc<Config>>> = OnceLock::new();
 pub const FILE: &str = "config.toml";
+/// Only in 0.6.7, so it isn't reported as unknown
+const OLD_AUTOSAVE: &str = "autosave_minutes";
 
 fn slot() -> &'static RwLock<Arc<Config>> {
     CONFIG.get_or_init(|| {
@@ -55,7 +57,7 @@ impl Default for Config {
             eq_tilt_db: 3.0,
             eq_min_hz: 60.0,
             eq_max_hz: 12000.0,
-            autosave_minutes: 10,
+            autosave: true,
             tray_themes: vec!["default".into()],
             bind_address: "127.0.0.1".into(),
             allowed_hosts: Vec::new(),
@@ -83,6 +85,13 @@ pub fn read_file() -> Result<(Config, Vec<String>), String> {
 fn parse(text: &str) -> Result<Config, String> {
     let mut cfg: Config = toml::from_str(text).map_err(|e| e.to_string())?;
     cfg.bind_address = cfg.bind_address.trim().to_string();
+
+    // 0.6.7 had a time instead, where 0 was off: that stays off until it's switched on
+    let file: toml::Table = toml::from_str(text).map_err(|e| e.to_string())?;
+    let was_off = file.get(OLD_AUTOSAVE).and_then(|v| v.as_integer()) == Some(0);
+    if was_off && !file.contains_key("autosave") {
+        cfg.autosave = false;
+    }
     Ok(cfg)
 }
 
@@ -95,7 +104,7 @@ fn unknown_settings(text: &str) -> Vec<String> {
         return Vec::new();
     };
     file.keys()
-        .filter(|name| !known.contains_key(*name))
+        .filter(|name| !known.contains_key(*name) && *name != OLD_AUTOSAVE)
         .cloned()
         .collect()
 }
@@ -257,6 +266,21 @@ mod tests {
         }
         // a file with an error is still refused
         assert!(parse("port = \"abc\"").is_err());
+    }
+
+    // 0.6.7 had autosave_minutes, with 0 for off
+    #[test]
+    fn auto_save_switched_off_in_0_6_7_stays_off() {
+        for (text, on) in [
+            ("", true),
+            ("autosave_minutes = 0", false),
+            ("autosave_minutes = 5", true),
+            ("autosave_minutes = 0\nautosave = true", true),
+            ("autosave = false\nautosave_minutes = 5", false),
+        ] {
+            assert_eq!(parse(text).ok().unwrap().autosave, on, "{text}");
+            assert!(unknown_settings(text).is_empty(), "{text}");
+        }
     }
 
     #[test]

@@ -1,13 +1,13 @@
 // Auto save: while a theme has unsaved changes, the app keeps a draft of them (see drafts.rs), in case the page
 // or the PC closes. Opening the theme again offers it. Saving puts the changes in the theme and removes the draft
 
-let autosave = 0; // minutes between auto saves, from Settings. 0 is off
+let draftWait = 0; // seconds from a change to its draft. 0 when auto save is switched off in Settings
 let draftTimer = 0;
 let drafting = Promise.resolve(); // the draft being sent
 
 const draftUrl = name => "/drafts/" + encodeURIComponent(name);
 
-// The theme's draft, and how often to auto save. Nothing if the app doesn't answer, or on another device
+// The theme's draft, and how long to wait before making one. Nothing if the app doesn't answer, or on another device
 async function readDraft(name) {
     try {
         const res = await fetch(draftUrl(name), { cache: "no-store" });
@@ -28,19 +28,15 @@ function sendDraft(text) {
 
 // After a change: auto saves once the time is up, with everything changed until then
 function planDraft() {
-    if (!autosave || draftTimer) return;
+    if (!draftWait || draftTimer) return;
     draftTimer = setTimeout(async () => {
         draftTimer = 0;
         const any = Object.keys(changes).length > 0; // Undo can take them all back
         const kept = await sendDraft(any ? JSON.stringify(changes) : "");
-        if (!any) return;
-        if (kept) {
-            showMessage("Auto saved a draft. Use Save to put your changes in the theme.");
-        } else {
-            showMessage("Couldn't auto save your changes. Is Now Playing running?");
-            planDraft();
-        }
-    }, autosave * 60000);
+        if (kept || !any) return;
+        showMessage("Couldn't auto save your changes. Is Now Playing running?");
+        planDraft(); // tries again
+    }, draftWait * 1000);
 }
 
 function cancelDraft() {

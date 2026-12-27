@@ -145,18 +145,13 @@ window.addEventListener("error", e => probeErrors.push(e.message));
         r.rangeSaved = __puts.splice(0).join(" ; ");
     }
 
-    // the auto save time: a good one is saved, and an empty box or a wrong one goes back to what it was
-    const minutes = document.getElementById("autosave");
-    if (minutes) {
-        const type = async value => {
-            minutes.value = value;
-            minutes.dispatchEvent(new Event("change"));
-            // back to 10, what config.toml has here, however long the answer takes
-            for (let i = 0; i < 100 && minutes.value !== "10"; i++) await sleep(50);
-            return `${__puts.splice(0).join(" ; ") || "nothing sent"}, ${minutes.value}`;
-        };
-        r.autosave = [minutes.value, await type("5"), await type(""), await type("61"), await type("2.5")].join(" | ");
-        r.autosaveSays = text("autosave-status");
+    // the auto save switch
+    const autosave = document.getElementById("autosave");
+    if (autosave) {
+        const before = autosave.checked ? "on" : "off";
+        autosave.click();
+        r.autosave = `${before} / ${__puts.splice(0).join(" ; ")}`;
+        for (let i = 0; i < 100 && text("autosave-status") !== "Saved"; i++) await sleep(50);
     }
 
     // the 8 and the 64 bars each show their own levels (0.6.2 showed only the 8)

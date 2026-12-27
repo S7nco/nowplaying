@@ -7,8 +7,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 /// The most copies of one theme
 const KEEP: usize = 10;
 /// Saving again within this many seconds of the newest copy doesn't make another one,
-/// or a few quick saves would push out the version from before them.
-/// It's the auto save time from Settings, or this when auto save is off
+/// or a few quick saves would push out the version from before them
 const GAP: u64 = 10 * 60;
 
 fn folder(theme: &str) -> String {
@@ -63,11 +62,7 @@ pub fn times(theme: &str) -> Vec<u64> {
 pub fn keep(theme: &str, always: bool) -> Result<()> {
     let css = std::fs::read(own_theme(theme))?;
     let now = SystemTime::now().duration_since(UNIX_EPOCH);
-    let gap = match crate::config::get().autosave_minutes {
-        _ if always => 0,
-        0 => GAP,
-        minutes => u64::from(minutes) * 60,
-    };
+    let gap = if always { 0 } else { GAP };
     keep_at(theme, &css, now.unwrap_or_default().as_secs(), gap)
 }
 
