@@ -17,7 +17,7 @@ serves the overlay as a local web page, and ships with themes, an audio equalize
 - Can hide itself while the music is paused, and come back when it plays again (off unless you turn it on for a theme).
 - A Theme Gallery to preview every theme, with search, folder and feature filters, favorites and test backgrounds. Click a theme to see it bigger, with the exact OBS size.
 - A sound wave that moves with the music: a line like on an oscilloscope, or a waveform of the last few seconds.
-- A Theme Editor to show or hide parts of the overlay and change a theme's colors, equalizer, gradients, fonts (your own too) and text style, sizes, shadows, borders, cover filters, and popup timing, see it as you go, hold Compare to see the original, and save, rename, export or delete your own themes.
+- A Theme Editor to show or hide parts of the overlay and change a theme's colors, equalizer, gradients, fonts (your own too) and text style, sizes, shadows, borders, cover filters, and popup timing, see it as you go, hold Compare to see the original, and save, rename, import, export or delete your own themes. It keeps earlier versions of them, and drafts of unsaved work.
 - A Settings page for the equalizer, players, network, starting with Windows and the page look, with no files to edit.
 - Auto, Light, Dark and Black looks for the Gallery, Editor and Settings pages, picked in Settings (Auto follows Windows).
 - Themes are plain CSS files. Examples are included, and you can make your own ([how to make a theme](THEMES.md)).
