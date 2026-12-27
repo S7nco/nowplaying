@@ -142,6 +142,12 @@ pub(crate) fn router(state: AppState) -> Router {
             "/themes/custom/{theme_name}/rename",
             axum::routing::post(crate::editor::rename_theme),
         )
+        .route(
+            "/themes/custom/{theme_name}/import",
+            // room for a theme with its own pictures or fonts inside (editor.js has the same limit)
+            axum::routing::post(crate::editor::import_theme)
+                .layer(axum::extract::DefaultBodyLimit::max(5 * 1024 * 1024)),
+        )
         .route("/backups", get(crate::editor::get_backups))
         .route(
             "/backups/{theme_name}/restore",

@@ -98,6 +98,7 @@ The tab at the top shows the theme you're editing, and whether it's **custom** (
 - **File > Save As** (Ctrl+Shift+S): asks for a theme name and keeps your changes as a new theme in `static\themes\custom`, and it appears in the gallery. If a name can't be used, the box says why as you type.
 - **File > Rename:** gives one of your own themes a new name, saving your changes first. Update the `?theme=` part of the URL in OBS, or the source shows the plain style.
 - **File > Restore:** brings back an earlier version of one of your own themes, or one you deleted. The app keeps a copy before you save over a theme (at most one every 10 minutes, or the auto save time you set) and before you delete one, and holds on to the last 10 copies of each theme. Restoring keeps a copy of the version you have now too.
+- **File > Import:** adds a theme from a `.css` file, such as one someone exported and shared. It asks for a name first, and it never replaces a theme you have.
 - **File > Export:** downloads the theme, with your changes, as a `.css` file to keep or share.
 - **File > Delete:** removes one of your own themes, after asking. OBS sources using it show the plain style. **File > Restore** can bring it back. Rename and Delete are grayed out for included themes.
 - **Replace custom-neon:** what **Save** says when you open an included theme, such as Neon, that you already have a version of. It starts again from the original, so earlier changes to `custom-neon` are gone from it, but **File > Restore** has a copy. To build on them, open `custom-neon` instead.

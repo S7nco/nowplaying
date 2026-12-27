@@ -103,6 +103,18 @@ pub fn theme_rename(old_name: &str, new_name: &str) -> Result<(), String> {
     Ok(())
 }
 
+/// Writes a theme from someone's file, exactly as it is. The caller must check the name first
+pub fn theme_import(name: &str, css: &str) -> Result<(), String> {
+    let web_page = css.trim_start().starts_with('<');
+    let has_rules = code_chars(css).iter().any(|&(_, c)| c == '{');
+    if web_page || !has_rules || css.contains('\0') {
+        return Err("That file isn't a theme: it has no CSS in it.".into());
+    }
+    scanner(css).map_err(|e| format!("{e}."))?; // or Save couldn't change it later
+    let path = format!("static/themes/custom/{name}.css");
+    crate::files::write_atomic(&path, css.as_bytes()).map_err(|e| e.to_string())
+}
+
 /// if an existing variable is there then replace it
 /// Put a new setting's line at the end of the respective block
 fn edit_line(text: &str, name: &str, value: &str) -> Result<String, &'static str> {

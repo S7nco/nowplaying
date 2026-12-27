@@ -1,6 +1,6 @@
 // The editor's API, used by the theme editor
 
-use crate::theme_file::{theme_delete, theme_exists, theme_rename, theme_write};
+use crate::theme_file::{theme_delete, theme_exists, theme_import, theme_rename, theme_write};
 use crate::{backups, drafts, themes};
 use axum::{Json, http::StatusCode, response::IntoResponse, response::Response};
 use serde::Deserialize;
@@ -88,42 +88,8 @@ pub async fn rename_theme(
     if let Some(refusal) = check_own_theme(&theme_name, "rename") {
         return refusal;
     }
-    if !themes::valid_name(&rename.new_name) {
-        return (
-            StatusCode::BAD_REQUEST,
-            format!("\"{}\" is not a valid theme name.", rename.new_name),
-        )
-            .into_response();
-    }
-    if included_theme(&rename.new_name) {
-        return (
-            StatusCode::BAD_REQUEST,
-            format!(
-                "\"{}\" is the name of an included theme. Pick another name.",
-                rename.new_name
-            ),
-        )
-            .into_response();
-    }
-    if themes::device_name(&rename.new_name) {
-        return (
-            StatusCode::BAD_REQUEST,
-            format!(
-                "\"{}\" is a reserved device name. Pick another name.",
-                rename.new_name
-            ),
-        )
-            .into_response();
-    }
-    if theme_exists(&rename.new_name) {
-        return (
-            StatusCode::CONFLICT,
-            format!(
-                "A custom theme called \"{}\" already exists.",
-                rename.new_name
-            ),
-        )
-            .into_response();
+    if let Some(refusal) = check_new_name(&rename.new_name) {
+        return refusal;
     }
     match theme_rename(&theme_name, &rename.new_name) {
         Ok(()) => {
@@ -136,6 +102,23 @@ pub async fn rename_theme(
             Json(json!({ "renamed": rename.new_name })).into_response()
         }
         Err(message) => (StatusCode::INTERNAL_SERVER_ERROR, message).into_response(),
+    }
+}
+
+/// POST /themes/custom/{theme_name}/import: the theme's CSS, as it is in the file
+pub async fn import_theme(
+    axum::extract::Path(theme_name): axum::extract::Path<String>,
+    css: String,
+) -> Response {
+    if let Some(refusal) = check_new_name(&theme_name) {
+        return refusal;
+    }
+    match theme_import(&theme_name, &css) {
+        Ok(()) => {
+            drafts::remove(&theme_name); // left from an older theme with that name
+            Json(json!({ "imported": theme_name })).into_response()
+        }
+        Err(message) => (StatusCode::BAD_REQUEST, message).into_response(),
     }
 }
 
@@ -224,6 +207,50 @@ fn check_own_theme(name: &str, action: &str) -> Option<Response> {
             (
                 StatusCode::NOT_FOUND,
                 format!("No custom theme called \"{}\" exists.", name),
+            )
+                .into_response(),
+        );
+    }
+    None
+}
+
+/// Why a theme can't get this new name, as the answer to send back. None if it can
+fn check_new_name(name: &str) -> Option<Response> {
+    if !themes::valid_name(name) {
+        return Some(
+            (
+                StatusCode::BAD_REQUEST,
+                format!("\"{}\" is not a valid theme name.", name),
+            )
+                .into_response(),
+        );
+    }
+    if included_theme(name) {
+        return Some(
+            (
+                StatusCode::BAD_REQUEST,
+                format!(
+                    "\"{}\" is the name of an included theme. Pick another name.",
+                    name
+                ),
+            )
+                .into_response(),
+        );
+    }
+    if themes::device_name(name) {
+        return Some(
+            (
+                StatusCode::BAD_REQUEST,
+                format!("\"{}\" is a reserved device name. Pick another name.", name),
+            )
+                .into_response(),
+        );
+    }
+    if theme_exists(name) {
+        return Some(
+            (
+                StatusCode::CONFLICT,
+                format!("A custom theme called \"{}\" already exists.", name),
             )
                 .into_response(),
         );
@@ -360,6 +387,48 @@ mod tests {
         assert_eq!(a_text.unwrap(), "/* a */");
         assert_eq!(b_text.unwrap(), "/* b */");
         assert!(!c_made && !con_made);
+    }
+
+    #[test]
+    fn import_keeps_the_file_as_it_is_and_refuses_what_is_not_a_theme() {
+        let import = |name: &str, css: &str| {
+            let answer = import_theme(axum::extract::Path(name.to_string()), css.to_string());
+            tokio::runtime::Builder::new_current_thread()
+                .build()
+                .unwrap()
+                .block_on(answer)
+                .status()
+        };
+        let name = "zz-test-import";
+        let path = |name: &str| format!("static/themes/custom/{name}.css");
+        let css = "/* mine */\r\n:root { --title-size: 20px }\r\n#title::before { content: \"}\" }";
+        let made = import(name, css);
+        let text = std::fs::read_to_string(path(name));
+        let again = import(name, "body {}");
+        let kept = std::fs::read_to_string(path(name));
+        let _ = std::fs::remove_file(path(name));
+
+        let bad = "zz-test-import-bad";
+        let refused = [
+            ("a bad name", import("not a name", css)),
+            ("an included name", import("Neon", css)),
+            ("a device name", import("CON", css)),
+            ("an empty file", import(bad, "")),
+            ("only a comment", import(bad, "/* { */")),
+            ("a picture", import(bad, "PNG\0{}")),
+            ("a web page", import(bad, "\n<style>:root {}</style>")),
+            ("a block that's never closed", import(bad, ":root { ")),
+        ];
+        let bad_made = std::fs::remove_file(path(bad)).is_ok();
+
+        assert_eq!(made, StatusCode::OK);
+        assert_eq!(text.unwrap(), css);
+        assert_eq!(again, StatusCode::CONFLICT);
+        assert_eq!(kept.unwrap(), css);
+        for (why, status) in refused {
+            assert_eq!(status, StatusCode::BAD_REQUEST, "{why}");
+        }
+        assert!(!bad_made);
     }
 
     #[test]

@@ -196,6 +196,15 @@ function Invoke-Request($pg, $c) {
             }
             break
         }
+        # importing a theme: the file's text goes into this run's temporary copy as it is
+        '^/themes/custom/([^/]+)/import$' {
+            $name = $Matches[1]
+            $css = (New-Object IO.StreamReader($c.Request.InputStream)).ReadToEnd()
+            if ($css -notmatch "{") { Send-Text $c 400 "text/plain" "That file isn't a theme: it has no CSS in it."; break }
+            [IO.File]::WriteAllText("$root\themes\custom\$name.css", $css)
+            $pg.themeList = Get-ThemeList $root
+            Send-Text $c 200 "application/json" "{`"imported`":`"$name`"}"; break
+        }
         # copies to restore: of a theme in the list and a deleted one. Restoring gives the default theme's CSS
         '^/backups$' { Send-Text $c 200 "application/json" '[{"theme":"custom-default-1","times":[1700086400,1700000000]},{"theme":"gone-theme","times":[1699000000]}]'; break }
         '^/backups/([^/]+)/restore$' {
@@ -533,6 +542,9 @@ Test-Check "auto save keeps one draft of all the changes, and undoing them remov
 Test-Check "a draft is offered when its theme opens, and Enter doesn't throw it away" ($save.draftAsks -eq "Bring back your unsaved changes to `"default`" from (date)? / Bring Back / askOk") $save.draftAsks
 Test-Check "Esc keeps the draft for later, Bring Back brings the changes back (Undo too), Discard removes it" ($save.draftOffered -eq "the theme's Discard 0 | 35 Discard 0 unsaved | default {`"titleSize`":36} | undone | the theme's Discard 1 | removed") $save.draftOffered
 Test-Check "saving before the auto save makes no draft afterwards" ($save.draftAfterSave -eq 0) $save.draftAfterSave
+Test-Check "Import suggests a free name like the file's, and a taken, included or reserved one gets a number" ($save.importNames -eq "My-Theme-1, neon-1, Saved-In-Time-1, imported, con-1, 60 long") $save.importNames
+Test-Check "Import warns about unsaved changes, adds the theme and opens it with its own values" ($save.imported -eq "Your unsaved changes will be lost. Import as a new theme named: / Import / Imported my-import. / my-import / 31 / asks for a file") $save.imported
+Test-Check "a file that isn't a theme, or is too large, says so and nothing opens" ($save.importRefused -eq "Couldn't import the theme. That file isn't a theme: it has no CSS in it. / Couldn't import the theme. The file is larger than 5 MB. / my-import") $save.importRefused
 Test-Check "no script errors while saving, deleting or renaming" (-not $save.errors) $save.errors
 Test-Check "the artist and album sizes start from the theme's own, which can differ (sunset: 19 and 15)" ($edit.sizesStart -eq "19 / 15") $edit.sizesStart
 Test-Check "changing the artist size leaves the album as it was, in the preview and in what's saved" ($edit.sizesApart -eq "30 / 15 / 30px 15px" -and $edit.sizesSaved -eq "--artist-size: 30px") "$($edit.sizesApart) | saved: $($edit.sizesSaved)"

@@ -543,6 +543,43 @@
     await sleep(400);
     r.draftAfterSave = drafts.sent.length;
 
+    // Import: a file picked in File > Import
+    drafts.minutes = 0;
+    const pickFile = (name, text) => {
+        const files = new DataTransfer();
+        files.items.add(new File([text], name));
+        el("importFile").files = files.files;
+        el("importFile").dispatchEvent(new Event("change"));
+    };
+    const suggested = [];
+    for (const name of ["My Theme (1).css", "neon.css", "Saved-In-Time.css", "\u00e9.css", "con.CSS", "a".repeat(80)]) {
+        reply = pressCancel;
+        looked = null;
+        pickFile(name, ":root {}");
+        await until(() => looked);
+        await sleep(50);
+        suggested.push(looked.box.length > 50 ? `${looked.box.length} long` : looked.box);
+    }
+    r.importNames = suggested.join(", ");
+    let asksForFile = "asks for nothing";
+    el("importFile").click = () => (asksForFile = "asks for a file");
+    el("import").click();
+    setTitle(39);
+    const importing = async (name, text) => {
+        el("statusUpdate").textContent = "";
+        pickFile(name, text);
+        await until(() => el("statusUpdate").textContent);
+        return message();
+    };
+    reply = pressOk;
+    const added = await importing("my import.css", ":root {\n    --title-size: 31px;\n}\n");
+    await opened("my-import");
+    const asked = `${looked.question} / ${looked.button}`;
+    r.imported = [asked, added, el("theme").value, titleBox().value, asksForFile].join(" / ");
+    const notCss = await importing("notes.css", "just some text");
+    const large = await importing("large.css", " ".repeat(5 * 1024 * 1024 + 1));
+    r.importRefused = [notCss, large, el("theme").value].join(" / ");
+
     r.errors = errors.join("; ");
     await realFetch("/__result", { method: "POST", body: JSON.stringify(r) });
 })();

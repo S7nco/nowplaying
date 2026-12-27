@@ -151,7 +151,8 @@ window.addEventListener("error", e => probeErrors.push(e.message));
         const type = async value => {
             minutes.value = value;
             minutes.dispatchEvent(new Event("change"));
-            await sleep(300);
+            // back to 10, what config.toml has here, however long the answer takes
+            for (let i = 0; i < 100 && minutes.value !== "10"; i++) await sleep(50);
             return `${__puts.splice(0).join(" ; ") || "nothing sent"}, ${minutes.value}`;
         };
         r.autosave = [minutes.value, await type("5"), await type(""), await type("61"), await type("2.5")].join(" | ");

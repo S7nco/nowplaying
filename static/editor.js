@@ -713,6 +713,60 @@ async function restoreTheme() {
     }
 }
 
+// ============================================================
+// Import: adds a theme from a .css file, such as one from Export
+// ============================================================
+// A free name like the file's: "My Theme (1).css" gives My-Theme-1
+function importName(fileName) {
+    const base =
+        fileName
+            .replace(/\.css$/i, "")
+            .replace(/[^A-Za-z0-9_-]+/g, "-") // what a name can't have
+            .replace(/^-+|-+$/g, "")
+            .slice(0, 60) || "imported";
+    let newFile = base;
+    let i = 1;
+    while (nameProblem(newFile)) {
+        newFile = `${base}-${i++}`;
+    }
+    return newFile;
+}
+
+async function importTheme() {
+    const file = $("importFile").files[0];
+    if (!file) return;
+    if (file.size > 5 * 1024 * 1024) {
+        showMessage("Couldn't import the theme. The file is larger than 5 MB.");
+        return;
+    }
+    const lost = unsaved() ? "Your unsaved changes will be lost. " : "";
+    if (!(await ask(`${lost}Import as a new theme named:`, "Import", importName(file.name), nameProblem))) return;
+    const name = $("askName").value.trim();
+    let imported = false;
+    try {
+        const css = await file.text();
+        const res = await fetch("/themes/custom/" + encodeURIComponent(name) + "/import", {
+            method: "POST",
+            body: css,
+        });
+        if (res.ok) {
+            imported = true;
+            showMessage(`Imported ${name}.`);
+            await loadThemes();
+            openTheme(name);
+        } else {
+            const message = await res.text();
+            showMessage(`Couldn't import the theme. ${message}`);
+        }
+    } catch {
+        showMessage(
+            imported
+                ? "Imported, but the theme list couldn't be reloaded. Refresh the page."
+                : "Couldn't reach Now Playing. Is it running?",
+        );
+    }
+}
+
 // ==============================
 // Dialog Box
 // ==============================
@@ -781,6 +835,11 @@ $("delete").addEventListener("click", deleteTheme);
 $("rename").addEventListener("click", renameTheme);
 $("askCancel").addEventListener("click", () => $("ask").close("cancel")); // Esc closes it with ""
 $("export").addEventListener("click", exportTheme);
+$("import").addEventListener("click", () => {
+    $("importFile").value = ""; // so the same file can be picked again
+    $("importFile").click();
+});
+$("importFile").addEventListener("change", importTheme);
 
 // Compare: while held, the preview shows the theme without the changes
 function compare(on) {

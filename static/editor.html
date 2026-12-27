@@ -33,6 +33,7 @@
                 <div id="restoreMenu" class="menu" popover>
                     <select id="backup" size="12" aria-label="Copy to bring back"></select>
                 </div>
+                <button id="import" class="chip">Import...</button>
                 <button id="export" class="chip">Export...</button>
                 <hr />
                 <button id="delete" class="chip danger">Delete...</button>
@@ -64,6 +65,7 @@
             <button id="compare" class="chip" title="Hold to see the theme without your changes">Compare</button>
             <button id="save" class="chip primary" hidden>Save</button>
         </div>
+        <input type="file" id="importFile" accept=".css" hidden />
         <p id="statusUpdate" class="status" hidden></p>
 
         <div class="editor">
