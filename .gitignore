@@ -12,6 +12,8 @@
 /nowplaying.old.log
 /favorites.json
 /favorites.json.tmp
+/window.json
+/window.json.tmp
 /config.toml.tmp
 /backups
 

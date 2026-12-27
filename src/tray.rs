@@ -83,6 +83,7 @@ pub fn page_shown() -> Option<&'static str> {
 /// Closes the app, and takes its icon out of the tray
 pub fn quit() {
     if let Some(app) = APP.get() {
+        crate::window::save_place(app);
         crate::log("Now Playing is closing.");
         app.exit(0);
     }
@@ -414,6 +415,9 @@ fn build_tray(app: &AppHandle, shared: Status) -> tauri::Result<()> {
             if RESTART_REQUESTED.swap(false, Ordering::Relaxed) {
                 restart_app();
             }
+
+            // now and then too, so it's also saved if the PC shuts down with the window open
+            crate::window::save_place(&app);
 
             // Keep the checkmark right, including after a change on the settings page
             let _ = startup_item.set_checked(crate::startup::status().enabled);

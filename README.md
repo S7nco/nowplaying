@@ -129,7 +129,7 @@ Settings can only be opened on the PC running Now Playing at `http://localhost:5
 
 ## The tray menu
 
-Left-click the tray icon to open the Theme Gallery in the app's own window. Closing the window leaves the app running. Right-click the icon for the menu:
+Left-click the tray icon to open the Theme Gallery in the app's own window. Closing the window leaves the app running, and it opens in the same place next time. Right-click the icon for the menu:
 
 ![Tray menu](docs/tray-menu.png)
 
@@ -260,6 +260,7 @@ Now Playing runs entirely on your PC. It doesn't send anything to the internet: 
 
 - `config.toml`: your settings
 - `favorites.json`: your favorite themes
+- `window.json`: the size and place of the app's window
 - `backups`: earlier versions of your own themes, for **File > Restore**, and drafts of changes you haven't saved
 - `nowplaying.log` and `nowplaying.old.log`: what the app did. They don't contain your Windows user name or song titles, but check them before posting them anywhere.
 - `static\cover.jpg`: the current song's cover, for the overlay

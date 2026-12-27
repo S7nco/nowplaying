@@ -34,6 +34,8 @@ mod fonts;
 mod tray;
 // the app's own window, for its pages
 mod window;
+// the window's size and place, kept for next time
+mod place;
 // checks every request: right host, own pages only, changes from this PC only
 mod guard;
 // writing files safely (cover.jpg, favorites.json, config.toml)

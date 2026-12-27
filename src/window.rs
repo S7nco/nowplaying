@@ -36,6 +36,13 @@ pub fn page(app: &AppHandle) -> Option<&'static str> {
     page_of(&app.get_webview_window(LABEL)?.url().ok()?)
 }
 
+/// Remembers where the window is, if it's open
+pub fn save_place(app: &AppHandle) {
+    if let Some(window) = app.get_webview_window(LABEL) {
+        crate::place::save(&window);
+    }
+}
+
 /// Keeps the window out of OBS, screenshots and screen sharing, or lets it show again
 pub fn hide_from_stream(app: &AppHandle, hide: bool) {
     if let Some(window) = app.get_webview_window(LABEL)
@@ -75,6 +82,7 @@ impl Leaving {
         match self {
             Leaving::CloseWindow => {
                 if let Some(window) = app.get_webview_window(LABEL) {
+                    crate::place::save(&window);
                     let _ = window.destroy();
                 }
             }
@@ -145,6 +153,7 @@ fn open(app: &AppHandle, url: Url) -> tauri::Result<()> {
         .visible(false)
         .on_page_load(|window, load| {
             if load.event() == PageLoadEvent::Finished && !window.is_visible().unwrap_or(true) {
+                crate::place::restore(&window);
                 let _ = window.show();
                 let _ = window.set_focus();
             }
