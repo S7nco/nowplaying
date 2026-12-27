@@ -171,7 +171,7 @@ fn app_folder(exe: &Path) -> Option<PathBuf> {
 // Main: starts the server, the status thread, and the tray icon
 // ============================================================
 fn main() {
-    // Run from the folder that has static/, config.toml and icon.ico, however the app is launched
+    // Run from the folder that has static/ and config.toml, however the app is launched
     if let Ok(exe) = std::env::current_exe()
         && let Some(folder) = app_folder(&exe)
     {

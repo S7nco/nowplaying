@@ -21,7 +21,6 @@ New-Item -ItemType Directory -Path $folder | Out-Null
 # 3. Copy what the app needs, next to the .exe
 Copy-Item "target\release\$exeName.exe" $folder
 Copy-Item "static" "$folder\static" -Recurse
-Copy-Item "icon.ico" $folder
 
 # The cover of whatever you were last playing is saved here while the app runs. Don't ship it.
 Remove-Item "$folder\static\cover.jpg" -ErrorAction SilentlyContinue

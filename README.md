@@ -290,7 +290,7 @@ You need [Rust](https://rustup.rs) 1.95 or newer (the libraries the app uses req
 cargo build --release
 ```
 
-The program is created at `target\release\nowplaying.exe`. It needs the `static` folder and `icon.ico`, and finds them in the project folder. **Start with Windows** only works from a packaged copy, which has `static` next to the exe. To make a release zip yourself, run `package.ps1`.
+The program is created at `target\release\nowplaying.exe`. It needs the `static` folder, and finds it in the project folder. Its icon is orange, so you can tell it from a downloaded release, which has a blue one. **Start with Windows** only works from a packaged copy, which has `static` next to the exe. To make a release zip yourself, run `package.ps1`.
 
 ## Credit and License
 

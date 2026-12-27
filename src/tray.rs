@@ -396,7 +396,7 @@ pub fn run(shared: Status) {
     })));
     open_on_left_click(gallery_url);
 
-    let icon = Icon::from_path("icon.ico", Some((32, 32))).unwrap();
+    let icon = Icon::from_resource(1, Some((32, 32))).unwrap(); // the app's own icon, see build.rs
     let tray = TrayIconBuilder::new()
         .with_menu(Box::new(menu))
         .with_menu_on_left_click(false) // Disable left-click menu
@@ -474,6 +474,12 @@ mod tests {
         );
         assert_eq!(menu_text("R&B && Soul"), "R&&B &&&& Soul");
         assert_eq!(menu_text("No Song Detected"), "No Song Detected");
+    }
+
+    // the tray takes its icon out of the app, where build.rs puts it as number 1
+    #[test]
+    fn the_app_has_its_icon_inside() {
+        assert!(Icon::from_resource(1, Some((32, 32))).is_ok());
     }
 
     // up to 0.6.7 these were "Vinyl Eq Bars" and "Cp2077 Radio"
