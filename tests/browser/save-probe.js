@@ -382,6 +382,9 @@
     await openCopies();
     const groups = [...el("backup").children].map(group => `${group.label}: ${group.children.length}`);
     const dated = [...el("backup").options].every(option => /2023/.test(option.textContent));
+    const daysAgo = days => new Date().setDate(new Date().getDate() - days) / 1000;
+    r.copyDays = [0, 1, 2].map(days => timeText(daysAgo(days)).replace(/, .*/, "")).join(" / ");
+    r.copyDays = r.copyDays.replace(/[^/]*$/, last => (/\d/.test(last) ? " a date" : last));
     r.copies = [groups.join(", "), dated ? "dated" : "no dates", el("backup").value || "nothing picked"].join(" / ");
     setTitle(41);
     reply = pressCancel;

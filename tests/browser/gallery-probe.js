@@ -102,6 +102,17 @@
     await sleep(100);
     r.copyFocusWithoutClipboard = focused;
     r.copyLabelWhenItFails = bigCopy.textContent;
+
+    // theme names on the cards, and the button that says what it does (up to 0.6.7 it said Playing or Paused)
+    r.names = ["vinyl-eq-bars", "cp2077-radio", "time-above", "equalizer_cpu"].map(themeLabel).join(", ");
+    const toggle = document.getElementById("playToggle");
+    const said = [toggle.textContent];
+    for (let i = 0; i < 2; i++) {
+        toggle.click();
+        said.push(toggle.textContent);
+    }
+    r.playToggle = said.join(" / ");
+
     r.errors = errors.join("; ");
     await fetch("/__result", { method: "POST", body: JSON.stringify(r) });
 })();

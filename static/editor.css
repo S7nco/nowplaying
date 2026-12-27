@@ -543,7 +543,7 @@
 
 :is(#openMenu, #restoreMenu) option {
     cursor: pointer;
-    padding: 2px;
+    padding: 2px 2px 2px 14px; /* further in than the name above them */
     border-radius: 5px;
 }
 

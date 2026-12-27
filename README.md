@@ -72,7 +72,7 @@ Open `http://localhost:5000/gallery.html`, or left-click the tray icon, to see e
 - Open the Settings page with the **Settings** button at the top (only shown on the PC running Now Playing)
 - Click the star on a theme to add it to your **Favorites**, which appear at the top of the page
 - Use the colored dots to preview themes on a dark, black, white, green, or checkered background (useful for transparent themes)
-- Use **Playing / Paused** to freeze the previews
+- Use **Pause previews** to freeze the previews
 - Click **Customize** on a preview to open that theme in the **Theme Editor**
 
 Your favorites also appear in the tray menu, under **Open in Browser** and **Copy URL**. They are saved in `favorites.json` next to the app. Until you star something, the tray uses the `tray_themes` list from `config.toml`.
@@ -85,7 +85,7 @@ Change a theme and watch the preview update. It shows only the controls that the
 
 Pick a part of the overlay at the top: **Text**, **Title**, **Artist**, **Album**, **Time**, **Cover**, **Progress bar**, **Equalizer**, **Sound wave**, **Panel**, **Theme colors**, or **Popup**. Only the parts the theme uses are shown, and a dot marks the ones you've changed.
 
-Most parts start with a **Show** switch, such as **Show the title**, to hide that part of the overlay. When the equalizer is showing, **Equalizer** has its settings: how many bars (8 to 128), blocks or smooth, bass on the left or in the middle, bar width, gap and color, peak markers, and how fast the bars fall. In themes with one, **Sound wave** has its color, thickness and height, how calmly the line moves, and for a waveform how many seconds and bars it shows. **Hide when paused**, in **Panel**, hides the overlay while the music is paused or stopped, after the wait you pick. You see it in OBS, not in the preview.
+Most parts start with a **Show** switch, to hide that part of the overlay. When the equalizer is showing, **Equalizer** has its settings: how many bars (8 to 128), blocks or smooth, bass on the left or in the middle, bar width, gap and color, peak markers, and how fast the bars fall. In themes with one, **Sound wave** has its color, thickness and height, how calmly the line moves, and for a waveform how many seconds and bars it shows. **Hide when paused**, in **Panel**, hides the overlay while the music is paused or stopped, after the wait you pick. You see it in OBS, not in the preview.
 
 Shadows, borders, filters and the background are one line each, showing what they're set to. Click a line to open it. Each shadow, filter and gradient color has its own card: click a card to edit it, or remove it with **×**. Shadows and filters can also be moved, or switched **Off** without losing their settings (ones that are off aren't saved).
 

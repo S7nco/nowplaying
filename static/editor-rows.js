@@ -694,9 +694,11 @@ function colorRow(kit) {
 const FIRST_ROW = { shadow: "Color", border: "Color", fill: "Color", filter: "Kind" };
 const severalRows = control => control.type in FIRST_ROW;
 
-// Under the Cover button, "Cover size" is just "Size". The hints and screen readers keep the full label
+// Under the Cover button, "Cover size" is just "Size", and "Show the cover" just "Show".
+// The hints and screen readers keep the full label
 const LABEL_START = { "Progress bar": "Bar ", Panel: "Overlay " };
 function shortLabel({ label, group }) {
+    if (label.startsWith("Show the ")) return "Show";
     const start = LABEL_START[group] ?? group + " ";
     return label.startsWith(start) ? capital(label.slice(start.length)) : label;
 }

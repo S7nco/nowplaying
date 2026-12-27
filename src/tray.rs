@@ -54,11 +54,17 @@ fn truncate(s: &str, max: usize) -> String {
     }
 }
 
-/// "time-above" -> "Time Above", for showing theme names in the menu
+/// "time-above" -> "Time Above", for showing theme names in the menu. EQ and CP2077 are short for
+/// something, so they get only capitals (the gallery does the same, see themeLabel in gallery.js)
 fn display_name(name: &str) -> String {
     name.replace(['-', '_'], " ")
         .split_whitespace()
         .map(|word| {
+            let capitals = word.to_uppercase();
+            let digits = capitals.strip_prefix("CP").unwrap_or_default();
+            if capitals == "EQ" || digits.parse::<u32>().is_ok() {
+                return capitals;
+            }
             let mut chars = word.chars();
             match chars.next() {
                 Some(first) => first.to_uppercase().collect::<String>() + chars.as_str(),
@@ -468,6 +474,19 @@ mod tests {
         );
         assert_eq!(menu_text("R&B && Soul"), "R&&B &&&& Soul");
         assert_eq!(menu_text("No Song Detected"), "No Song Detected");
+    }
+
+    // up to 0.6.7 these were "Vinyl Eq Bars" and "Cp2077 Radio"
+    #[test]
+    fn theme_names_read_well_in_the_menu() {
+        for (name, shown) in [
+            ("time-above", "Time Above"),
+            ("vinyl-eq-bars", "Vinyl EQ Bars"),
+            ("cp2077-radio", "CP2077 Radio"),
+            ("Equal_cp-cpu", "Equal Cp Cpu"),
+        ] {
+            assert_eq!(display_name(name), shown);
+        }
     }
 
     #[test]

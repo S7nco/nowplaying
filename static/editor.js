@@ -652,7 +652,16 @@ async function renameTheme() {
 // ============================================================
 // Restore: brings back a copy from before a save or a delete (see backups.rs)
 // ============================================================
-const timeText = time => new Date(time * 1000).toLocaleString([], { dateStyle: "medium", timeStyle: "short" });
+// "today, 4:13 PM", "yesterday, 9:05 AM", or with the date: "Dec 11, 2026, 8:40 AM"
+function timeText(time) {
+    const at = new Date(time * 1000);
+    const clock = at.toLocaleTimeString([], { timeStyle: "short" });
+    const day = new Date(); // today
+    if (at.toDateString() === day.toDateString()) return `today, ${clock}`;
+    day.setDate(day.getDate() - 1);
+    if (at.toDateString() === day.toDateString()) return `yesterday, ${clock}`;
+    return at.toLocaleString([], { dateStyle: "medium", timeStyle: "short" });
+}
 
 const isCustom = name =>
     themes.some(f => f.name === "custom" && f.themes.some(t => t.toLowerCase() === name.toLowerCase()));
@@ -669,7 +678,7 @@ async function listBackups() {
             el(
                 "optgroup",
                 { label: isCustom(name) ? name : `Deleted: ${name}` },
-                ...times.map(time => el("option", { value: `${name}/${time}` }, timeText(time))),
+                ...times.map(time => el("option", { value: `${name}/${time}` }, capital(timeText(time)))),
             ),
         );
         if (!all.length) groups = [line("No copies yet")];

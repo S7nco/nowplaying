@@ -191,9 +191,12 @@ function fallbackCopy(text, button) {
 // Cards and Sections
 // ====================================================
 
-// "vinyl-eq-bars" -> "Vinyl Eq Bars"
+// "vinyl-eq-bars" -> "Vinyl EQ Bars", "cp2077-radio" -> "CP2077 Radio" (the tray does the same, see tray.rs)
 function themeLabel(name) {
-    return name.replace(/[-_]/g, " ").replace(/\b\w/g, c => c.toUpperCase());
+    return name
+        .replace(/[-_]/g, " ")
+        .replace(/\b\w/g, c => c.toUpperCase())
+        .replace(/\b(eq|cp\d+)\b/gi, word => word.toUpperCase());
 }
 
 // Opens the theme in the editor (editor.html#name)
@@ -482,7 +485,7 @@ document.querySelector(".filters").addEventListener("click", e => {
 document.getElementById("playToggle").addEventListener("click", e => {
     playing = !playing;
     e.target.classList.toggle("paused", !playing);
-    e.target.textContent = playing ? "Playing" : "Paused";
+    e.target.textContent = playing ? "Pause previews" : "Play previews";
     applyPlayingAll();
 });
 
