@@ -379,6 +379,19 @@
         el("backup").click();
         await until(() => looked);
     };
+
+    // the list is as tall as its lines: with no copies, 2 themes with 3 copies, and more than fit
+    const copyRows = [];
+    const appFetch = window.fetch;
+    const copiesOf = (theme, count) => ({ theme, times: Array(count).fill(1699000000) });
+    for (const all of [[], [copiesOf("a", 2), copiesOf("b", 1)], [copiesOf("a", 20)]]) {
+        window.fetch = () => Promise.resolve(Response.json(all));
+        await listBackups();
+        copyRows.push(el("backup").size);
+    }
+    window.fetch = appFetch;
+    r.copyRows = copyRows.join(" / ");
+
     await openCopies();
     const groups = [...el("backup").children].map(group => `${group.label}: ${group.children.length}`);
     const dated = [...el("backup").options].every(option => /2023/.test(option.textContent));
@@ -526,6 +539,15 @@
     };
     const escaped = await reopen(() => el("ask").close());
     r.draftAsks = [looked.question.replace(/from .*2023.*\?/, "from (date)?"), looked.button, looked.focus].join(" / ");
+
+    // a change after Esc doesn't write over the kept draft, and Undo doesn't remove it (up to 0.6.8 both did)
+    const paused = message();
+    setTitle(39);
+    await sleep(400);
+    el("undo").click();
+    await sleep(400);
+    r.draftAfterEsc = [paused, drafts.sent.length, drafts.kept.default].join(" / ");
+
     // a setting the theme no longer has is left out
     drafts.kept.default = JSON.stringify({ ...JSON.parse(drafts.kept.default), noLongerThere: 1 });
     const brought = (await reopen(pressOk)) + (leaving() ? " unsaved" : " saved");

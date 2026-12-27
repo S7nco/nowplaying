@@ -686,6 +686,8 @@ async function listBackups() {
         groups = [line("Couldn't load the copies")];
     }
     $("backup").replaceChildren(...groups);
+    // as tall as its lines, up to 12. With 1 it would turn into a dropdown
+    $("backup").size = Math.min(12, Math.max(2, $("backup").querySelectorAll("*").length));
     $("backup").value = ""; // nothing picked yet
 }
 

@@ -53,7 +53,14 @@ async function offerDraft(time, text) {
     $("askCancel").textContent = "Discard";
     $("askOk").focus(); // not on Discard, or Enter would throw the work away
     if (!(await answer)) {
-        if ($("ask").returnValue === "cancel") sendDraft("");
+        if ($("ask").returnValue === "cancel") {
+            sendDraft("");
+        } else if (draftWait) {
+            // the next draft would replace the one just kept
+            cancelDraft();
+            draftWait = 0;
+            showMessage("Your draft is kept. Auto save is paused until you open this theme again.");
+        }
         return;
     }
     const before = changes;

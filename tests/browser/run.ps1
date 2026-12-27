@@ -537,6 +537,7 @@ Test-Check "Ctrl+S closes an open menu as it saves" ($save.ctrlSClosesMenus -eq 
 Test-Check "Ctrl+Shift+S is Save As" ($save.ctrlShiftS -eq "Save as a new theme named: / 0") $save.ctrlShiftS
 Test-Check "holding Ctrl+S, or pressing it in a question, saves nothing more" ($save.ctrlSRepeatOrDialog -eq 0 -and $save.ctrlSInDialogStopsBrowser -eq $true) "saved: $($save.ctrlSRepeatOrDialog) | stops the browser's own Save: $($save.ctrlSInDialogStopsBrowser)"
 Test-Check "File > Restore lists the copies of every theme, says which are deleted, and picks nothing by itself" ($save.copies -eq "custom-default-1: 2, Deleted: gone-theme: 1 / dated / nothing picked") $save.copies
+Test-Check "the list of copies is as tall as its lines, from 2 to 12 (0.6.8: always 12)" ($save.copyRows -eq "2 / 5 / 12") $save.copyRows
 Test-Check "a copy from today or yesterday says so, and an older one has its date" ($save.copyDays -eq "today / yesterday / a date") $save.copyDays
 Test-Check "Restore asks first, warns about unsaved changes, and Cancel sends nothing" ($save.restoreAsks -eq "names it / warns / Restore / default 41 / 0") $save.restoreAsks
 Test-Check "Restore brings the copy back and opens the theme, also a deleted one" ($save.restored -like "Restored gone-theme from *. / gone-theme / /backups/gone-theme/restore {`"time`":1699000000} / first: gone-theme / keeps a copy") $save.restored
@@ -544,6 +545,7 @@ Test-Check "auto save off sends no drafts" ($save.draftsWhenOff -eq 0) $save.dra
 Test-Check "auto save keeps one draft of all the changes without a message, and undoing them removes it" ($save.draftSent -eq "default {`"titleSize`":34} / " -and $save.draftUndone -eq '["default "]') "$($save.draftSent) | $($save.draftUndone)"
 Test-Check "a draft is offered when its theme opens, and Enter doesn't throw it away" ($save.draftAsks -eq "Bring back your unsaved changes to `"default`" from (date)? / Bring Back / askOk") $save.draftAsks
 Test-Check "Esc keeps the draft for later, Bring Back brings the changes back (Undo too), Discard removes it" ($save.draftOffered -eq "the theme's Discard 0 | 35 Discard 0 unsaved | default {`"titleSize`":36} | undone | the theme's Discard 1 | removed") $save.draftOffered
+Test-Check "after Esc, a change and Undo leave the kept draft alone, and the editor says auto save is paused (up to 0.6.8 it was lost)" ($save.draftAfterEsc -eq 'Your draft is kept. Auto save is paused until you open this theme again. / 0 / {"titleSize":35}') $save.draftAfterEsc
 Test-Check "saving before the auto save makes no draft afterwards" ($save.draftAfterSave -eq 0) $save.draftAfterSave
 
 $damaged = "the theme's Discard 0 / Couldn't bring back the draft, because its file is damaged. Discard removes it. / all rows / false"

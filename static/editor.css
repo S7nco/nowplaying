@@ -537,6 +537,7 @@
 /* File > Open and Restore: the themes, or their copies, in a scrolling list */
 :is(#openMenu, #restoreMenu) select {
     width: 220px;
+    overflow-y: auto; /* a scrollbar only when the list is longer */
     border: 0;
     background: transparent;
 }
