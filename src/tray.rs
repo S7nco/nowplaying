@@ -16,7 +16,8 @@ use tauri::{AppHandle, RunEvent, Wry};
 // What a tray menu item does when clicked
 #[derive(Clone)]
 enum Action {
-    Open(String),
+    Show(&'static str), // a page, in the app's window
+    Open(String),       // an address, in the browser
     Copy(String),
     CopyNetwork(String), // a theme name: the URL is built with the current network address when clicked
     ToggleStartup,
@@ -72,6 +73,11 @@ fn display_name(name: &str) -> String {
 
 /// The running app, once it has started. Any thread can use it
 static APP: OnceLock<AppHandle> = OnceLock::new();
+
+/// The page the app's window shows, if it's open
+pub fn page_shown() -> Option<&'static str> {
+    crate::window::page(APP.get()?)
+}
 
 /// Closes the app, and takes its icon out of the tray
 pub fn quit() {
@@ -254,6 +260,11 @@ fn copy_text(text: String) {
 /// Does what a clicked menu item is for
 fn run_action(action: Action) {
     match action {
+        Action::Show(page) => {
+            if let Some(app) = APP.get() {
+                crate::window::show(app, page);
+            }
+        }
         Action::Open(url) => {
             let _ = open::that(url);
         }
@@ -326,7 +337,7 @@ fn build_tray(app: &AppHandle, shared: Status) -> tauri::Result<()> {
     let gallery_url = page("gallery");
     let item = |text: &str, action| action_item(app, text, action, &actions);
     let gallery = item("Theme Gallery", Action::Open(gallery_url.clone()))?;
-    let settings = item("Settings", Action::Open(page("settings")))?;
+    let settings = item("Settings", Action::Show("settings"))?;
 
     // Start with Windows: a checkmark that follows the registry
     let on = crate::startup::status().enabled;
@@ -426,7 +437,11 @@ pub fn run(shared: Status) {
     tauri::Builder::default()
         .setup(move |app| {
             let _ = APP.set(app.handle().clone());
-            Ok(build_tray(app.handle(), shared)?)
+            build_tray(app.handle(), shared)?;
+            if let Some(page) = crate::window::asked_for(std::env::args()) {
+                crate::window::show(app.handle(), page);
+            }
+            Ok(())
         })
         .build(context())
         .expect("the app couldn't start")

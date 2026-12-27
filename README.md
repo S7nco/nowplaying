@@ -27,6 +27,7 @@ serves the overlay as a local web page, and ships with themes, an audio equalize
 ## Requirements
 
 - Windows 10 or 11
+- Microsoft Edge WebView2 for the app's own window. Windows 11 has it, and so do most Windows 10 PCs. Without it, the pages open in your browser instead
 - The Apple Music app for Windows, or the Spotify desktop app
 - OBS Studio (or any program that can show a web page)
 
@@ -111,7 +112,7 @@ The tab at the top shows the theme you're editing, and whether it's **custom** (
 
 ## Settings
 
-Right-click the tray icon and choose **Settings**, or open `http://localhost:5000/settings.html`. Changes are saved to `config.toml` as you make them, and your comments in that file are kept.
+Right-click the tray icon and choose **Settings** to open them in the app's own window, or open `http://localhost:5000/settings.html` in your browser. Changes are saved to `config.toml` as you make them, and your comments in that file are kept.
 
 - **Equalizer:** adjust the bars while watching them move to your music, both as 8 bars and as 64. **Lowest note** and **Highest note** choose which part of the music they cover
 - **Players:** add or remove players. **Detected right now** lists the media apps Windows can see, each with an **Add** button
@@ -262,7 +263,7 @@ Now Playing runs entirely on your PC. It doesn't send anything to the internet: 
 - `static\cover.jpg`: the current song's cover, for the overlay
 - **Start with Windows**, if you turn it on, adds a `NowPlaying` entry to your Windows startup list in the registry. Turning it off removes it.
 
-The Theme Gallery also remembers your favorites and preview background in your browser. The Settings page saves your page look (Auto/Light/Dark/Black) in your browser too.
+The Theme Gallery also remembers your favorites and preview background in your browser. The Settings page saves your page look (Auto/Light/Dark/Black) in your browser too. The app's own window remembers these separately, in `%LOCALAPPDATA%\io.github.s7nco.nowplaying`.
 
 **Who can connect.** By default, only this PC. Other websites open in your browser can't read what you're playing or change anything. With `bind_address = "0.0.0.0"`, other devices on your network can view the overlay and gallery, but only this PC can change anything or see the settings (see Network Note).
 

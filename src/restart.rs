@@ -32,6 +32,11 @@ pub(crate) fn restart_app() {
         .and_then(|exe| {
             let mut command = std::process::Command::new(exe);
             command.arg("--restarted");
+
+            // the window closes with this copy, so the new one opens it again
+            if let Some(page) = crate::tray::page_shown() {
+                command.arg(format!("--show={page}"));
+            }
             start_new_copy(command, NEW_COPY_SETTLE)
         });
     match started {

@@ -32,6 +32,8 @@ mod themes;
 mod fonts;
 // handles the system tray icon and menu
 mod tray;
+// the app's own window, for its pages
+mod window;
 // checks every request: right host, own pages only, changes from this PC only
 mod guard;
 // writing files safely (cover.jpg, favorites.json, config.toml)
