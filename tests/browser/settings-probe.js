@@ -154,6 +154,32 @@ window.addEventListener("error", e => probeErrors.push(e.message));
         for (let i = 0; i < 100 && text("autosave-status") !== "Saved"; i++) await sleep(50);
     }
 
+    // the switch that hides the window on stream
+    const hide = document.getElementById("hide-from-stream");
+    if (hide) {
+        const before = hide.checked ? "on" : "off";
+        hide.click();
+        r.hide = `${before} / ${__puts.splice(0).join(" ; ")}`;
+        for (let i = 0; i < 100 && text("hide-from-stream-status") !== "Saved"; i++) await sleep(50);
+    }
+
+    // private addresses and names: covered, shown while clicked, covered again
+    const address = document.querySelector("#network-url .secret");
+    if (address) {
+        const cover = node => getComputedStyle(node).webkitTextSecurity;
+        const clicked = node => {
+            const seen = [cover(node)];
+            node.focus();
+            seen.push(cover(node));
+            node.blur();
+            seen.push(cover(node));
+            return seen.join(" ");
+        };
+        const empty = addHostRow();
+        r.secrets = `address: ${clicked(address)} / name: ${clicked(document.querySelector(".host input"))} / new name: ${cover(empty.querySelector("input"))}`;
+        empty.remove();
+    }
+
     // the 8 and the 64 bars each show their own levels (0.6.2 showed only the 8)
     const levelsNow = {
         type: "spectrum",

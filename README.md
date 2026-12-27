@@ -118,6 +118,7 @@ Right-click the tray icon and choose **Settings** to open them in the app's own 
 - **Players:** add or remove players. **Detected right now** lists the media apps Windows can see, each with an **Add** button
 - **Browsers:** if you add one, such as Firefox, any video or audio it reports to Windows can show on the overlay, not just music, and the equalizer reacts to all of the browser's sound
 - **Network:** choose who can connect, change the port, and add other names for this PC. If a change needs a restart, a **Restart Now** button appears
+- **Privacy:** **Hide this window on stream** keeps the app's own window out of OBS, screenshots and screen sharing. It's on by default. The Windows file picker for Import and pages open in your browser can still be seen. This PC's network address and other names show as dots until you click them
 - **Theme Editor:** switch off **Auto save drafts** if you don't want the editor to keep your unsaved changes
 - **Startup:** start Now Playing when you sign in to Windows
 - **Appearance:** choose how the Gallery, Editor and Settings pages look: Auto (follows Windows), Light, Dark, or Black, a true black page that's easier on OLED screens. This one is saved in your browser, not in `config.toml`
@@ -196,20 +197,21 @@ A new theme file shows up in the Theme Gallery after you refresh the page. Star 
 
 Most settings can be changed on the [Settings](#settings) page. To edit them by hand, copy `config.example.toml` to `config.toml` (next to `nowplaying.exe`). Every setting is optional. Changes are picked up within a couple of seconds while the app runs. `port` and `bind_address` need a **Restart**.
 
-| Setting         | Default                              | What it does                                                                                                                    |
-| --------------- | ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------- |
-| `port`          | 5000                                 | Port the overlay server uses                                                                                                    |
-| `bind_address`  | `"127.0.0.1"`                        | Who can connect: `"127.0.0.1"` is this PC only. `"0.0.0.0"` lets other devices on your network connect (see Network Note)       |
-| `allowed_hosts` | `[]`                                 | Extra names the overlay can be opened by from other devices. IP addresses and this PC's own name always work (see Network Note) |
-| `process_name`  | `"AmpLibraryAgent.exe, Spotify.exe"` | The players' process names, used to capture audio for the equalizer                                                             |
-| `app_id_match`  | `"applemusic, spotify"`              | Part of the player's Windows media ID, used to find the right player                                                            |
-| `tray_themes`   | `["default"]`                        | Themes shown in the tray menu until you pick favorites in the gallery                                                           |
-| `eq_floor_db`   | `-73.0`                              | Equalizer level shown as an empty bar (see below)                                                                               |
-| `eq_ceil_db`    | `-27.0`                              | Equalizer level shown as a full bar (see below)                                                                                 |
-| `eq_tilt_db`    | `3.0`                                | How much each higher band is boosted (see below)                                                                                |
-| `eq_min_hz`     | `60.0`                               | Where the first bar starts, in Hz: 20 to 1000 (see below)                                                                       |
-| `eq_max_hz`     | `12000.0`                            | Where the last bar ends, in Hz: 2000 to 20000 (see below)                                                                       |
-| `autosave`      | `true`                               | Keep a draft of unsaved changes in the Theme Editor. `false` turns it off                                                       |
+| Setting            | Default                              | What it does                                                                                                                    |
+| ------------------ | ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------- |
+| `port`             | 5000                                 | Port the overlay server uses                                                                                                    |
+| `bind_address`     | `"127.0.0.1"`                        | Who can connect: `"127.0.0.1"` is this PC only. `"0.0.0.0"` lets other devices on your network connect (see Network Note)       |
+| `allowed_hosts`    | `[]`                                 | Extra names the overlay can be opened by from other devices. IP addresses and this PC's own name always work (see Network Note) |
+| `process_name`     | `"AmpLibraryAgent.exe, Spotify.exe"` | The players' process names, used to capture audio for the equalizer                                                             |
+| `app_id_match`     | `"applemusic, spotify"`              | Part of the player's Windows media ID, used to find the right player                                                            |
+| `tray_themes`      | `["default"]`                        | Themes shown in the tray menu until you pick favorites in the gallery                                                           |
+| `eq_floor_db`      | `-73.0`                              | Equalizer level shown as an empty bar (see below)                                                                               |
+| `eq_ceil_db`       | `-27.0`                              | Equalizer level shown as a full bar (see below)                                                                                 |
+| `eq_tilt_db`       | `3.0`                                | How much each higher band is boosted (see below)                                                                                |
+| `eq_min_hz`        | `60.0`                               | Where the first bar starts, in Hz: 20 to 1000 (see below)                                                                       |
+| `eq_max_hz`        | `12000.0`                            | Where the last bar ends, in Hz: 2000 to 20000 (see below)                                                                       |
+| `autosave`         | `true`                               | Keep a draft of unsaved changes in the Theme Editor. `false` turns it off                                                       |
+| `hide_from_stream` | `true`                               | Keep the app's own window out of OBS, screenshots and screen sharing. `false` shows it there                                    |
 
 `process_name` and `app_id_match` take a comma-separated list, matched by position: the first entry in each belongs to the first player, the second to the second player, and so on. The overlay follows the player that is playing, and stays on the last one when nothing is.
 

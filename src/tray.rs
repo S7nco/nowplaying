@@ -258,6 +258,13 @@ fn copy_text(text: String) {
     }
 }
 
+/// Keeps the open window out of OBS and screenshots, or lets it show again
+pub fn hide_window_from_stream(hide: bool) {
+    if let Some(app) = APP.get() {
+        crate::window::hide_from_stream(app, hide);
+    }
+}
+
 /// Restarts or closes the app, after the Editor asked about unsaved changes
 fn leave(leaving: Leaving) {
     if let Some(app) = APP.get() {

@@ -54,7 +54,7 @@ $edge = @("${env:ProgramFiles(x86)}\Microsoft\Edge\Application\msedge.exe", "$en
 if (-not $edge) { throw "Microsoft Edge wasn't found" }
 
 # ---------- the fake server ----------
-$settingsState = '{"settings":{"port":5000,"process_name":"AmpLibraryAgent.exe, spotify.exe","app_id_match":"applemusic, spotify","eq_floor_db":-82.0,"eq_ceil_db":-27.0,"eq_tilt_db":3.0,"eq_min_hz":60.0,"eq_max_hz":12000.0,"autosave":true,"tray_themes":["default"],"bind_address":"127.0.0.1","allowed_hosts":["desktop-abc.lan"]},"defaults":{"port":5000,"eq_floor_db":-73.0,"eq_ceil_db":-27.0,"eq_tilt_db":3.0,"eq_min_hz":60.0,"eq_max_hz":12000.0},"restart_needed":false,"unknown":[],"problems":["app_id_match: test problem"],"error":null,"network_url":null}'
+$settingsState = '{"settings":{"port":5000,"process_name":"AmpLibraryAgent.exe, spotify.exe","app_id_match":"applemusic, spotify","eq_floor_db":-82.0,"eq_ceil_db":-27.0,"eq_tilt_db":3.0,"eq_min_hz":60.0,"eq_max_hz":12000.0,"autosave":true,"hide_from_stream":true,"tray_themes":["default"],"bind_address":"127.0.0.1","allowed_hosts":["desktop-abc.lan"]},"defaults":{"port":5000,"eq_floor_db":-73.0,"eq_ceil_db":-27.0,"eq_tilt_db":3.0,"eq_min_hz":60.0,"eq_max_hz":12000.0},"restart_needed":false,"unknown":[],"problems":["app_id_match: test problem"],"error":null,"network_url":"http://192.168.1.20:5000/overlay.html"}'
 $png = [Convert]::FromBase64String("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M/AAwAFAQH/ijAFJQAAAABJRU5ErkJggg==")
 $types = @{ ".css" = "text/css"; ".js" = "text/javascript"; ".ttf" = "font/ttf"; ".html" = "text/html"; ".ico" = "image/x-icon"; ".png" = "image/png"; ".jpg" = "image/jpeg" }
 
@@ -471,6 +471,8 @@ Test-Check "no script errors in the gallery" (-not $now.gallery.errors) $now.gal
 Test-Check "two EQ sliders moved quickly are both saved (0.3.0 lost one)" ($now.settings.twoSlidersSaved -match 'eq_ceil_db":-20' -and $now.settings.twoSlidersSaved -match 'eq_floor_db":-90') $now.settings.twoSlidersSaved
 Test-Check "the equalizer's range shows in Hz, and moving it saves it" ($now.settings.sliders -match "-27 dB" -and $now.settings.range -eq "60 Hz to 12000 Hz" -and $now.settings.rangeSaved -match 'eq_min_hz":40') "$($now.settings.sliders) / $($now.settings.range) / $($now.settings.rangeSaved)"
 Test-Check "the auto save switch shows what's set, and a click saves it" ($now.settings.autosave -eq 'on / /settings {"autosave":false}') $now.settings.autosave
+Test-Check "the hide on stream switch shows what's set, and a click saves it" ($now.settings.hide -eq 'on / /settings {"hide_from_stream":false}') $now.settings.hide
+Test-Check "the network address and other names are dots until they're clicked, and again after" ($now.settings.secrets -eq "address: disc none disc / name: disc none disc / new name: none") $now.settings.secrets
 Test-Check "the settings page shows the 8 bars and the 64, each with their own levels" ($now.settings.bars -eq "8: 25% to 25% / 64: 0% to 100%") $now.settings.bars
 Test-Check "'Saved' clears after a couple of seconds" (-not $now.settings.statusLater) $now.settings.statusLater
 Test-Check "no script errors on the settings page" (-not $now.settings.errors) $now.settings.errors

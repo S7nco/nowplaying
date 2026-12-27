@@ -34,6 +34,9 @@ app_id_match = "applemusic, spotify"
 # false turns it off.
 # autosave = true
 
+# Keeps the app's own window out of OBS, screenshots and screen sharing. false shows it there.
+# hide_from_stream = true
+
 # Equalizer tuning: a bar is full at eq_ceil_db and empty at eq_floor_db
 # Bars barely moving: make both more negative.
 # Bars maxed out or bouncing at the top: make eq_ceil_db less negative

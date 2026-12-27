@@ -102,11 +102,16 @@
                         ></span
                     >
                 </label>
-                <label class="choice" id="bind-custom-row" hidden>
+                <div class="choice" id="bind-custom-row" hidden>
                     <input type="radio" name="bind" id="bind-custom" />
-                    <span>Set in config.toml: <code id="bind-custom-value"></code></span>
-                </label>
-                <p id="network-url" class="hint" hidden></p>
+                    <span>
+                        <label for="bind-custom">Set in config.toml:</label>
+                        <code id="bind-custom-value" class="secret" tabindex="0" title="Click to show"></code>
+                    </span>
+                </div>
+                <p id="network-url" class="hint" hidden>
+                    Other devices open: <code class="secret" tabindex="0" title="Click to show"></code>
+                </p>
 
                 <label class="field">
                     <span
@@ -134,6 +139,21 @@
                     <span>Restart Now Playing to use the new port or network setting.</span>
                     <button id="restart" class="chip">Restart Now</button>
                 </div>
+            </section>
+
+            <section class="panel">
+                <h2>Privacy</h2>
+                <label class="choice">
+                    <input type="checkbox" id="hide-from-stream" />
+                    <span
+                        >Hide this window on stream
+                        <small
+                            >Keeps the app's own window out of OBS, screenshots and screen sharing. Overlays still show,
+                            and so does this page if it's open in a browser.</small
+                        ></span
+                    >
+                </label>
+                <span id="hide-from-stream-status" class="status"></span>
             </section>
 
             <section class="panel">

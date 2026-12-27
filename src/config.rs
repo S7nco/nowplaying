@@ -15,6 +15,7 @@ pub struct Config {
     pub eq_min_hz: f32,             // where the first bar starts
     pub eq_max_hz: f32,             // where the last bar ends
     pub autosave: bool,             // whether the editor keeps a draft of unsaved changes
+    pub hide_from_stream: bool,     // keeps the app's own window out of OBS and screenshots
     pub tray_themes: Vec<String>,   // themes listed in the tray menu (the gallery shows all)
     pub bind_address: String, // who can connect: "0.0.0.0" = any device on your network, "127.0.0.1" = only your own machine
     pub allowed_hosts: Vec<String>, // extra names the overlay may be opened by (this PC's own name always works)
@@ -58,6 +59,7 @@ impl Default for Config {
             eq_min_hz: 60.0,
             eq_max_hz: 12000.0,
             autosave: true,
+            hide_from_stream: true,
             tray_themes: vec!["default".into()],
             bind_address: "127.0.0.1".into(),
             allowed_hosts: Vec::new(),
@@ -191,6 +193,7 @@ pub fn reload() -> Result<(), String> {
         "config reloaded: {}",
         changed_settings(&old, &new).join(", ")
     ));
+    crate::tray::hide_window_from_stream(new.hide_from_stream);
     *slot().write().unwrap() = Arc::new(new);
     Ok(())
 }

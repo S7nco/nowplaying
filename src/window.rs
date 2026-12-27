@@ -36,6 +36,17 @@ pub fn page(app: &AppHandle) -> Option<&'static str> {
     page_of(&app.get_webview_window(LABEL)?.url().ok()?)
 }
 
+/// Keeps the window out of OBS, screenshots and screen sharing, or lets it show again
+pub fn hide_from_stream(app: &AppHandle, hide: bool) {
+    if let Some(window) = app.get_webview_window(LABEL)
+        && let Err(e) = window.set_content_protected(hide)
+    {
+        crate::log(&format!(
+            "couldn't change whether the window shows on stream: {e}"
+        ));
+    }
+}
+
 /// What to do once the Editor's page can be left
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Leaving {
@@ -129,6 +140,7 @@ fn open(app: &AppHandle, url: Url) -> tauri::Result<()> {
         .title("Now Playing")
         .inner_size(1200.0, 800.0)
         .min_inner_size(480.0, 400.0)
+        .content_protected(config::get().hide_from_stream)
         // shown once the page is there, so it doesn't flash white
         .visible(false)
         .on_page_load(|window, load| {

@@ -12,6 +12,8 @@ const portBox = document.getElementById("port");
 const restartBox = document.getElementById("restart-box");
 const autosaveBox = document.getElementById("autosave");
 const autosaveStatus = document.getElementById("autosave-status");
+const hideBox = document.getElementById("hide-from-stream");
+const hideStatus = document.getElementById("hide-from-stream-status");
 let defaults = {};
 
 // ==============================
@@ -52,6 +54,7 @@ function showState(state) {
     notice.hidden = notes.length === 0;
     showNetworkState(state);
     autosaveBox.checked = state.settings.autosave;
+    hideBox.checked = state.settings.hide_from_stream;
 }
 
 // ==============================
@@ -374,7 +377,10 @@ function showNetworkState(state) {
     restartBox.hidden = !state.restart_needed;
     const url = document.getElementById("network-url");
     url.hidden = !state.network_url;
-    url.textContent = state.network_url ? "Other devices open: " + state.network_url : "";
+
+    // only when it changed, so selected text stays selected
+    const address = url.querySelector("code");
+    if (address.textContent !== (state.network_url ?? "")) address.textContent = state.network_url ?? "";
 }
 
 // config.toml may have been edited in another program: keep the notices, Restart box and network choices current
@@ -483,6 +489,15 @@ document.getElementById("restart").addEventListener("click", async event => {
     restarting = false;
     connectBars();
     button.disabled = false;
+});
+
+// ==============================
+// Privacy
+// ==============================
+
+hideBox.addEventListener("change", async () => {
+    const saved = await save({ hide_from_stream: hideBox.checked }, hideStatus);
+    if (!saved) hideBox.checked = !hideBox.checked;
 });
 
 // ==============================
