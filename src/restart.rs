@@ -4,7 +4,6 @@ use axum::http::StatusCode;
 use axum::response::IntoResponse;
 use std::sync::atomic::AtomicBool;
 use std::time::Duration;
-use windows::Win32::UI::WindowsAndMessaging::PostQuitMessage;
 
 /// Set by the settings page's Restart button (POST /restart). The message loop checks it every 2 seconds.
 pub static RESTART_REQUESTED: AtomicBool = AtomicBool::new(false);
@@ -27,7 +26,6 @@ fn start_new_copy(mut command: std::process::Command, settle: Duration) -> Resul
 
 /// Starts a new copy (same folder, so static/ and config.toml are found), then closes this one.
 /// If the copy doesn't start, this one keeps running, so you're never left without the app.
-/// Must run on the tray's thread: PostQuitMessage ends the message loop of the thread that calls it
 pub(crate) fn restart_app() {
     let started = std::env::current_exe()
         .map_err(|e| e.to_string())
@@ -37,8 +35,7 @@ pub(crate) fn restart_app() {
             start_new_copy(command, NEW_COPY_SETTLE)
         });
     match started {
-        // End the message loop instead of exiting on the spot, so the tray icon is properly removed
-        Ok(()) => unsafe { PostQuitMessage(0) },
+        Ok(()) => crate::tray::quit(),
         Err(why) => {
             crate::log(&format!("restart failed, still running: {why}"));
             crate::show_message(

@@ -6,9 +6,6 @@ fn main() {
     let released = std::env::var("GITHUB_ACTIONS").is_ok();
     let icon = if released { "icon.ico" } else { "icon-dev.ico" };
 
-    if std::env::var("CARGO_CFG_TARGET_OS").unwrap() == "windows" {
-        let mut res = winresource::WindowsResource::new();
-        res.set_icon(icon);
-        res.compile().unwrap();
-    }
+    let windows = tauri_build::WindowsAttributes::new().window_icon_path(icon);
+    tauri_build::try_build(tauri_build::Attributes::new().windows_attributes(windows)).unwrap();
 }

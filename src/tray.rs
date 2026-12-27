@@ -1,18 +1,13 @@
 use crate::network::{has_network_url, network_host, overlay_url};
 use crate::restart::{RESTART_REQUESTED, restart_app};
 use crate::{audio, config, favorites, media, themes};
-use std::cell::RefCell;
 use std::collections::HashMap;
-use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Mutex};
+use std::sync::atomic::Ordering;
+use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, Instant};
-use tray_icon::{
-    Icon, MouseButton, MouseButtonState, TrayIcon, TrayIconBuilder, TrayIconEvent,
-    menu::{CheckMenuItem, Menu, MenuEvent, MenuId, MenuItem, PredefinedMenuItem, Submenu},
-};
-use windows::Win32::UI::WindowsAndMessaging::{
-    DispatchMessageW, GetMessageW, MSG, PostQuitMessage, SetTimer, TranslateMessage, WM_TIMER,
-};
+use tauri::menu::{CheckMenuItem, Menu, MenuId, MenuItem, PredefinedMenuItem, Submenu};
+use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
+use tauri::{AppHandle, RunEvent, Wry};
 
 // ============================================================
 // Constants and types
@@ -75,102 +70,98 @@ fn display_name(name: &str) -> String {
         .join(" ")
 }
 
-// The tray icon. It lives on the tray's thread, and only that thread can remove it
-thread_local! {
-    static TRAY: RefCell<Option<TrayIcon>> = const { RefCell::new(None) };
-}
+/// The running app, once it has started. Any thread can use it
+static APP: OnceLock<AppHandle> = OnceLock::new();
 
-// Another thread hit an error it can't continue from. The message loop checks this every 2 seconds
-static EXIT_REQUESTED: AtomicBool = AtomicBool::new(false);
-
-/// Removes the tray icon (on the tray's own thread)
-fn remove_icon() -> bool {
-    let icon = TRAY.try_with(|tray| tray.try_borrow_mut().ok().and_then(|mut t| t.take()));
-    matches!(icon, Ok(Some(_))) // dropping it here removes it from the tray
+/// Closes the app, and takes its icon out of the tray
+pub fn quit() {
+    if let Some(app) = APP.get() {
+        crate::log("Now Playing is closing.");
+        app.exit(0);
+    }
 }
 
 /// Closes the app after an error, without leaving its icon behind in the tray
 /// Call it after telling the user what happened
 pub fn exit_with_error() -> ! {
-    if !remove_icon() {
-        // Not the tray's thread: ask it to close the app. If it doesn't, close anyway
-        EXIT_REQUESTED.store(true, Ordering::Relaxed);
-        std::thread::sleep(Duration::from_secs(5));
+    if let Some(app) = APP.get() {
+        if std::thread::current().name() == Some("main") {
+            app.cleanup_before_exit(); // removes the icon
+        } else {
+            // ask the main thread to close the app. If it doesn't, close anyway
+            app.exit(1);
+            std::thread::sleep(Duration::from_secs(5));
+        }
     }
     std::process::exit(1)
 }
 
 // Adds one item per theme to a submenu
 fn fill_submenu(
-    sub: &Submenu,
+    app: &AppHandle,
+    sub: &Submenu<Wry>,
     names: &[String],
     action: fn(&str) -> Action,
     actions: &mut HashMap<MenuId, Action>,
-    items: &mut Vec<MenuItem>,
-) {
+    items: &mut Vec<MenuItem<Wry>>,
+) -> tauri::Result<()> {
     if names.is_empty() {
-        let none = MenuItem::new("(none)", false, None); // greyed out
-        sub.append(&none).unwrap();
+        let none = MenuItem::new(app, "(none)", false, None::<&str>)?; // greyed out
+        sub.append(&none)?;
         items.push(none);
     }
     for name in names {
-        let item = MenuItem::new(display_name(name), true, None);
-        sub.append(&item).unwrap();
+        let item = MenuItem::new(app, display_name(name), true, None::<&str>)?;
+        sub.append(&item)?;
         actions.insert(item.id().clone(), action(name));
         items.push(item);
     }
+    Ok(())
 }
 
-// Fills (or refills) the two favorites submenus from the favorites list
-// The list is picked in the gallery; only themes that are installed are shown.
-fn rebuild_favorites(
-    open_menu: &Submenu,
-    copy_menu: &Submenu,
-    net_menu: Option<&Submenu>, // only when other devices can connect
-    actions: &Actions,
-    items: &mut Vec<MenuItem>,
-) {
-    let installed = themes::installed();
-    let names: Vec<String> = favorites::get()
-        .into_iter()
-        .filter(|n| installed.contains(n))
-        .collect();
+/// The submenus with the favorite themes. The network one is only there when other devices can connect
+struct Favorites {
+    open: Submenu<Wry>,
+    copy: Submenu<Wry>,
+    network: Option<Submenu<Wry>>,
+    items: Vec<MenuItem<Wry>>,
+}
 
-    let mut map = actions.lock().unwrap();
-    // forget the old items
-    for item in items.iter() {
-        map.remove(item.id());
-    }
-    items.clear();
-    while open_menu.remove_at(0).is_some() {}
-    while copy_menu.remove_at(0).is_some() {}
+impl Favorites {
+    /// Fills (or refills) the submenus from the favorites list
+    /// The list is picked in the gallery; only themes that are installed are shown.
+    fn fill(&mut self, app: &AppHandle, actions: &Actions) -> tauri::Result<()> {
+        let installed = themes::installed();
+        let names: Vec<String> = favorites::get()
+            .into_iter()
+            .filter(|n| installed.contains(n))
+            .collect();
 
-    if let Some(net) = net_menu {
-        while net.remove_at(0).is_some() {}
-    }
+        // forget the old items
+        {
+            let mut map = actions.lock().unwrap();
+            for item in self.items.drain(..) {
+                map.remove(item.id());
+            }
+        }
+        for sub in [Some(&self.open), Some(&self.copy), self.network.as_ref()]
+            .into_iter()
+            .flatten()
+        {
+            while sub.remove_at(0)?.is_some() {}
+        }
 
-    fill_submenu(
-        open_menu,
-        &names,
-        |n| Action::Open(overlay_url("localhost", n)),
-        &mut map,
-        items,
-    );
-    fill_submenu(
-        copy_menu,
-        &names,
-        |n| Action::Copy(overlay_url("localhost", n)),
-        &mut map,
-        items,
-    );
-    if let Some(net) = net_menu {
-        fill_submenu(
-            net,
-            &names,
-            |n| Action::CopyNetwork(n.to_string()),
-            &mut map,
-            items,
-        );
+        // collected first: the menu's own thread may be waiting for the list of actions
+        let mut added = HashMap::new();
+        let mut fill =
+            |sub, action| fill_submenu(app, sub, &names, action, &mut added, &mut self.items);
+        fill(&self.open, |n| Action::Open(overlay_url("localhost", n)))?;
+        fill(&self.copy, |n| Action::Copy(overlay_url("localhost", n)))?;
+        if let Some(network) = &self.network {
+            fill(network, |n| Action::CopyNetwork(n.to_string()))?;
+        }
+        actions.lock().unwrap().extend(added);
+        Ok(())
     }
 }
 
@@ -243,10 +234,15 @@ pub fn start_status_thread() -> Status {
 }
 
 /// A menu item that does this when it's clicked
-fn action_item(text: &str, action: Action, actions: &Actions) -> MenuItem {
-    let item = MenuItem::new(text, true, None);
+fn action_item(
+    app: &AppHandle,
+    text: &str,
+    action: Action,
+    actions: &Actions,
+) -> tauri::Result<MenuItem<Wry>> {
+    let item = MenuItem::new(app, text, true, None::<&str>)?;
     actions.lock().unwrap().insert(item.id().clone(), action);
-    item
+    Ok(item)
 }
 
 fn copy_text(text: String) {
@@ -283,182 +279,166 @@ fn run_action(action: Action) {
             }
             None => restart_app(),
         },
-        Action::Quit => unsafe { PostQuitMessage(0) },
+        Action::Quit => quit(),
     }
 }
 
 /// Left-click on the icon opens the Theme Gallery (right-click shows the menu)
 /// A double-click arrives as two clicks, so ignore one within a second of the last.
-fn open_on_left_click(gallery_url: String) {
-    let last_open: Mutex<Option<Instant>> = Mutex::new(None);
-    TrayIconEvent::set_event_handler(Some(move |event: TrayIconEvent| {
-        if let TrayIconEvent::Click {
-            button: MouseButton::Left,
-            button_state: MouseButtonState::Up,
-            ..
-        } = event
-        {
-            let mut last = last_open.lock().unwrap();
-            if last.is_some_and(|t| t.elapsed() < Duration::from_secs(1)) {
-                return;
-            }
-            *last = Some(Instant::now());
-            let _ = open::that(&gallery_url);
+fn open_on_left_click(event: TrayIconEvent, gallery_url: &str, last_open: &Mutex<Option<Instant>>) {
+    if let TrayIconEvent::Click {
+        button: MouseButton::Left,
+        button_state: MouseButtonState::Up,
+        ..
+    } = event
+    {
+        let mut last = last_open.lock().unwrap();
+        if last.is_some_and(|t| t.elapsed() < Duration::from_secs(1)) {
+            return;
         }
-    }));
+        *last = Some(Instant::now());
+        let _ = open::that(gallery_url);
+    }
 }
 
-/// Builds the tray icon and menu, then runs the Windows message loop forever.
-pub fn run(shared: Status) {
-    // Enable dark menus
-    enable_dark_menus();
-
-    // the tray icon and its menu live on the main thread
-    let menu = Menu::new();
-    let status_item = MenuItem::new("Starting...", false, None); // false = greyed out
-
+/// Builds the tray icon and its menu
+fn build_tray(app: &AppHandle, shared: Status) -> tauri::Result<()> {
+    let status_item = MenuItem::new(app, "Starting...", false, None::<&str>)?; // false = greyed out
     let actions = Actions::default();
 
-    // the two favorites submenus: filled from the favorites list (picked in the gallery)
-    let open_menu = Submenu::new("Open in Browser", true);
-    let copy_menu = Submenu::new("Copy URL", true);
+    // the favorites submenus: filled from the favorites list (picked in the gallery)
     // Copy Network URL: shown whenever other devices are allowed to connect, even if the network
     // isn't up yet (Start with Windows can be quicker than Wi-Fi). The address is looked up on click
-    let net_menu = has_network_url(&config::get().bind_address)
-        .then(|| Submenu::new("Copy Network URL", true));
-    let mut fav_items: Vec<MenuItem> = Vec::new();
-    let mut seen_version = favorites::version();
-    rebuild_favorites(
-        &open_menu,
-        &copy_menu,
-        net_menu.as_ref(),
-        &actions,
-        &mut fav_items,
-    );
+    let network = has_network_url(&config::get().bind_address)
+        .then(|| Submenu::new(app, "Copy Network URL", true))
+        .transpose()?;
+    let mut favorites_menu = Favorites {
+        open: Submenu::new(app, "Open in Browser", true)?,
+        copy: Submenu::new(app, "Copy URL", true)?,
+        network,
+        items: Vec::new(),
+    };
+    let seen_version = favorites::version();
+    favorites_menu.fill(app, &actions)?;
 
     // Pages that open in the browser
     let page = |name: &str| format!("http://localhost:{}/{name}.html", config::get().port);
     let gallery_url = page("gallery");
-    let gallery = action_item("Theme Gallery", Action::Open(gallery_url.clone()), &actions);
-    let settings = action_item("Settings", Action::Open(page("settings")), &actions);
+    let item = |text: &str, action| action_item(app, text, action, &actions);
+    let gallery = item("Theme Gallery", Action::Open(gallery_url.clone()))?;
+    let settings = item("Settings", Action::Open(page("settings")))?;
 
     // Start with Windows: a checkmark that follows the registry
-    let startup_item = CheckMenuItem::new(
-        "Start with Windows",
-        true,
-        crate::startup::status().enabled,
-        None,
-    );
+    let on = crate::startup::status().enabled;
+    let startup_item = CheckMenuItem::new(app, "Start with Windows", true, on, None::<&str>)?;
     actions
         .lock()
         .unwrap()
         .insert(startup_item.id().clone(), Action::ToggleStartup);
 
-    let restart = action_item("Restart", Action::Restart, &actions);
-    let quit = action_item("Quit", Action::Quit, &actions);
-
-    // the app's version (from Cargo.toml at build time); clicking it opens the releases page
-    let version = action_item(
-        &format!("Version {}", env!("CARGO_PKG_VERSION")),
-        Action::Open(format!("{}/releases", env!("CARGO_PKG_REPOSITORY"))),
-        &actions,
-    );
-
     // Opens nowplaying.log (the app runs from its own folder, so the log is there)
     let log_path = std::env::current_dir()
         .unwrap_or_default()
         .join("nowplaying.log");
-    let log_path = log_path.to_string_lossy().into_owned();
-    let open_log = action_item("Open Log", Action::Open(log_path), &actions);
+    let open_log = item(
+        "Open Log",
+        Action::Open(log_path.to_string_lossy().into_owned()),
+    )?;
+    // the app's version (from Cargo.toml at build time); clicking it opens the releases page
+    let version = item(
+        &format!("Version {}", env!("CARGO_PKG_VERSION")),
+        Action::Open(format!("{}/releases", env!("CARGO_PKG_REPOSITORY"))),
+    )?;
+    let restart = item("Restart", Action::Restart)?;
+    let quit = item("Quit", Action::Quit)?;
 
-    menu.append(&status_item).unwrap();
-    menu.append(&PredefinedMenuItem::separator()).unwrap();
-    menu.append(&gallery).unwrap();
-    menu.append(&settings).unwrap();
-    menu.append(&open_menu).unwrap();
-    menu.append(&copy_menu).unwrap();
-    if let Some(net) = &net_menu {
-        menu.append(net).unwrap();
+    let menu = Menu::new(app)?;
+    menu.append(&status_item)?;
+    menu.append(&PredefinedMenuItem::separator(app)?)?;
+    menu.append_items(&[&gallery, &settings])?;
+    menu.append_items(&[&favorites_menu.open, &favorites_menu.copy])?;
+    if let Some(network) = &favorites_menu.network {
+        menu.append(network)?;
     }
-    menu.append(&PredefinedMenuItem::separator()).unwrap();
-    menu.append(&startup_item).unwrap();
-    menu.append(&open_log).unwrap();
-    menu.append(&version).unwrap();
-    menu.append(&restart).unwrap();
-    menu.append(&quit).unwrap();
+    menu.append(&PredefinedMenuItem::separator(app)?)?;
+    menu.append_items(&[&startup_item, &open_log, &version, &restart, &quit])?;
 
-    let handler_actions = actions.clone();
-    MenuEvent::set_event_handler(Some(Arc::new(move |event: MenuEvent| {
-        let action = handler_actions.lock().unwrap().get(&event.id).cloned();
-        if let Some(action) = action {
-            run_action(action);
-        }
-    })));
-    open_on_left_click(gallery_url);
-
-    let icon = Icon::from_resource(1, Some((32, 32))).unwrap(); // the app's own icon, see build.rs
-    let tray = TrayIconBuilder::new()
-        .with_menu(Box::new(menu))
-        .with_menu_on_left_click(false) // Disable left-click menu
-        .with_tooltip("Now Playing Server")
-        .with_icon(icon)
-        .build()
-        .unwrap();
-    TRAY.with(|t| *t.borrow_mut() = Some(tray));
-
-    // the Windows message loop: keeps the tray icon alive and responsive
-    unsafe {
-        SetTimer(None, 1, 2000, None); // a WM_TIMER message every 2 seconds
-        let mut last = (String::new(), String::new());
-        let mut msg = MSG::default();
-        while GetMessageW(&mut msg, None, 0, 0).as_bool() {
-            if msg.message == WM_TIMER {
-                // The server hit an error and asked to close (see exit_with_error)
-                if EXIT_REQUESTED.load(Ordering::Relaxed) {
-                    PostQuitMessage(0);
-                }
-                // The settings page asked for a Restart
-                if RESTART_REQUESTED.swap(false, Ordering::Relaxed) {
-                    restart_app();
-                }
-
-                // Keep the checkmark right, including after a change on the settings page
-                startup_item.set_checked(crate::startup::status().enabled);
-
-                // the favorites changed in the gallery: refill the two submenus
-                let version = favorites::version();
-                if version != seen_version {
-                    seen_version = version;
-                    rebuild_favorites(
-                        &open_menu,
-                        &copy_menu,
-                        net_menu.as_ref(),
-                        &actions,
-                        &mut fav_items,
-                    );
-                }
-
-                let current = shared.lock().unwrap().clone();
-                if current != last {
-                    status_item.set_text(menu_text(&current.0));
-                    TRAY.with(|t| {
-                        if let Some(tray) = t.borrow().as_ref() {
-                            let _ = tray.set_tooltip(Some(&current.1));
-                        }
-                    });
-                    last = current;
-                }
+    let clicked = actions.clone();
+    let last_open = Mutex::new(None);
+    let mut tray = TrayIconBuilder::with_id("tray")
+        .menu(&menu)
+        .show_menu_on_left_click(false)
+        .tooltip("Now Playing Server")
+        .on_menu_event(move |_, event| {
+            let action = clicked.lock().unwrap().get(event.id()).cloned();
+            if let Some(action) = action {
+                run_action(action);
             }
-            let _ = TranslateMessage(&msg);
-            DispatchMessageW(&msg);
-        }
-        // The loop ended (Quit, Restart, or an error): remove the tray icon before the app closes
-        remove_icon();
-        if EXIT_REQUESTED.load(Ordering::Relaxed) {
-            std::process::exit(1);
-        }
-        crate::log("quit");
+        })
+        .on_tray_icon_event(move |_, event| open_on_left_click(event, &gallery_url, &last_open));
+    if let Some(icon) = app.default_window_icon() {
+        tray = tray.icon(icon.clone()); // the app's own icon, see build.rs
     }
+    let tray = tray.build(app)?;
+
+    let app = app.clone();
+    std::thread::spawn(move || {
+        let mut seen_version = seen_version;
+        let mut last = (String::new(), String::new());
+        loop {
+            std::thread::sleep(Duration::from_secs(2));
+            // The settings page asked for a Restart
+            if RESTART_REQUESTED.swap(false, Ordering::Relaxed) {
+                restart_app();
+            }
+
+            // Keep the checkmark right, including after a change on the settings page
+            let _ = startup_item.set_checked(crate::startup::status().enabled);
+
+            // the favorites changed in the gallery: refill the submenus
+            let version = favorites::version();
+            if version != seen_version {
+                seen_version = version;
+                let _ = favorites_menu.fill(&app, &actions);
+            }
+
+            let current = shared.lock().unwrap().clone();
+            if current != last {
+                let _ = status_item.set_text(menu_text(&current.0));
+                let _ = tray.set_tooltip(Some(&current.1));
+                last = current;
+            }
+        }
+    });
+    Ok(())
+}
+
+/// What Tauri needs to know about the app: tauri.conf.json, and the icon from build.rs
+fn context() -> tauri::Context {
+    tauri::generate_context!()
+}
+
+/// Starts the app with its tray icon. Never returns
+pub fn run(shared: Status) {
+    // Enable dark menus
+    enable_dark_menus();
+
+    tauri::Builder::default()
+        .setup(move |app| {
+            let _ = APP.set(app.handle().clone());
+            Ok(build_tray(app.handle(), shared)?)
+        })
+        .build(context())
+        .expect("the app couldn't start")
+        .run(|_, event| {
+            // without a code, it's only the last window closing: the app stays in the tray
+            if let RunEvent::ExitRequested {
+                code: None, api, ..
+            } = event
+            {
+                api.prevent_exit();
+            }
+        });
 }
 
 #[cfg(test)]
@@ -476,10 +456,10 @@ mod tests {
         assert_eq!(menu_text("No Song Detected"), "No Song Detected");
     }
 
-    // the tray takes its icon out of the app, where build.rs puts it as number 1
+    // without it, the tray would show an empty space
     #[test]
     fn the_app_has_its_icon_inside() {
-        assert!(Icon::from_resource(1, Some((32, 32))).is_ok());
+        assert!(context().default_window_icon().is_some());
     }
 
     // up to 0.6.7 these were "Vinyl Eq Bars" and "Cp2077 Radio"

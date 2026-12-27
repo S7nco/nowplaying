@@ -1,0 +1,6 @@
+{
+    "productName": "Now Playing",
+    "identifier": "io.github.s7nco.nowplaying",
+    "app": { "windows": [] },
+    "bundle": { "publisher": "S7nco" }
+}

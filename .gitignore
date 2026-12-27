@@ -2,6 +2,9 @@
 /target
 /dist
 
+# Written by Tauri when the app is built
+/gen
+
 # Generated while the app runs
 /static/cover.jpg
 /static/cover.jpg.tmp
