@@ -63,7 +63,7 @@ In Spotify, open Settings and turn on **Show desktop overlay when using media ke
 
 ## Theme Gallery
 
-Open `http://localhost:5000/gallery.html`, or left-click the tray icon, to see every theme running. The previews show your current song, or a sample when nothing is playing.
+Left-click the tray icon to see every theme running, or open `http://localhost:5000/gallery.html` in your browser. The previews show your current song, or a sample when nothing is playing.
 
 - Search themes, filter by folder, and use the **Includes** row to find themes with specific features. Picking several shows only themes that have all of them
 - Click **Open** to open a theme, or **Copy URL** to paste it into OBS
@@ -128,14 +128,14 @@ Settings can only be opened on the PC running Now Playing at `http://localhost:5
 
 ## The tray menu
 
-Left-click the tray icon to open the Theme Gallery. Right-click it for the menu:
+Left-click the tray icon to open the Theme Gallery in the app's own window. Closing the window leaves the app running. Right-click the icon for the menu:
 
 ![Tray menu](docs/tray-menu.png)
 
 | Item               | What it does                                                                                                                                                         |
 | ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Status line        | Shows the current song and whether it is playing or paused. Reads "No Song Detected" when a player is open but idle, and "Application Not Running" when none is open |
-| Theme Gallery      | Opens the Theme Gallery in your browser                                                                                                                              |
+| Theme Gallery      | Opens the Theme Gallery                                                                                                                                              |
 | Settings           | Opens the Settings page                                                                                                                                              |
 | Open in Browser    | Opens the overlay in one of your favorite themes                                                                                                                     |
 | Copy URL           | Copies the overlay address for one of your favorite themes                                                                                                           |

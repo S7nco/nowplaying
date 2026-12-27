@@ -1,5 +1,6 @@
 use crate::network::{has_network_url, network_host, overlay_url};
 use crate::restart::{RESTART_REQUESTED, restart_app};
+use crate::window::Leaving;
 use crate::{audio, config, favorites, media, themes};
 use std::collections::HashMap;
 use std::sync::atomic::Ordering;
@@ -257,6 +258,13 @@ fn copy_text(text: String) {
     }
 }
 
+/// Restarts or closes the app, after the Editor asked about unsaved changes
+fn leave(leaving: Leaving) {
+    if let Some(app) = APP.get() {
+        crate::window::leave(app, leaving);
+    }
+}
+
 /// Does what a clicked menu item is for
 fn run_action(action: Action) {
     match action {
@@ -288,15 +296,15 @@ fn run_action(action: Action) {
             Some(problem) => {
                 crate::show_message(&format!("Now Playing didn't restart.\n\n{problem}"), true)
             }
-            None => restart_app(),
+            None => leave(Leaving::Restart),
         },
-        Action::Quit => quit(),
+        Action::Quit => leave(Leaving::Quit),
     }
 }
 
 /// Left-click on the icon opens the Theme Gallery (right-click shows the menu)
 /// A double-click arrives as two clicks, so ignore one within a second of the last.
-fn open_on_left_click(event: TrayIconEvent, gallery_url: &str, last_open: &Mutex<Option<Instant>>) {
+fn open_on_left_click(event: TrayIconEvent, last_open: &Mutex<Option<Instant>>) {
     if let TrayIconEvent::Click {
         button: MouseButton::Left,
         button_state: MouseButtonState::Up,
@@ -308,7 +316,7 @@ fn open_on_left_click(event: TrayIconEvent, gallery_url: &str, last_open: &Mutex
             return;
         }
         *last = Some(Instant::now());
-        let _ = open::that(gallery_url);
+        run_action(Action::Show("gallery"));
     }
 }
 
@@ -332,11 +340,8 @@ fn build_tray(app: &AppHandle, shared: Status) -> tauri::Result<()> {
     let seen_version = favorites::version();
     favorites_menu.fill(app, &actions)?;
 
-    // Pages that open in the browser
-    let page = |name: &str| format!("http://localhost:{}/{name}.html", config::get().port);
-    let gallery_url = page("gallery");
     let item = |text: &str, action| action_item(app, text, action, &actions);
-    let gallery = item("Theme Gallery", Action::Open(gallery_url.clone()))?;
+    let gallery = item("Theme Gallery", Action::Show("gallery"))?;
     let settings = item("Settings", Action::Show("settings"))?;
 
     // Start with Windows: a checkmark that follows the registry
@@ -386,7 +391,7 @@ fn build_tray(app: &AppHandle, shared: Status) -> tauri::Result<()> {
                 run_action(action);
             }
         })
-        .on_tray_icon_event(move |_, event| open_on_left_click(event, &gallery_url, &last_open));
+        .on_tray_icon_event(move |_, event| open_on_left_click(event, &last_open));
     if let Some(icon) = app.default_window_icon() {
         tray = tray.icon(icon.clone()); // the app's own icon, see build.rs
     }

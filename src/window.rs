@@ -4,7 +4,9 @@ use crate::config;
 use std::net::TcpStream;
 use std::time::Duration;
 use tauri::webview::{NewWindowResponse, PageLoadEvent};
-use tauri::{AppHandle, Manager, Url, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
+use tauri::{
+    AppHandle, Manager, Url, WebviewUrl, WebviewWindow, WebviewWindowBuilder, WindowEvent,
+};
 
 const LABEL: &str = "main";
 const PAGES: [&str; 3] = ["gallery", "editor", "settings"];
@@ -32,6 +34,65 @@ pub fn show(app: &AppHandle, page: &str) {
 /// The page the window shows, if it's open
 pub fn page(app: &AppHandle) -> Option<&'static str> {
     page_of(&app.get_webview_window(LABEL)?.url().ok()?)
+}
+
+/// What to do once the Editor's page can be left
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Leaving {
+    CloseWindow,
+    Restart,
+    Quit,
+}
+
+impl Leaving {
+    /// The address the page is sent to. It doesn't exist: on_navigation stops it and does this instead
+    fn path(self) -> &'static str {
+        match self {
+            Leaving::CloseWindow => "/leave/close",
+            Leaving::Restart => "/leave/restart",
+            Leaving::Quit => "/leave/quit",
+        }
+    }
+
+    fn from_path(path: &str) -> Option<Leaving> {
+        [Leaving::CloseWindow, Leaving::Restart, Leaving::Quit]
+            .into_iter()
+            .find(|leaving| leaving.path() == path)
+    }
+
+    fn go(self, app: &AppHandle) {
+        match self {
+            Leaving::CloseWindow => {
+                if let Some(window) = app.get_webview_window(LABEL) {
+                    let _ = window.destroy();
+                }
+            }
+            Leaving::Restart => crate::restart::restart_app(),
+            Leaving::Quit => crate::tray::quit(),
+        }
+    }
+}
+
+/// Closes the window, or the app. If the window shows the Editor, its page is left first, so it can
+/// ask about unsaved changes. Staying there cancels it
+pub fn leave(app: &AppHandle, leaving: Leaving) {
+    let app = app.clone();
+    std::thread::spawn(move || {
+        if page(&app) == Some("editor")
+            && let Some(window) = app.get_webview_window(LABEL)
+        {
+            let _ = window.unminimize(); // or the question would be out of sight
+            let _ = window.set_focus();
+            let asked = window.url().and_then(|mut url| {
+                url.set_path(leaving.path());
+                window.navigate(url)
+            });
+            if asked.is_ok() {
+                return;
+            }
+        }
+        leaving.go(&app);
+    });
 }
 
 /// The page in an address: "settings" for http://localhost:5000/settings.html
@@ -63,7 +124,8 @@ fn open(app: &AppHandle, url: Url) -> tauri::Result<()> {
         std::thread::sleep(Duration::from_millis(100));
     }
     let home = url.origin();
-    WebviewWindowBuilder::new(app, LABEL, WebviewUrl::External(url))
+    let handle = app.clone();
+    let window = WebviewWindowBuilder::new(app, LABEL, WebviewUrl::External(url))
         .title("Now Playing")
         .inner_size(1200.0, 800.0)
         .min_inner_size(480.0, 400.0)
@@ -80,6 +142,10 @@ fn open(app: &AppHandle, url: Url) -> tauri::Result<()> {
             let ours = to.origin() == home;
             if !ours {
                 in_browser(to);
+            } else if let Some(leaving) = Leaving::from_path(to.path()) {
+                let app = handle.clone();
+                std::thread::spawn(move || leaving.go(&app));
+                return false;
             }
             ours
         })
@@ -88,6 +154,13 @@ fn open(app: &AppHandle, url: Url) -> tauri::Result<()> {
             NewWindowResponse::Deny
         })
         .build()?;
+    let app = app.clone();
+    window.on_window_event(move |event| {
+        if let WindowEvent::CloseRequested { api, .. } = event {
+            api.prevent_close();
+            leave(&app, Leaving::CloseWindow);
+        }
+    });
     Ok(())
 }
 
@@ -122,5 +195,13 @@ mod tests {
         );
         assert_eq!(asked(&["nowplaying.exe", "--restarted"]), None);
         assert_eq!(asked(&["nowplaying.exe", "--show=//other.site"]), None);
+    }
+
+    #[test]
+    fn leaving_the_editor_ends_up_where_it_was_asked_to() {
+        for leaving in [Leaving::CloseWindow, Leaving::Restart, Leaving::Quit] {
+            assert_eq!(Leaving::from_path(leaving.path()), Some(leaving));
+        }
+        assert_eq!(Leaving::from_path("/gallery.html"), None);
     }
 }
