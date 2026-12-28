@@ -18,23 +18,26 @@
     /* button hover, tags */
     --hover: #232838;
     --text: #e6e8ee;
-    --accent-hover: #5b7bc0;
+    --accent-hover: #156a73;
     /* secondary text */
     --muted: #8d93a3;
     /* tag text, close button */
     --subtle: #9aa3b8;
     /* selected chip / swatch */
-    --accent: #b9cdf5;
-    --accent-bg: #25304a;
-    --accent-line: #4d6aa8;
+    --accent: #8be4ea;
+    --accent-bg: #12363b;
+    --accent-line: #1b7f89;
+    /* the edge of what's selected, and of what's under the mouse */
+    --mark: #2ec4d0;
+    --ring: #7d869c;
     --star: #f5c542;
 
     /* colors that used to be written out in the rules */
     --faint: #7d8496;
     --fainter: #4a5060;
     --primary-text: #fff;
-    --paused-line: #4a6fb5;
-    --paused-text: #9db8f0;
+    --paused-line: #1b7f89;
+    --paused-text: #8be4ea;
     --copied-green-border: #3f8f5f;
     --copied-green: #8fdcaa;
     --error-line: #a05050;
@@ -53,11 +56,11 @@
     --strong-text: #fff;
     --well: #0c0e13;
     /* focus ring drawn on top of a preview, which is dark in both modes */
-    --preview-focus: #b9cdf5;
+    --preview-focus: #8be4ea;
     /* keyboard focus ring on the page */
-    --focus: #b9cdf5;
-    /* sliders: the filled part, and the rest */
-    --slider: #6b8bd0;
+    --focus: #8be4ea;
+    /* sliders: the filled part, and the rest. The filled part is also the color of checkboxes */
+    --slider: #2aa7b3;
     --slider-track: #3a4052;
 }
 
@@ -71,14 +74,15 @@
     --line-strong: #a0a8c0;
     --hover: #e6e9f0;
     --text: #1a1d26;
-    --accent-hover: #3d5a96;
     --muted: #5f667a;
     --subtle: #4a5060;
-    --accent: #2c4a85;
-    --accent-bg: #dce6f8;
+    --accent: #0b6570;
+    --accent-bg: #d2eef0;
+    --mark: #0b7f8c;
+    --ring: #7a839a;
 
     --faint: #62697a;
-    --paused-text: #2f5597;
+    --paused-text: #0b6570;
     --copied-green: #1a6b3c;
     --error-text: #b03a3a;
     --warn-line: #d4b34a;
@@ -93,8 +97,8 @@
     --big-line: #d0d4e0;
     --strong-text: #000;
     --well: #e9ecf2;
-    --focus: #1f6feb;
-    --slider: #4d6aa8;
+    --focus: #0b7f8c;
+    --slider: #1b7f89;
     --slider-track: #c4c9d6;
 }
 
@@ -105,7 +109,7 @@
     --line: #1d2029;
     --line-strong: #2e3341;
     --hover: #161922;
-    --accent-bg: #1a2236;
+    --accent-bg: #0d292d;
     --warn-bg: #17130a;
     --danger-bg: #170f0f;
     --danger-hover-bg: #241818;
@@ -116,6 +120,13 @@
 
 * {
     box-sizing: border-box;
+    /* slim scroll bars, seen only while something scrolls (common.js) */
+    scrollbar-width: thin;
+    scrollbar-color: transparent transparent;
+}
+
+[data-scrolling] {
+    scrollbar-color: var(--ring) transparent;
 }
 
 body {
@@ -180,7 +191,7 @@ h2 {
 
 .top-bar a[aria-current="page"] {
     background: var(--accent-bg);
-    border-color: var(--accent-line);
+    border-color: var(--mark);
     color: var(--accent);
 }
 
@@ -221,7 +232,7 @@ input[type="search"] {
 }
 
 /* Edge and OBS: with a fill this bright, they draw the rest of the slider dark in dark mode */
-input[type="range"] {
+input {
     accent-color: var(--slider);
 }
 
@@ -266,7 +277,7 @@ input[type="range"] {
 
 .chip:hover {
     background: var(--hover);
-    border-color: var(--line-strong);
+    border-color: var(--ring);
 }
 
 .chip.danger {
@@ -293,7 +304,7 @@ input[type="range"] {
 
 .chip.on {
     background: var(--accent-bg);
-    border-color: var(--accent-line);
+    border-color: var(--mark);
     color: var(--accent);
 }
 
@@ -349,7 +360,7 @@ a.chip {
 }
 
 .sw.on {
-    border-color: var(--accent);
+    border-color: var(--mark);
     box-shadow: 0 0 0 2px var(--accent-bg);
 }
 
@@ -579,6 +590,7 @@ a.chip {
 .open:hover,
 .copy:hover {
     background: var(--hover);
+    border-color: var(--ring);
 }
 
 /* the main button: after .copy, so it wins; before .copy.done, so "Copied!" still shows */
@@ -590,6 +602,7 @@ a.chip {
 
 .primary:hover {
     background: var(--accent-hover);
+    border-color: var(--mark);
 }
 
 .copy.done {
@@ -627,7 +640,7 @@ a.chip {
 
 .card:hover {
     transform: translateY(-2px);
-    border-color: var(--line-strong);
+    border-color: var(--ring);
     box-shadow: 0 6px 18px var(--shadow);
 }
 

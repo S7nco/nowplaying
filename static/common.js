@@ -62,6 +62,27 @@ if (document.querySelector(".sw")) {
 }
 
 // =================================
+// Scroll Bars
+// =================================
+// Only seen while something scrolls, or with the mouse at the page's right edge (gallery.css draws them)
+const scrollTimers = new Map();
+
+function showScrollBar(area) {
+    area.dataset.scrolling = "";
+    clearTimeout(scrollTimers.get(area));
+    scrollTimers.set(
+        area,
+        setTimeout(() => delete area.dataset.scrolling, 1000),
+    );
+}
+
+// "true": also hears the lists that scroll by themselves, like File > Open's
+addEventListener("scroll", e => showScrollBar(e.target === document ? document.documentElement : e.target), true);
+addEventListener("pointermove", e => {
+    if (e.clientX > innerWidth - 20) showScrollBar(document.documentElement);
+});
+
+// =================================
 // Settings Link
 // =================================
 

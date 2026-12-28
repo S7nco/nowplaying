@@ -180,6 +180,20 @@ window.addEventListener("error", e => probeErrors.push(e.message));
         empty.remove();
     }
 
+    // the page's scroll bar: slim, and only seen for a moment after scrolling
+    if (typeof showScrollBar === "function") {
+        const bar = () => {
+            const { scrollbarWidth, scrollbarColor } = getComputedStyle(document.documentElement);
+            return scrollbarWidth + (/^rgba\(0, 0, 0, 0\)/.test(scrollbarColor) ? " hidden" : " seen");
+        };
+        const seen = [bar()];
+        document.dispatchEvent(new Event("scroll"));
+        seen.push(bar());
+        for (let i = 0; i < 100 && bar() !== seen[0]; i++) await sleep(50);
+        seen.push(bar());
+        r.scrollBar = seen.join(", ");
+    }
+
     // the 8 and the 64 bars each show their own levels (0.6.2 showed only the 8)
     const levelsNow = {
         type: "spectrum",

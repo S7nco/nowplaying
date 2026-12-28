@@ -473,6 +473,7 @@ Test-Check "the equalizer's range shows in Hz, and moving it saves it" ($now.set
 Test-Check "the auto save switch shows what's set, and a click saves it" ($now.settings.autosave -eq 'on / /settings {"autosave":false}') $now.settings.autosave
 Test-Check "the hide on stream switch shows what's set, and a click saves it" ($now.settings.hide -eq 'on / /settings {"hide_from_stream":false}') $now.settings.hide
 Test-Check "the network address and other names are dots until they're clicked, and again after" ($now.settings.secrets -eq "address: disc none disc / name: disc none disc / new name: none") $now.settings.secrets
+Test-Check "the scroll bar is slim, and only seen while scrolling" ($now.settings.scrollBar -eq "thin hidden, thin seen, thin hidden") $now.settings.scrollBar
 Test-Check "the settings page shows the 8 bars and the 64, each with their own levels" ($now.settings.bars -eq "8: 25% to 25% / 64: 0% to 100%") $now.settings.bars
 Test-Check "'Saved' clears after a couple of seconds" (-not $now.settings.statusLater) $now.settings.statusLater
 Test-Check "no script errors on the settings page" (-not $now.settings.errors) $now.settings.errors

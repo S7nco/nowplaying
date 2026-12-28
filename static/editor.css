@@ -112,11 +112,12 @@
 }
 
 .part-button:hover {
-    border-color: var(--line-strong);
+    border-color: var(--ring);
 }
 
 .part-button.on {
-    border-color: var(--accent);
+    background: var(--accent-bg);
+    border-color: var(--mark);
     color: var(--accent);
 }
 
@@ -339,7 +340,7 @@
 }
 
 .add-item:hover:not(:disabled) {
-    border-color: var(--accent);
+    border-color: var(--ring);
 }
 
 .add-item:disabled {
@@ -359,12 +360,13 @@
 }
 
 .layer-button.on {
-    border-color: var(--accent);
+    background: var(--accent-bg);
+    border-color: var(--mark);
     color: var(--accent);
 }
 
-.layer-button:hover:not(:disabled) {
-    border-color: var(--accent);
+.layer-button:hover:not(.on, :disabled) {
+    border-color: var(--ring);
 }
 
 .layer-button:disabled {
@@ -505,6 +507,7 @@
 
 .menu .chip:hover:not(:disabled) {
     background: var(--hover);
+    box-shadow: inset 0 0 0 1px var(--ring);
 }
 
 /* a grayed-out item doesn't react to the mouse (gallery.css gives red buttons their own hover) */
@@ -561,7 +564,7 @@
     background: var(--panel);
     border: 1px solid var(--line);
     border-radius: 6px;
-    border-top: 2px solid var(--accent);
+    border-top: 2px solid var(--mark);
 }
 
 #themeName {
