@@ -143,11 +143,14 @@ fn open(app: &AppHandle, url: Url) -> tauri::Result<()> {
         std::thread::sleep(Duration::from_millis(100));
     }
     let home = url.origin();
+    let ours = home.clone();
     let handle = app.clone();
+    let for_buttons = app.clone();
     let window = WebviewWindowBuilder::new(app, LABEL, WebviewUrl::External(url))
         .title("Now Playing")
         .inner_size(1200.0, 800.0)
         .min_inner_size(480.0, 400.0)
+        .decorations(false)
         .content_protected(config::get().hide_from_stream)
         // shown once the page is there, so it doesn't flash white
         .visible(false)
@@ -170,8 +173,12 @@ fn open(app: &AppHandle, url: Url) -> tauri::Result<()> {
             }
             ours
         })
-        .on_new_window(|to, _| {
-            in_browser(&to);
+        .on_new_window(move |to, _| {
+            if to.origin() == ours && to.path().starts_with("/window/") {
+                press(&for_buttons, to.path());
+            } else {
+                in_browser(&to);
+            }
             NewWindowResponse::Deny
         })
         .build()?;
@@ -183,6 +190,24 @@ fn open(app: &AppHandle, url: Url) -> tauri::Result<()> {
         }
     });
     Ok(())
+}
+
+/// The minimize and maximize buttons in the page's top bar. Close leaves the page instead, see Leaving
+fn press(app: &AppHandle, button: &str) {
+    let Some(window) = app.get_webview_window(LABEL) else {
+        return;
+    };
+    let _ = match button {
+        "/window/minimize" => window.minimize(),
+        "/window/maximize" => {
+            if window.is_maximized().unwrap_or(false) {
+                window.unmaximize()
+            } else {
+                window.maximize()
+            }
+        }
+        _ => Ok(()),
+    };
 }
 
 /// Opens a link in the browser. Only web pages: Windows would also start programs this way

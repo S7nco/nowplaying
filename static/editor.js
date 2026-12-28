@@ -905,14 +905,19 @@ document.querySelectorAll(".menu").forEach(menu => {
         if (e.newState !== "open") return;
         const r = button.getBoundingClientRect();
         const inside = button.closest(".menu"); // a menu in a menu opens beside its item
-        menu.style.left = (inside ? r.right + 4 : r.left) + scrollX + "px";
-        menu.style.top = (inside ? r.top : r.bottom + 4) + scrollY + "px";
+        menu.style.left = (inside ? r.right + 4 : r.left) + "px";
+        menu.style.top = (inside ? r.top : r.bottom + 4) + "px";
     });
     menu.addEventListener("click", e => {
         if (!e.target.closest(".sw, [popovertarget]")) {
             menu.hidePopover?.();
         }
     });
+});
+
+// the menus don't move along when the page scrolls, so they close
+document.body.addEventListener("scroll", () => {
+    document.querySelectorAll(".menu:popover-open").forEach(menu => menu.hidePopover());
 });
 
 // plays the popup again in the preview (the menu closes itself, like any item)

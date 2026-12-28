@@ -84,7 +84,7 @@ const observer = new IntersectionObserver(
             }
         });
     },
-    { rootMargin: `${MARGIN}px` },
+    { root: document.body, rootMargin: `${MARGIN}px` }, // body is what scrolls
 );
 
 // Removes everything in a container and stops watching its previews

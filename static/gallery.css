@@ -62,6 +62,10 @@
     /* sliders: the filled part, and the rest. The filled part is also the color of checkboxes */
     --slider: #2aa7b3;
     --slider-track: #3a4052;
+
+    --bar-height: 46px;
+    /* the window's Close button under the mouse, as in Windows */
+    --close-window: #c42b1c;
 }
 
 /* light mode: picked on the Settings page, or Auto on a PC set to light (common.js sets data-look) */
@@ -129,15 +133,28 @@
     scrollbar-color: var(--ring) transparent;
 }
 
+/* the page scrolls below the top bar, so its scroll bar starts there too */
+html {
+    overflow: hidden;
+    background: var(--bg);
+}
+
 body {
-    margin: 0;
-    padding: 24px;
+    height: calc(100vh - var(--bar-height));
+    margin: var(--bar-height) 0 0;
+    padding: 0 24px 24px;
+    overflow-y: auto;
     background: var(--bg);
     color: var(--text);
     font:
         15px/1.5 system-ui,
         "Segoe UI",
         sans-serif;
+}
+
+/* not the page's own padding: what stays at the top while scrolling would stop below it */
+.top-bar + * {
+    margin-top: 24px;
 }
 
 h1 {
@@ -177,35 +194,93 @@ h2 {
    Top bar: brand, gallery/editor/settings links
    ============================================================ */
 .top-bar {
+    position: fixed;
+    inset: 0 0 auto;
+    z-index: 10;
     display: flex;
-    justify-content: space-between;
     align-items: center;
+    height: var(--bar-height);
     border-bottom: 1px solid var(--line);
-    padding-bottom: 12px;
-    margin-bottom: 16px;
+    background: var(--panel);
+    /* in the app's window: drag it here, or double-click to maximize */
+    app-region: drag;
+    user-select: none;
 }
 
 .top-bar a {
+    app-region: no-drag;
     text-decoration: none;
-}
-
-.top-bar a[aria-current="page"] {
-    background: var(--accent-bg);
-    border-color: var(--mark);
-    color: var(--accent);
 }
 
 .brand {
     display: flex;
     align-items: center;
-    gap: 6px;
+    gap: 10px;
+    margin: 0 20px 0 16px;
     color: inherit;
     font-weight: 600;
-    text-decoration: none;
 }
 
 .brand img {
     width: 20px;
+}
+
+.top-bar nav {
+    display: flex;
+    gap: 4px;
+}
+
+.top-bar nav a {
+    padding: 4px 14px;
+    border-radius: 7px;
+    color: var(--muted);
+    font-size: 14px;
+}
+
+.top-bar nav a:hover {
+    background: var(--hover);
+    color: var(--text);
+}
+
+.top-bar nav a[aria-current="page"] {
+    background: var(--accent-bg);
+    box-shadow: inset 0 -3px 0 -1px var(--mark);
+    color: var(--text);
+    font-weight: 600;
+}
+
+/* Minimize, maximize and close: only in the app's window (common.js) */
+.window-buttons {
+    display: flex;
+    height: 100%;
+    margin-left: auto;
+}
+
+.window-buttons button {
+    app-region: no-drag;
+    width: 46px;
+    border: 0;
+    background: none;
+    color: inherit;
+    /* Windows' own icons: 11, then 10 */
+    font:
+        10px "Segoe Fluent Icons",
+        "Segoe MDL2 Assets";
+}
+
+.window-buttons button:hover {
+    background: var(--hover);
+}
+
+.window-buttons button:last-child:hover {
+    background: var(--close-window);
+    color: var(--primary-text);
+}
+
+@media (max-width: 620px) {
+    .brand span {
+        display: none;
+    }
 }
 
 /* ============================================================

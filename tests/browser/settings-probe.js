@@ -183,11 +183,11 @@ window.addEventListener("error", e => probeErrors.push(e.message));
     // the page's scroll bar: slim, and only seen for a moment after scrolling
     if (typeof showScrollBar === "function") {
         const bar = () => {
-            const { scrollbarWidth, scrollbarColor } = getComputedStyle(document.documentElement);
+            const { scrollbarWidth, scrollbarColor } = getComputedStyle(document.body);
             return scrollbarWidth + (/^rgba\(0, 0, 0, 0\)/.test(scrollbarColor) ? " hidden" : " seen");
         };
         const seen = [bar()];
-        document.dispatchEvent(new Event("scroll"));
+        document.body.dispatchEvent(new Event("scroll"));
         seen.push(bar());
         for (let i = 0; i < 100 && bar() !== seen[0]; i++) await sleep(50);
         seen.push(bar());

@@ -37,6 +37,14 @@
     r.customize = card.querySelector(".customize")?.getAttribute("href") === "editor.html#" + card.dataset.name;
     const link = document.getElementById("settingsLink");
     r.settingsLink = link && link.offsetWidth ? link.getAttribute("href") : "(none)";
+
+    // the page scrolls under the top bar, and the search stays right below it
+    document.body.scrollTop = 600;
+    await sleep(100);
+    const edge = (sel, side) => Math.round(document.querySelector(sel).getBoundingClientRect()[side]);
+    r.topBar = `bar ${edge(".top-bar", "top")} to ${edge(".top-bar", "bottom")}, search from ${edge(".toolbar", "top")}`;
+    r.windowButtons = document.querySelectorAll(".window-buttons").length;
+    document.body.scrollTop = 0;
     r.previewBg = `${document.body.dataset.bg} / ${document.querySelector(".sw.on")?.dataset.bg}`;
 
     // nothing playing: a preview shows the sample song, and a real one takes over (0.6.3 left the previews empty)

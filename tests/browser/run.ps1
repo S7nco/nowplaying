@@ -462,6 +462,8 @@ Test-Check "Copy URL goes back to its label after two quick clicks (0.3.1 stayed
 Test-Check "a second Copy URL click restarts its 'Copied!' time (0.3.2 kept the first click's timer)" ($now.gallery.copyLabelSoonAfterSecondClick -eq "Copied!") $now.gallery.copyLabelSoonAfterSecondClick
 Test-Check "without the clipboard API, the enlarged view copies from a box inside it (0.3.1 couldn't)" ($now.gallery.copyFocusWithoutClipboard -eq "TEXTAREA in the view") $now.gallery.copyFocusWithoutClipboard
 Test-Check "a copy that fails doesn't say Copied! (0.3.1 did)" ($now.gallery.copyLabelWhenItFails -and $now.gallery.copyLabelWhenItFails -ne "Copied!") $now.gallery.copyLabelWhenItFails
+Test-Check "the top bar stays while the gallery scrolls, with the search right below it" ($now.gallery.topBar -eq "bar 0 to 46, search from 46") $now.gallery.topBar
+Test-Check "in a browser, the top bar has no window buttons" ($now.gallery.windowButtons -eq 0) $now.gallery.windowButtons
 Test-Check "on this PC, the gallery links to Settings" ($now.gallery.settingsLink -eq "settings.html") $now.gallery.settingsLink
 Test-Check "the gallery shows the saved preview background, and its dot is lit" ($now.gallery.previewBg -match '^(\w+) / \1$') $now.gallery.previewBg
 Test-Check "with nothing playing, the gallery's previews show a sample song, until a real one plays (0.6.3 left them empty)" ($now.gallery.sampleSong -eq "Sample Song Title, a cover / Real Song, no cover / Sample Song Title, a cover") $now.gallery.sampleSong
@@ -497,6 +499,7 @@ Test-Check "Compare shows the theme without the changes while held, and any way 
 Test-Check "Compare is greyed out when there are no changes" ($edit.compareOffWithoutChanges -eq "true / not pressed" -and $edit.compareOnWithChanges -eq $true) "without changes: $($edit.compareOffWithoutChanges), with: $($edit.compareOnWithChanges)"
 Test-Check "Reset All can be undone" ($edit.resetAll -eq $true -and $edit.resetAllCanBeUndone -eq "200px") "$($edit.resetAll) $($edit.resetAllCanBeUndone)"
 Test-Check "the menus open under their buttons, also when the page is scrolled" ($edit.menusUnder -eq "fileMenu at 0: under, editMenu at 0: under, previewMenu at 0: under, fileMenu at 60: under, editMenu at 60: under, previewMenu at 60: under") $edit.menusUnder
+Test-Check "an open menu closes when the page scrolls" ($edit.menuScrolled -eq "closed") $edit.menuScrolled
 Test-Check "picking a menu item closes the menu, but a background dot keeps it open" ($edit.menuItem -eq $true -and $edit.menuDot -eq "open / white / white") "item: $($edit.menuItem) | dot: $($edit.menuDot)"
 Test-Check "File > Open lists the themes beside the menu, and picking one closes both" ($edit.openMenu -eq "open open / beside / themes" -and $edit.openPicked -eq "closed closed / asks") "$($edit.openMenu) | $($edit.openPicked)"
 Test-Check "on this PC, the editor links to Settings" ($edit.settingsLink -eq "settings.html") $edit.settingsLink

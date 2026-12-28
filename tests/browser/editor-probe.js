@@ -149,24 +149,32 @@
     }
 
     // the File, Edit and Preview menus: each opens under its button, also when the page is scrolled
-    document.body.style.minHeight = "3000px";
+    const long = document.body.appendChild(document.createElement("div"));
+    long.style.height = "3000px";
     const menus = [...document.querySelectorAll(".editor-bar > .menu")];
     const isOpen = menu => menu.matches(":popover-open");
     const under = [];
     for (const y of [0, 60]) {
-        scrollTo(0, y);
+        document.body.scrollTop = y;
+        await sleep(100); // scrolling closes the menus, so let it finish first
         for (const menu of menus) {
             const button = document.querySelector(`[popovertarget="${menu.id}"]`);
             button.click();
             const [b, m] = [button.getBoundingClientRect(), menu.getBoundingClientRect()];
             const gap = m.top - b.bottom;
             const placed = isOpen(menu) && Math.abs(m.left - b.left) < 2 && gap >= 0 && gap < 12;
-            under.push(`${menu.id} at ${Math.round(scrollY)}: ${placed ? "under" : "not under"}`);
+            under.push(`${menu.id} at ${Math.round(document.body.scrollTop)}: ${placed ? "under" : "not under"}`);
             button.click();
             if (isOpen(menu)) under.push(menu.id + " didn't close");
         }
     }
-    scrollTo(0, 0);
+
+    // and they close when the page scrolls, instead of staying behind
+    menus[0]?.showPopover();
+    document.body.scrollTop = 0;
+    await sleep(100);
+    r.menuScrolled = menus[0] && !isOpen(menus[0]) ? "closed" : "open";
+    long.remove();
     r.menusUnder = under.join(", ");
     if (menus.length) {
         // picking an item closes its menu, and leaves the preview background alone

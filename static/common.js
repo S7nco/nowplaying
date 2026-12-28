@@ -77,10 +77,33 @@ function showScrollBar(area) {
 }
 
 // "true": also hears the lists that scroll by themselves, like File > Open's
-addEventListener("scroll", e => showScrollBar(e.target === document ? document.documentElement : e.target), true);
+addEventListener("scroll", e => showScrollBar(e.target === document ? document.body : e.target), true);
 addEventListener("pointermove", e => {
-    if (e.clientX > innerWidth - 20) showScrollBar(document.documentElement);
+    if (e.clientX > innerWidth - 20) showScrollBar(document.body);
 });
+
+// =================================
+// Window Buttons
+// =================================
+// The app's window has no title bar, so the top bar gets its buttons. Browsers don't have chrome.webview.
+// These addresses don't exist: window.rs catches them, and does what they say
+if (window.chrome?.webview) {
+    const button = (title, icon, onclick) => el("button", { title, onclick }, icon);
+    const minimize = button("Minimize", "\uE921", () => open("/window/minimize"));
+    const maximize = button("Maximize", "\uE922", () => open("/window/maximize"));
+    // leaves the page, so the Editor can ask about unsaved changes
+    const close = button("Close", "\uE8BB", () => (location.href = "/leave/close"));
+    document.querySelector(".top-bar").append(el("div", { className: "window-buttons" }, minimize, maximize, close));
+
+    // one pixel less counts too: that's left free for a taskbar that hides itself
+    const showState = () => {
+        const maximized = outerWidth >= screen.availWidth - 1 && outerHeight >= screen.availHeight - 1;
+        maximize.textContent = maximized ? "\uE923" : "\uE922";
+        maximize.title = maximized ? "Restore" : "Maximize";
+    };
+    addEventListener("resize", showState);
+    showState();
+}
 
 // =================================
 // Settings Link
