@@ -13,24 +13,27 @@ function galleryOrder() {
     return [...themes].sort((a, b) => rank(a.name) - rank(b.name));
 }
 
-function addFolderChips() {
-    const row = document.querySelector(".filters");
-    for (const f of galleryOrder()) {
-        const chip = document.createElement("button");
-        chip.className = "chip";
-        chip.dataset.filter = f.name;
-        chip.textContent = LABELS(f.name);
+let filter = "all"; // "all", "favorites" or a folder
+const lists = new Map(); // each filter's line in the sidebar
 
-        const n = document.createElement("span");
-        n.className = "n";
-        n.textContent = f.themes.length;
-        chip.appendChild(n);
-
-        row.append(chip);
-    }
+function addLists() {
+    const add = (name, text, count) =>
+        lists.set(
+            name,
+            sideItem(name, text, count, () => pickList(name)),
+        );
+    add("all", "All themes", allThemeNames().length);
+    add("favorites", "Favorites", 0); // updateCount fills it in
+    for (const f of galleryOrder()) add(f.name, LABELS(f.name), f.themes.length);
+    document.getElementById("lists").replaceChildren(...lists.values());
+    lists.forEach((item, name) => setOn(item, name === filter));
 }
 
-let filter = "all";
+function pickList(name) {
+    filter = name;
+    lists.forEach((item, name) => setOn(item, name === filter));
+    render();
+}
 
 // ====================================================
 // Favorites (saved in this browser)
@@ -277,7 +280,7 @@ function searchQuery() {
 // ======================================
 
 const themeTags = new Map(); // theme name -> its tags, filled in by scanTags
-const activeTags = new Set(); // the tag chips that are on
+const activeTags = new Set(); // the tags that are on
 const tagBar = document.getElementById("tagFilters");
 
 // "radio-tuner" and "Radio Tuner" both become "radio tuner", so a search can use either
@@ -328,45 +331,37 @@ function scanTheme(name) {
 async function scanTags() {
     const names = [...new Set(allThemeNames())];
     for (let i = 0; i < names.length; i++) {
-        tagBar.replaceChildren(
-            el("span", { className: "tag-status" }, `Checking themes for filters: ${i + 1} of ${names.length}`),
-        );
+        tagBar.replaceChildren(el("span", { className: "tag-status" }, `Checking themes: ${i + 1} of ${names.length}`));
         themeTags.set(names[i], await scanTheme(names[i]));
     }
-    showTagChips();
+    showTagItems();
 }
 
-function showTagChips() {
+function showTagItems() {
     const counts = new Map();
     for (const tags of themeTags.values()) {
         tags.forEach(t => counts.set(t, (counts.get(t) || 0) + 1));
     }
 
-    const clear = el("button", { className: "chip", hidden: true }, "Clear");
-    const chips = [...counts.keys()].sort().map(tag => {
-        const chip = el("button", { className: "chip" }, tag, el("span", { className: "n" }, counts.get(tag)));
-        chip.setAttribute("aria-pressed", "false");
-        chip.addEventListener("click", () => {
-            if (activeTags.has(tag)) activeTags.delete(tag);
-            else activeTags.add(tag);
-            chip.classList.toggle("on", activeTags.has(tag));
-            chip.setAttribute("aria-pressed", activeTags.has(tag));
-            clear.hidden = activeTags.size === 0;
-            render();
-        });
-        return chip;
-    });
-
-    clear.addEventListener("click", () => {
+    const clear = sideItem("clear", "Clear", "", () => {
         activeTags.clear();
-        chips.forEach(chip => {
-            chip.classList.remove("on");
-            chip.setAttribute("aria-pressed", "false");
-        });
+        items.forEach(item => setOn(item, false));
         clear.hidden = true;
         render();
     });
-    tagBar.replaceChildren(...chips, clear);
+    clear.hidden = true;
+
+    const items = [...counts.keys()].sort().map(tag => {
+        const item = sideItem(tag, tag, counts.get(tag), () => {
+            if (!activeTags.delete(tag)) activeTags.add(tag);
+            setOn(item, activeTags.has(tag));
+            clear.hidden = activeTags.size === 0;
+            render();
+        });
+        setOn(item, false);
+        return item;
+    });
+    tagBar.replaceChildren(...items, clear);
 }
 
 // The Favorites section at the top. Cards that are already there stay as they are,
@@ -419,13 +414,17 @@ function renderFavorites(rebuild = false) {
 }
 
 function updateCount() {
+    const known = allThemeNames();
+    const stars = [...favorites].filter(name => known.includes(name)).length;
+    const line = lists.get("favorites");
+    if (line) line.querySelector(".n").textContent = stars; // not there until the themes are loaded
     const el = document.getElementById("count");
     if (filter === "favorites") {
         const n = document.querySelectorAll("#favorites .card").length;
         el.textContent = `Showing ${n} favorite ${n === 1 ? "theme" : "themes"}.`;
         return;
     }
-    const total = allThemeNames().length;
+    const total = known.length;
     const shown = document.querySelectorAll("#sections .card").length;
     el.textContent = `Showing ${shown} of ${total} themes.`;
 }
@@ -434,6 +433,7 @@ function render() {
     const query = searchQuery();
     const sections = document.getElementById("sections");
     clearViews(sections);
+    sideSearch.classList.toggle("on", query !== ""); // with only icons, the search box itself is hidden
 
     for (const folder of galleryOrder()) {
         const group = folder.name;
@@ -474,14 +474,6 @@ document.getElementById("search").addEventListener("input", () => {
     clearTimeout(searchTimer);
     searchTimer = setTimeout(render, 300);
 });
-document.querySelector(".filters").addEventListener("click", e => {
-    const chip = e.target.closest(".chip[data-filter]");
-    if (!chip) return;
-    document.querySelectorAll(".chip[data-filter]").forEach(c => c.classList.remove("on"));
-    chip.classList.add("on");
-    filter = chip.dataset.filter;
-    render();
-});
 document.getElementById("playToggle").addEventListener("click", e => {
     playing = !playing;
     e.target.classList.toggle("paused", !playing);
@@ -493,7 +485,7 @@ fetch("/themes.json")
     .then(r => r.json())
     .then(data => {
         themes = data;
-        addFolderChips();
+        addLists();
     })
     .then(loadFavorites)
     .then(() => {

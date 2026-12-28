@@ -16,6 +16,17 @@
                 <a id="settingsLink" href="settings.html" hidden>Settings</a>
             </nav>
         </header>
+
+        <aside class="sidebar">
+            <button id="sideToggle" class="side-button"></button>
+            <button id="sideSearch" class="side-button" title="Search themes"></button>
+            <input id="search" type="search" placeholder="Search themes" aria-label="Search themes" />
+            <h2>Themes</h2>
+            <div id="lists"></div>
+            <h2>Includes</h2>
+            <div id="tagFilters"></div>
+        </aside>
+
         <h1>Theme Gallery</h1>
         <p class="sub">
             Pick a theme, then copy its link into an OBS browser source. Previews show your current song, or a sample
@@ -23,33 +34,16 @@
         </p>
 
         <div class="toolbar">
-            <div class="bar">
-                <input id="search" type="search" placeholder="Search themes" />
-            </div>
-            <div class="filter-row">
-                <span class="filter-label">Show</span>
-                <div class="bar filters">
-                    <button class="chip on" data-filter="all">All</button>
-                    <button class="chip" data-filter="favorites">★ Favorites</button>
-                    <span class="sep"></span>
-                </div>
-            </div>
-            <div class="filter-row">
-                <span class="filter-label">Includes</span>
-                <div class="bar tag-filters" id="tagFilters"></div>
-            </div>
-            <div class="filter-wrapper">
-                <div class="count" id="count"></div>
-                <div class="button-wrapper">
-                    <button id="playToggle" class="chip">Pause previews</button>
-                    <span class="swatches" title="Preview background">
-                        <button class="sw" data-bg="dark" title="Dark"></button>
-                        <button class="sw" data-bg="black" title="Black"></button>
-                        <button class="sw" data-bg="white" title="White"></button>
-                        <button class="sw" data-bg="green" title="Green"></button>
-                        <button class="sw" data-bg="checker" title="Checker"></button>
-                    </span>
-                </div>
+            <div class="count" id="count"></div>
+            <div class="button-wrapper">
+                <button id="playToggle" class="chip">Pause previews</button>
+                <span class="swatches" title="Preview background">
+                    <button class="sw" data-bg="dark" title="Dark"></button>
+                    <button class="sw" data-bg="black" title="Black"></button>
+                    <button class="sw" data-bg="white" title="White"></button>
+                    <button class="sw" data-bg="green" title="Green"></button>
+                    <button class="sw" data-bg="checker" title="Checker"></button>
+                </span>
             </div>
         </div>
         <div id="favorites"></div>
@@ -57,6 +51,7 @@
 
         <script src="common.js"></script>
         <script src="gallery-preview.js"></script>
+        <script src="gallery-sidebar.js"></script>
         <script src="gallery.js"></script>
     </body>
 </html>

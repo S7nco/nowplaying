@@ -17,10 +17,10 @@
         return;
     }
 
-    for (let i = 0; i < 600 && !document.querySelector("#tagFilters .chip"); i++) await sleep(100);
+    for (let i = 0; i < 600 && !document.querySelector("#tagFilters .side-item"); i++) await sleep(100);
     const r = {
-        folderChips: text(".filters .chip").join(" | "),
-        tagChips: text("#tagFilters .chip").join(" | "),
+        folderChips: text("#lists button, .filters button").join(" | "),
+        tagChips: text("#tagFilters button").join(" | "),
         count: document.getElementById("count").textContent,
         favorites: cards("#favorites .card"),
         sections: text("#sections h2").join(" | "),
@@ -38,11 +38,11 @@
     const link = document.getElementById("settingsLink");
     r.settingsLink = link && link.offsetWidth ? link.getAttribute("href") : "(none)";
 
-    // the page scrolls under the top bar, and the search stays right below it
+    // the page scrolls under the top bar, and its buttons stay right below it
     document.body.scrollTop = 600;
     await sleep(100);
-    const edge = (sel, side) => Math.round(document.querySelector(sel).getBoundingClientRect()[side]);
-    r.topBar = `bar ${edge(".top-bar", "top")} to ${edge(".top-bar", "bottom")}, search from ${edge(".toolbar", "top")}`;
+    const edge = (sel, side) => Math.round(document.querySelector(sel)?.getBoundingClientRect()[side]);
+    r.topBar = `bar ${edge(".top-bar", "top")} to ${edge(".top-bar", "bottom")}, buttons from ${edge(".toolbar", "top")}, sidebar from ${edge(".sidebar", "top")}`;
     r.windowButtons = document.querySelectorAll(".window-buttons").length;
     document.body.scrollTop = 0;
     r.previewBg = `${document.body.dataset.bg} / ${document.querySelector(".sw.on")?.dataset.bg}`;
@@ -68,18 +68,54 @@
         return document.querySelectorAll("#sections .card").length;
     };
     r.searchNeon = await search("neon");
+
     // The card says "Radio Tuner", so that must find it (0.3.1 only matched the file name radio-tuner)
     r.searchShownName = await search("radio tuner");
     r.searchFileName = await search("radio-tuner");
+
     // Nothing matches: the page must say so (0.3.1 showed a blank page)
     await search("zzzz");
     r.noResultsMessage = document.querySelector("#sections .empty")?.textContent || "(blank page)";
     await search("");
-    document.querySelector("#tagFilters .chip")?.click();
-    await sleep(300);
-    r.firstTagFilter = document.getElementById("count").textContent;
-    document.querySelector("#tagFilters .chip")?.click();
-    await sleep(300);
+
+    // releases up to 0.6.8 have no sidebar
+    if (document.querySelector(".sidebar")) {
+        // the sidebar: each line shows as many themes as its number says, and its filters can be cleared
+        const line = name => [...document.querySelectorAll(".side-item")].find(i => i.title === name);
+        const cardsShown = () => document.querySelectorAll("#sections .card").length;
+        const right = [];
+        for (const name of ["Styles", "cover", "Clear", "All themes"]) {
+            const said = line(name).querySelector(".n").textContent;
+            line(name).click();
+            await sleep(300);
+            right.push(
+                `${name}: ${name === "cover" ? "fewer" : said === "" || cardsShown() === Number(said) ? "right" : cardsShown()}`,
+            );
+            if (name === "cover" && cardsShown() >= Number(line("Styles").querySelector(".n").textContent))
+                right.push("not fewer");
+        }
+        r.sideLists = right.join(", ") + ` / on: ${text(".side-item.on .text").join()}`;
+
+        // only icons: the names hide, the cards get the room, the search button brings the search back, and it's remembered
+        const side = () => {
+            const wide = document.querySelector(".sidebar").offsetWidth;
+            const names = line("Styles").querySelector(".text").offsetWidth ? "names" : "icons";
+            return `${wide} ${names} page from ${document.body.getBoundingClientRect().left} saved ${localStorage.getItem("nowplaying-gallery-side")}`;
+        };
+        const sides = [side()];
+        document.getElementById("sideToggle").click();
+        sides.push(side());
+        r.sideTitles = [...document.querySelectorAll(".sidebar button")].every(b => b.title);
+        const fits = [...document.querySelectorAll("#sections .view iframe")].filter(f => f.style.transform);
+        r.sideCards = fits.every(f => {
+            const [card, overlay] = [f.parentElement, f.contentDocument.getElementById("overlay")];
+            const scale = Number(f.style.transform.match(/scale\(([\d.]+)\)/)[1]);
+            return overlay.getBoundingClientRect().width * scale <= card.clientWidth - 23;
+        });
+        document.getElementById("sideSearch").click();
+        sides.push(side() + ` in ${document.activeElement.id}`);
+        r.side = sides.join(" / ");
+    }
 
     // Copy URL clicked twice quickly must go back to "Copy URL" (0.3.1 stayed on "Copied!")
     Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText: async () => {} } });

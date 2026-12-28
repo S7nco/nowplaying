@@ -462,8 +462,11 @@ Test-Check "Copy URL goes back to its label after two quick clicks (0.3.1 stayed
 Test-Check "a second Copy URL click restarts its 'Copied!' time (0.3.2 kept the first click's timer)" ($now.gallery.copyLabelSoonAfterSecondClick -eq "Copied!") $now.gallery.copyLabelSoonAfterSecondClick
 Test-Check "without the clipboard API, the enlarged view copies from a box inside it (0.3.1 couldn't)" ($now.gallery.copyFocusWithoutClipboard -eq "TEXTAREA in the view") $now.gallery.copyFocusWithoutClipboard
 Test-Check "a copy that fails doesn't say Copied! (0.3.1 did)" ($now.gallery.copyLabelWhenItFails -and $now.gallery.copyLabelWhenItFails -ne "Copied!") $now.gallery.copyLabelWhenItFails
-Test-Check "the top bar stays while the gallery scrolls, with the search right below it" ($now.gallery.topBar -eq "bar 0 to 46, search from 46") $now.gallery.topBar
+Test-Check "the top bar stays while the gallery scrolls, with the buttons and the sidebar right below it" ($now.gallery.topBar -eq "bar 0 to 46, buttons from 46, sidebar from 46") $now.gallery.topBar
 Test-Check "in a browser, the top bar has no window buttons" ($now.gallery.windowButtons -eq 0) $now.gallery.windowButtons
+Test-Check "each list in the gallery's sidebar shows as many themes as it says, and Clear turns the filters off" ($now.gallery.sideLists -eq "Styles: right, cover: fewer, Clear: right, All themes: right / on: All themes") $now.gallery.sideLists
+Test-Check "the sidebar can show only icons, and its search button brings the search back" ($now.gallery.side -eq "220 names page from 220 saved null / 62 icons page from 62 saved icons / 220 names page from 220 saved full in search") $now.gallery.side
+Test-Check "with only icons, every button in the sidebar says what it is, and the previews still fit their cards" ($now.gallery.sideTitles -and $now.gallery.sideCards) "titles: $($now.gallery.sideTitles) | cards: $($now.gallery.sideCards)"
 Test-Check "on this PC, the gallery links to Settings" ($now.gallery.settingsLink -eq "settings.html") $now.gallery.settingsLink
 Test-Check "the gallery shows the saved preview background, and its dot is lit" ($now.gallery.previewBg -match '^(\w+) / \1$') $now.gallery.previewBg
 Test-Check "with nothing playing, the gallery's previews show a sample song, until a real one plays (0.6.3 left them empty)" ($now.gallery.sampleSong -eq "Sample Song Title, a cover / Real Song, no cover / Sample Song Title, a cover") $now.gallery.sampleSong

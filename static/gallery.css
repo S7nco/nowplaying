@@ -64,6 +64,7 @@
     --slider-track: #3a4052;
 
     --bar-height: 46px;
+    --side-width: 220px;
     /* the window's Close button under the mouse, as in Windows */
     --close-window: #c42b1c;
 }
@@ -153,7 +154,8 @@ body {
 }
 
 /* not the page's own padding: what stays at the top while scrolling would stop below it */
-.top-bar + * {
+.top-bar + :not(.sidebar),
+.sidebar + * {
     margin-top: 24px;
 }
 
@@ -284,24 +286,174 @@ h2 {
 }
 
 /* ============================================================
-   Toolbar: search, filter chips, play/pause, background swatches
+   Sidebar: search, the lists of themes, and what they include
    ============================================================ */
 
-.bar {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 8px;
-    margin-bottom: 8px;
+.sidebar {
+    position: fixed;
+    inset: var(--bar-height) auto 0 0;
+    width: var(--side-width);
+    padding: 10px 12px 20px;
+    overflow: hidden auto;
+    border-right: 1px solid var(--line);
+    background: var(--panel);
 }
 
-input[type="search"] {
+/* the page is what's left next to it */
+body:has(.sidebar) {
+    margin-left: var(--side-width);
+}
+
+.sidebar h2 {
+    margin: 18px 10px 6px;
+    font-size: 11px;
+}
+
+.side-button,
+.side-item {
+    display: flex;
+    align-items: center;
+    position: relative;
+    border: 0;
+    border-radius: 7px;
+    background: none;
+    color: inherit;
+    font: inherit;
+    font-size: 14px;
+    cursor: pointer;
+}
+
+.side-button {
+    justify-content: center;
+    width: 38px;
+    height: 34px;
+    margin-bottom: 8px;
+    color: var(--muted);
+}
+
+.side-item {
+    gap: 11px;
+    width: 100%;
+    padding: 5px 10px;
+    text-align: left;
+}
+
+.side-item[hidden] {
+    display: none;
+}
+
+.side-item .text {
     flex: 1;
-    min-width: 180px;
-    padding: 8px 12px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.side-item .text::first-letter {
+    text-transform: uppercase;
+}
+
+.side-item .n {
+    color: var(--muted);
+    font-size: 13px;
+    font-variant-numeric: tabular-nums;
+}
+
+.sidebar svg {
+    flex: none;
+    width: 18px;
+    height: 18px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.6;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.side-item svg {
+    color: var(--accent);
+}
+
+.side-button:hover,
+.side-item:hover {
+    background: var(--hover);
+    box-shadow: inset 0 0 0 1px var(--ring);
+}
+
+.side-button:focus-visible,
+.side-item:focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: -2px;
+}
+
+/* selected: a bright bar on the left, and bold */
+.side-button.on,
+.side-item.on {
+    background: var(--accent-bg);
+    font-weight: 600;
+}
+
+.side-item.on .n {
+    color: var(--accent);
+}
+
+.side-button.on::before,
+.side-item.on::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    top: 7px;
+    bottom: 7px;
+    width: 3px;
+    border-radius: 3px;
+    background: var(--mark);
+}
+
+.tag-status {
+    padding: 0 10px;
+    color: var(--muted);
+    font-size: 12px;
+}
+
+/* only icons: picked with the button at the top, or because the window is small (gallery-sidebar.js) */
+:root[data-side="icons"] {
+    --side-width: 62px;
+}
+
+[data-side="icons"] .sidebar :is(input, .text, .n, .tag-status) {
+    display: none;
+}
+
+[data-side="full"] #sideSearch {
+    display: none;
+}
+
+[data-side="icons"] .side-item {
+    justify-content: center;
+    width: 38px;
+    height: 34px;
+    padding: 0;
+}
+
+/* the headings become lines between the groups */
+[data-side="icons"] .sidebar h2 {
+    height: 1px;
+    margin: 10px 6px;
+    overflow: hidden;
+    background: var(--line);
+    font-size: 0;
+}
+
+/* ============================================================
+   Search box, sliders, chips, and the preview's background dots
+   ============================================================ */
+
+input[type="search"] {
+    width: 100%;
+    padding: 7px 12px;
     border-radius: 8px;
     border: 1px solid var(--line);
-    background: var(--panel);
+    background: var(--bg);
     color: inherit;
     font: inherit;
 }
@@ -383,17 +535,6 @@ input {
     color: var(--accent);
 }
 
-.chip .n {
-    margin-left: 6px;
-    color: var(--muted);
-    font-variant-numeric: tabular-nums;
-}
-
-.chip.on .n {
-    color: inherit;
-    opacity: 0.7;
-}
-
 /* the settings link looks like the buttons next to it */
 a.chip {
     line-height: normal;
@@ -441,60 +582,17 @@ a.chip {
 
 /* The Toolbar stays at the top while the themes scroll */
 .toolbar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
     position: sticky;
     top: 0;
     z-index: 5;
     margin: 0 -24px 8px;
-    padding: 10px 24px 6px;
+    padding: 8px 24px;
     background: var(--bg);
     border-bottom: 1px solid var(--line);
-}
-
-.toolbar .bar {
-    margin-bottom: 0;
-}
-
-/* A labelled row of filter chips */
-.filter-row {
-    display: grid;
-    grid-template-columns: 76px 1fr;
-    align-items: center;
-    gap: 8px;
-    margin-top: 8px;
-}
-
-.filter-row:has(.tag-filters:empty) {
-    display: none;
-}
-
-.filter-label {
-    color: var(--muted);
-    font-size: 11px;
-    font-weight: 600;
-    letter-spacing: 0.12em;
-    text-transform: uppercase;
-}
-
-.tag-filters .chip {
-    padding: 3px 10px;
-    font-size: 12px;
-    text-transform: capitalize;
-}
-
-.tag-status {
-    color: var(--muted);
-    font-size: 12px;
-}
-
-@media (max-width: 700px), (max-height: 600px) {
-    .toolbar {
-        position: static;
-    }
-
-    .filter-row {
-        grid-template-columns: 1fr;
-        gap: 4px;
-    }
 }
 
 /* Off-screen frame used to read a theme's tags. Not display: none, so its styles are still worked out */
@@ -507,13 +605,6 @@ a.chip {
     border: 0;
     visibility: hidden;
     pointer-events: none;
-}
-
-.filter-wrapper {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: 8px;
 }
 
 .button-wrapper {
