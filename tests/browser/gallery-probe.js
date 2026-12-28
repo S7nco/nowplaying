@@ -8,11 +8,12 @@
 
     // gallery.html#name: only record which theme opened
     if (location.hash) {
-        // wait (up to 10 s) for the enlarged view, rather than a fixed time
-        for (let i = 0; i < 200 && !document.querySelector("dialog.big h2"); i++) await sleep(50);
+        // wait (up to 10 s) for the big preview, rather than a fixed time. Up to 0.6.8 it was a dialog
+        const opened = () => document.querySelector("dialog.big h2, #bigName")?.textContent;
+        for (let i = 0; i < 200 && !opened(); i++) await sleep(50);
         await fetch("/__result", {
             method: "POST",
-            body: JSON.stringify({ opened: document.querySelector("dialog.big h2")?.textContent || "(nothing)" }),
+            body: JSON.stringify({ opened: opened() || "(nothing)" }),
         });
         return;
     }
@@ -38,11 +39,11 @@
     const link = document.getElementById("settingsLink");
     r.settingsLink = link && link.offsetWidth ? link.getAttribute("href") : "(none)";
 
-    // the page scrolls under the top bar, and its buttons stay right below it
+    // the page scrolls under the top bar, and the big preview stays right below it
     document.body.scrollTop = 600;
     await sleep(100);
     const edge = (sel, side) => Math.round(document.querySelector(sel)?.getBoundingClientRect()[side]);
-    r.topBar = `bar ${edge(".top-bar", "top")} to ${edge(".top-bar", "bottom")}, buttons from ${edge(".toolbar", "top")}, sidebar from ${edge(".sidebar", "top")}`;
+    r.topBar = `bar ${edge(".top-bar", "top")} to ${edge(".top-bar", "bottom")}, preview from ${edge(".toolbar, .big-bar", "top")}, sidebar from ${edge(".sidebar", "top")}`;
     r.windowButtons = document.querySelectorAll(".window-buttons").length;
     document.body.scrollTop = 0;
     r.previewBg = `${document.body.dataset.bg} / ${document.querySelector(".sw.on")?.dataset.bg}`;
@@ -130,22 +131,69 @@
     await sleep(1600);
     r.copyLabelAfterTwoClicks = copyButton.textContent;
 
-    // Another device over plain http has no clipboard API: the copy has to happen inside the enlarged view,
-    // because the page behind it can't take focus, and a copy that fails mustn't say "Copied!"
+    // the big preview shrinks as the page scrolls, pixel for pixel, and the themes below it never jump
+    if (document.getElementById("bigBar")) {
+        const shape = [];
+        const fromTop = () => document.getElementById("count").getBoundingClientRect().top + document.body.scrollTop;
+        const start = [edge("#big", "height"), fromTop()];
+        for (const y of [0, 100, 1000, 100, 0]) {
+            document.body.scrollTop = y;
+            await sleep(80);
+            const lost = start[0] - edge("#big", "height");
+            const size = lost === y ? "same" : edge("#big", "height");
+            const jump = Math.round(fromTop() - start[1]);
+            shape.push(
+                `${y}: ${size}${big.classList.contains("small") ? " small" : ""}${jump ? ` jumped ${jump}` : ""}`,
+            );
+        }
+        r.bigShrinks = shape.join(", ");
+
+        // a click on a card shows that theme and stays where you are; a click on the small preview goes to the top
+        const card = [...document.querySelectorAll("#sections .card")].find(c => c.dataset.name === "popup");
+        const replay = () => (bigReplay.offsetWidth ? "replay" : "no replay");
+        const first = `${shownTheme}: ${replay()}`;
+        card.scrollIntoView({ block: "end" });
+        await sleep(2500); // the cards above it grow when their tags appear
+        const cardTop = () => Math.round(card.getBoundingClientRect().top);
+        const before = cardTop();
+        card.querySelector(".view").click();
+        await sleep(1500);
+        const picked = [
+            first,
+            document.getElementById("bigName").textContent,
+            new URL(bigUrl.value).search,
+            card.classList.contains("on") ? "marked" : "not marked",
+            cardTop() === before ? "stayed" : `moved from ${before} to ${cardTop()}`,
+            localStorage.getItem("nowplaying-gallery-theme"),
+        ];
+        document.querySelector('[data-scale="2"]').click();
+        const twice = document.querySelector("#big .size").textContent;
+        document.querySelector('[data-scale="1"]').click();
+        const once = document.querySelector("#big .size").textContent;
+        const [w1, h1, w2, h2] = `${once}×${twice}`.split("×").map(Number);
+        picked.push(Math.abs(w2 - w1 * 2) <= 1 && Math.abs(h2 - h1 * 2) <= 1 ? "2x is double" : `${once} to ${twice}`);
+        bigView.click();
+        for (let i = 0; i < 60 && document.body.scrollTop > 0; i++) await sleep(50);
+        picked.push(`back to ${document.body.scrollTop}: ${replay()}`);
+        r.bigPicked = picked.join(", ");
+    }
+
+    // Another device over plain http has no clipboard API: the older way to copy needs the focus,
+    // and a copy that fails mustn't say "Copied!"
     Object.defineProperty(navigator, "clipboard", { configurable: true, value: undefined });
     let focused = "(no copy attempted)";
     document.execCommand = () => {
         const e = document.activeElement;
-        focused = (e ? e.tagName : "nothing") + (e && e.closest("dialog") ? " in the view" : " behind the view");
+        focused = e ? e.tagName : "nothing";
         return false; // as if the browser refused
     };
     document.querySelector("#sections .view").click();
     await sleep(500);
-    const bigCopy = document.querySelector("dialog.big .copy");
-    bigCopy.click();
+    const copyBig = document.querySelector(".big .copy");
+    copyBig.click();
     await sleep(100);
     r.copyFocusWithoutClipboard = focused;
-    r.copyLabelWhenItFails = bigCopy.textContent;
+    r.copyLabelWhenItFails = copyBig.textContent;
 
     // theme names on the cards, and the button that says what it does (up to 0.6.7 it said Playing or Paused)
     r.names = ["vinyl-eq-bars", "cp2077-radio", "time-above", "equalizer_cpu"].map(themeLabel).join(", ");

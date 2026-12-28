@@ -125,7 +125,7 @@ function toggleFavorite(name) {
     if (on) favorites.add(name);
     else favorites.delete(name);
     saveFavorite(name, on);
-    // update every star for this theme (its card, the favorites copy, the enlarged view)
+    // update every star for this theme (its card, the favorites copy, the big view)
     document.querySelectorAll(".fav").forEach(b => {
         if (b.dataset.name === name) styleStar(b, favorites.has(name));
     });
@@ -157,27 +157,26 @@ function copy(text, button) {
     };
     const finish = worked => {
         show(worked ? "Copied!" : "Couldn't copy", worked);
-        // in the enlarged view, select the address so it can be copied with Ctrl+C
-        if (!worked) button.closest("dialog")?.querySelector(".big-url")?.select();
+        // in the big preview, select the address so it can be copied with Ctrl+C
+        if (!worked && button === bigCopy) bigUrl.select();
     };
     if (navigator.clipboard) {
         navigator.clipboard
             .writeText(text)
             .then(() => finish(true))
-            .catch(() => finish(fallbackCopy(text, button)));
+            .catch(() => finish(fallbackCopy(text)));
     } else {
-        finish(fallbackCopy(text, button)); // plain http from another device has no clipboard API
+        finish(fallbackCopy(text)); // plain http from another device has no clipboard API
     }
 }
 
 // The older way to copy. Returns whether it worked
-function fallbackCopy(text, button) {
+function fallbackCopy(text) {
     const box = document.createElement("textarea");
     box.value = text;
     box.readOnly = true;
     box.className = "copy-box";
-    // inside the enlarged view, the box must be in the view: the page behind it can't take focus while it's open
-    (button.closest("dialog") || document.body).appendChild(box);
+    document.body.appendChild(box);
     box.focus();
     box.select();
     let worked = false;
@@ -210,16 +209,16 @@ function customizeLink(name) {
 function makeCard(name) {
     const view = el("div", { className: "view" }, el("div", { className: "ph" }, "Loading preview"));
     view.dataset.theme = name;
-    view.addEventListener("click", () => openBig(name));
+    view.addEventListener("click", () => showBig(name));
 
-    // Keyboard: Tab reaches the preview, Enter or Space opens it bigger
+    // Keyboard: Tab reaches the preview, Enter or Space shows it in the big preview
     view.tabIndex = 0;
     view.setAttribute("role", "button");
-    view.setAttribute("aria-label", `Enlarge ${themeLabel(name)}`);
+    view.setAttribute("aria-label", `Show ${themeLabel(name)} in the big preview`);
     view.addEventListener("keydown", e => {
         if (e.key === "Enter" || e.key === " ") {
             e.preventDefault(); // Space would otherwise scroll the page
-            openBig(name);
+            showBig(name);
         }
     });
 
@@ -255,6 +254,7 @@ function makeCard(name) {
         customizeLink(name),
     );
     card.dataset.name = name;
+    markCard(card);
 
     observer.observe(view);
     return card;
@@ -489,9 +489,9 @@ fetch("/themes.json")
     })
     .then(loadFavorites)
     .then(() => {
+        openFirst(); // first, so the big preview is the first to load
         render();
         setTimeout(scanTags, 1500); // after the first previews have had a chance to load
-        openFromHash(); // gallery.html#name opens that theme
     })
     .catch(() => {
         document.getElementById("count").textContent = "Couldn't load the theme list. Is Now Playing running?";

@@ -460,9 +460,11 @@ Test-Check "a search with no results says so (0.3.1 showed a blank page)" ($now.
 Test-Check "with no custom themes, the Custom section says how to make one (0.4.2 said 'No results found.')" ($now.gallery.emptyCustom -match "Save As") $now.gallery.emptyCustom
 Test-Check "Copy URL goes back to its label after two quick clicks (0.3.1 stayed on Copied!)" ($now.gallery.copyLabelAfterTwoClicks -eq "Copy URL") $now.gallery.copyLabelAfterTwoClicks
 Test-Check "a second Copy URL click restarts its 'Copied!' time (0.3.2 kept the first click's timer)" ($now.gallery.copyLabelSoonAfterSecondClick -eq "Copied!") $now.gallery.copyLabelSoonAfterSecondClick
-Test-Check "without the clipboard API, the enlarged view copies from a box inside it (0.3.1 couldn't)" ($now.gallery.copyFocusWithoutClipboard -eq "TEXTAREA in the view") $now.gallery.copyFocusWithoutClipboard
+Test-Check "without the clipboard API, the big preview still copies, the older way (0.3.1 couldn't)" ($now.gallery.copyFocusWithoutClipboard -eq "TEXTAREA") $now.gallery.copyFocusWithoutClipboard
 Test-Check "a copy that fails doesn't say Copied! (0.3.1 did)" ($now.gallery.copyLabelWhenItFails -and $now.gallery.copyLabelWhenItFails -ne "Copied!") $now.gallery.copyLabelWhenItFails
-Test-Check "the top bar stays while the gallery scrolls, with the buttons and the sidebar right below it" ($now.gallery.topBar -eq "bar 0 to 46, buttons from 46, sidebar from 46") $now.gallery.topBar
+Test-Check "the top bar stays while the gallery scrolls, with the big preview and the sidebar right below it" ($now.gallery.topBar -eq "bar 0 to 46, preview from 46, sidebar from 46") $now.gallery.topBar
+Test-Check "the big preview gets smaller while the page scrolls, and the themes below it don't jump" ($now.gallery.bigShrinks -eq "0: same, 100: same, 1000: 104 small, 100: same, 0: same") $now.gallery.bigShrinks
+Test-Check "a click on a card shows that theme in the big preview, and a click on the small preview goes back to the top" ($now.gallery.bigPicked -eq "default: no replay, Popup, ?theme=popup, marked, stayed, popup, 2x is double, back to 0: replay") $now.gallery.bigPicked
 Test-Check "in a browser, the top bar has no window buttons" ($now.gallery.windowButtons -eq 0) $now.gallery.windowButtons
 Test-Check "each list in the gallery's sidebar shows as many themes as it says, and Clear turns the filters off" ($now.gallery.sideLists -eq "Styles: right, cover: fewer, Clear: right, All themes: right / on: All themes") $now.gallery.sideLists
 Test-Check "the sidebar can show only icons, and its search button brings the search back" ($now.gallery.side -eq "220 names page from 220 saved null / 62 icons page from 62 saved icons / 220 names page from 220 saved full in search") $now.gallery.side

@@ -27,30 +27,49 @@
             <div id="tagFilters"></div>
         </aside>
 
-        <h1>Theme Gallery</h1>
-        <p class="sub">
-            Pick a theme, then copy its link into an OBS browser source. Previews show your current song, or a sample
-            when nothing is playing.
-        </p>
-
-        <div class="toolbar">
-            <div class="count" id="count"></div>
-            <div class="button-wrapper">
-                <button id="playToggle" class="chip">Pause previews</button>
-                <span class="swatches" title="Preview background">
-                    <button class="sw" data-bg="dark" title="Dark"></button>
-                    <button class="sw" data-bg="black" title="Black"></button>
-                    <button class="sw" data-bg="white" title="White"></button>
-                    <button class="sw" data-bg="green" title="Green"></button>
-                    <button class="sw" data-bg="checker" title="Checker"></button>
-                </span>
+        <div class="big-bar" id="bigBar" hidden>
+            <div class="big" id="big">
+                <div class="big-stage">
+                    <div class="view" id="bigView"></div>
+                    <div class="big-tools">
+                        <button id="bigReplay" class="chip" hidden>↻ Replay popup</button>
+                        <button id="playToggle" class="chip">Pause previews</button>
+                        <span class="swatches" title="Preview background">
+                            <button class="sw" data-bg="dark" title="Dark"></button>
+                            <button class="sw" data-bg="black" title="Black"></button>
+                            <button class="sw" data-bg="white" title="White"></button>
+                            <button class="sw" data-bg="green" title="Green"></button>
+                            <button class="sw" data-bg="checker" title="Checker"></button>
+                        </span>
+                    </div>
+                </div>
+                <div class="big-info" id="bigInfo">
+                    <h1><span id="bigName"></span> <button class="fav" id="bigStar"></button></h1>
+                    <div class="big-address">
+                        <input class="big-url" id="bigUrl" type="text" readonly aria-label="Address for OBS" />
+                        <small>Paste it into a browser source in OBS. Size: <span class="size"></span></small>
+                    </div>
+                    <span class="scale" id="bigScale" title="How big the overlay is in OBS">
+                        <button class="chip" data-scale="1">1×</button>
+                        <button class="chip" data-scale="1.5">1.5×</button>
+                        <button class="chip" data-scale="2">2×</button>
+                    </span>
+                    <div class="action">
+                        <a class="open" id="bigOpen" target="_blank" rel="noopener">Open</a>
+                        <a class="open" id="bigEdit">Customize</a>
+                        <button class="copy primary" id="bigCopy">Copy URL</button>
+                    </div>
+                </div>
             </div>
         </div>
+
+        <div class="count" id="count"></div>
         <div id="favorites"></div>
         <div id="sections"></div>
 
         <script src="common.js"></script>
         <script src="gallery-preview.js"></script>
+        <script src="gallery-big.js"></script>
         <script src="gallery-sidebar.js"></script>
         <script src="gallery.js"></script>
     </body>

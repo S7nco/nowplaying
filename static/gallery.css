@@ -154,8 +154,7 @@ body {
 }
 
 /* not the page's own padding: what stays at the top while scrolling would stop below it */
-.top-bar + :not(.sidebar),
-.sidebar + * {
+.top-bar + :not(.sidebar) {
     margin-top: 24px;
 }
 
@@ -580,21 +579,6 @@ a.chip {
     box-shadow: 0 0 0 2px var(--accent-bg);
 }
 
-/* The Toolbar stays at the top while the themes scroll */
-.toolbar {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: 8px;
-    position: sticky;
-    top: 0;
-    z-index: 5;
-    margin: 0 -24px 8px;
-    padding: 8px 24px;
-    background: var(--bg);
-    border-bottom: 1px solid var(--line);
-}
-
 /* Off-screen frame used to read a theme's tags. Not display: none, so its styles are still worked out */
 .scan-frame {
     position: fixed;
@@ -605,12 +589,6 @@ a.chip {
     border: 0;
     visibility: hidden;
     pointer-events: none;
-}
-
-.button-wrapper {
-    display: flex;
-    align-items: center;
-    gap: 4px;
 }
 
 /* ============================================================
@@ -728,7 +706,7 @@ a.chip {
 }
 
 /* ============================================================
-   Buttons: Open and Copy URL (on cards and in the enlarged view)
+   Buttons: Open and Copy URL (on cards and in the big view)
    ============================================================ */
 
 .open,
@@ -794,7 +772,7 @@ a.chip {
 }
 
 /* ============================================================
-   Card hover: lift the card, and hint that the preview opens bigger
+   Card hover: lift the card, and hint that a click shows it in the big preview
    ============================================================ */
 
 .card {
@@ -810,8 +788,14 @@ a.chip {
     box-shadow: 0 6px 18px var(--shadow);
 }
 
+/* the theme in the big preview */
+.card.on {
+    border-color: var(--mark);
+    box-shadow: 0 0 0 1px var(--mark);
+}
+
 .grid .view::after {
-    content: "⤢ Enlarge";
+    content: "⤢ Show at the top";
     position: absolute;
     right: 8px;
     bottom: 8px;
@@ -880,44 +864,150 @@ a.chip {
 }
 
 /* ============================================================
-   Enlarged view: the dialog opened by clicking a preview
+   Big preview: the picked theme, at the top of the page (gallery-big.js)
    ============================================================ */
 
-dialog.big {
-    /* keep at 0: the click-outside check relies on it */
-    padding: 0;
-    width: min(960px, calc(100vw - 32px));
-    max-height: calc(100vh - 32px);
-    border: 1px solid var(--big-line);
-    border-radius: 12px;
-    background: var(--big-bg);
-    color: inherit;
+/* stays at the top while the themes scroll. The page's color around it hides them */
+.big-bar {
+    position: sticky;
+    top: 0;
+    z-index: 5;
+    margin: 0 -24px;
+    padding: 16px 24px 10px;
+    background: var(--bg);
 }
 
-dialog.big::backdrop {
-    background: var(--backdrop);
+/* its space below grows from 0, and a margin here would swallow the first pixels: the themes would jump */
+.big-bar + .count {
+    margin-top: 0;
 }
 
-dialog.big .view {
+.big {
+    display: flex;
+    flex-direction: column;
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    overflow: hidden;
+    background: var(--panel);
+}
+
+/* takes what's left of the height gallery-big.js gives the whole thing */
+.big-stage {
+    position: relative;
+    flex: 1 1 clamp(230px, 44vh, 460px);
+    min-height: 0;
+    overflow: hidden;
+    background: var(--preview-bg);
+}
+
+.big .view {
+    height: 100%;
+    background: none;
     cursor: default;
 }
 
-dialog.big .tags {
-    padding: 8px 16px;
+.big.small .view {
+    cursor: pointer;
 }
 
-.big-head {
+.big-tools {
+    position: absolute;
+    top: 6px;
+    right: 6px;
     display: flex;
     align-items: center;
-    justify-content: space-between;
-    padding: 12px 16px;
+    gap: 4px;
+    padding: 4px 12px 4px 4px;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    background: var(--panel);
 }
 
-.big-head h2 {
+.big-info {
+    display: flex;
+    flex: none;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 16px;
+    padding: 12px 18px;
+}
+
+.big h1 {
+    display: flex;
+    align-items: center;
+    gap: 4px;
     margin: 0;
-    font-size: 18px;
 }
 
+.big-address {
+    flex: 1 1 260px;
+    min-width: 0;
+    max-width: 560px;
+}
+
+.big-address small {
+    display: block;
+    margin-top: 3px;
+    color: var(--muted);
+    font-size: 12px;
+}
+
+.big-url {
+    width: 100%;
+    padding: 5px 10px;
+    border-radius: 6px;
+    border: 1px solid var(--line);
+    background: var(--bg);
+    color: inherit;
+    font: inherit;
+    font-size: 13px;
+}
+
+.scale {
+    display: inline-flex;
+    gap: 4px;
+}
+
+.big .action {
+    margin-left: auto;
+}
+
+.scale .chip {
+    padding: 4px 9px;
+}
+
+/* scrolled down: the preview on the left, the name and buttons next to it */
+.big.small {
+    flex-direction: row;
+}
+
+.big.small .big-stage {
+    flex: 0 1 250px;
+}
+
+.big.small .big-info {
+    flex: 1;
+    align-content: center;
+    overflow: hidden;
+}
+
+.big.small :is(.big-tools, .scale, small, #bigOpen) {
+    display: none;
+}
+
+/* Tab moves through the cards: the page scrolls so they aren't behind it */
+body:has(.big-bar) {
+    scroll-padding-top: 150px;
+}
+
+/* a small window: the address doesn't fit next to the small preview */
+@media (max-width: 760px) {
+    .big.small .big-address {
+        display: none;
+    }
+}
+
+/* the × that removes a player or a name on the Settings page */
 .close {
     padding: 0 4px;
     border: 0;
@@ -930,35 +1020,6 @@ dialog.big .tags {
 
 .close:hover {
     color: var(--strong-text);
-}
-
-.big-foot {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 8px;
-    padding: 4px 16px 16px;
-}
-
-.big-foot .swatches {
-    margin-left: auto;
-}
-
-.big-url {
-    flex: 1;
-    min-width: 220px;
-    padding: 6px 10px;
-    border-radius: 6px;
-    border: 1px solid var(--line);
-    background: var(--panel);
-    color: inherit;
-    font: inherit;
-    font-size: 13px;
-}
-
-.scale {
-    display: inline-flex;
-    gap: 4px;
 }
 
 /* ============================================================
