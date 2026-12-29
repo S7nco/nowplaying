@@ -153,7 +153,7 @@ function Invoke-Request($pg, $c) {
             Send-Text $c 200 "text/html" (& $page "overlay.html" $stub '<head>'); break
         }
         '^/gallery\.html$' { Send-Text $c 200 "text/html" (& $page "gallery.html" '<script src="/__probe/probe-tools.js"></script><script src="/__probe/gallery-probe.js"></script></body>' '</body>'); break }
-        '^/settings\.html$' { Send-Text $c 200 "text/html" (& $page "settings.html" '<script src="/__probe/settings-probe.js"></script><script src="settings.js">' '<script src="settings.js">'); break }
+        '^/settings\.html$' { Send-Text $c 200 "text/html" (& $page "settings.html" '<script src="/__probe/probe-tools.js"></script><script src="/__probe/settings-probe.js"></script><script src="settings.js">' '<script src="settings.js">'); break }
         '^/themes\.json$' { $pg.listCalls++; if ($pg.listCalls -le $pg.failThemeList) { Send-Text $c 500 "text/plain" "test failure" } else { Send-Text $c 200 "application/json" $pg.themeList }; break }
         '^/nowplaying$' { 
             # a live stream: no length (so no progress bar) and no cover

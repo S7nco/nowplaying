@@ -15,5 +15,8 @@ async function until(what, test, seconds = 10) {
     }
 }
 
+// Until the page has reacted to a scroll or a new size: it does that just before it draws
+const nextFrame = () => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+
 // Hands what a probe found to run.ps1, which ends the page
 const sendResult = r => fetch("/__result", { method: "POST", body: JSON.stringify({ ...r, gaveUp }) });

@@ -7,17 +7,14 @@
 
     // gallery.html#name: only record which theme opened
     if (location.hash) {
-        // wait (up to 10 s) for the big preview, rather than a fixed time. Up to 0.6.8 it was a dialog
+        // up to 0.6.8 the big preview was a dialog
         const opened = () => document.querySelector("dialog.big h2, #bigName")?.textContent;
-        for (let i = 0; i < 200 && !opened(); i++) await sleep(50);
-        await fetch("/__result", {
-            method: "POST",
-            body: JSON.stringify({ opened: opened() || "(nothing)" }),
-        });
+        await until("the big preview", opened);
+        await sendResult({ opened: opened() || "(nothing)" });
         return;
     }
 
-    for (let i = 0; i < 600 && !document.querySelector("#tagFilters .side-item"); i++) await sleep(100);
+    await until("the tag filters", () => document.querySelector("#tagFilters .side-item"), 60);
     const r = {
         folderChips: text("#lists button, .filters button").join(" | "),
         tagChips: text("#tagFilters button").join(" | "),
@@ -40,7 +37,7 @@
 
     // the page scrolls under the top bar, and the big preview stays right below it
     document.body.scrollTop = 600;
-    await sleep(100);
+    await nextFrame();
     const edge = (sel, side) => Math.round(document.querySelector(sel)?.getBoundingClientRect()[side]);
     r.topBar = `bar ${edge(".top-bar", "top")} to ${edge(".top-bar", "bottom")}, preview from ${edge(".toolbar, .big-bar", "top")}, sidebar from ${edge(".sidebar", "top")}`;
     r.windowButtons = document.querySelectorAll(".window-buttons").length;
@@ -49,7 +46,7 @@
 
     // nothing playing: a preview shows the sample song, and a real one takes over (0.6.3 left the previews empty)
     const preview = () => document.querySelector("#sections .view iframe")?.contentWindow;
-    for (let i = 0; i < 200 && !preview()?.overlayReady; i++) await sleep(50);
+    await until("the first preview", () => preview()?.overlayReady);
     const songShown = data => {
         preview().applyNowPlaying(data);
         const d = preview().document;
@@ -60,11 +57,19 @@
     const song = { ...nothing, title: "Real Song", position: 5, duration: 100, playing: true };
     r.sampleSong = [nothing, song, nothing].map(songShown).join(" / ");
 
+    // every preview near the screen has loaded, and its card has its tags
+    const previewsLoaded = async () => {
+        await nextFrame(); // the page first has to see which ones are near
+        const frames = () => [...document.querySelectorAll(".view iframe")];
+        await until("the previews", () => !loadQueue.length && frames().every(f => f.style.transform));
+    };
+
     const search = async q => {
         const s = document.getElementById("search");
+        const before = document.querySelector("#sections > *");
         s.value = q;
         s.dispatchEvent(new Event("input"));
-        await sleep(500);
+        await until(`the search for "${q}"`, () => !before.isConnected); // it makes the whole list again
         return document.querySelectorAll("#sections .card").length;
     };
     r.searchNeon = await search("neon");
@@ -87,7 +92,6 @@
         for (const name of ["Styles", "cover", "Clear", "All themes"]) {
             const said = line(name).querySelector(".n").textContent;
             line(name).click();
-            await sleep(300);
             right.push(
                 `${name}: ${name === "cover" ? "fewer" : said === "" || cardsShown() === Number(said) ? "right" : cardsShown()}`,
             );
@@ -103,6 +107,7 @@
             return `${wide} ${names} page from ${document.body.getBoundingClientRect().left} saved ${localStorage.getItem("nowplaying-gallery-side")}`;
         };
         const sides = [side()];
+        await previewsLoaded();
         document.getElementById("sideToggle").click();
         sides.push(side());
         r.sideTitles = [...document.querySelectorAll(".sidebar button")].every(b => b.title);
@@ -127,7 +132,7 @@
     // (0.3.2 kept the first click's timer by mistake and switched back 0.6 s early)
     await sleep(900);
     r.copyLabelSoonAfterSecondClick = copyButton.textContent;
-    await sleep(1600);
+    await until("the Copy URL label", () => copyButton.textContent !== "Copied!");
     r.copyLabelAfterTwoClicks = copyButton.textContent;
 
     // the big preview shrinks as the page scrolls, pixel for pixel, and the themes below it never jump
@@ -137,7 +142,7 @@
         const start = [edge("#big", "height"), fromTop()];
         for (const y of [0, 100, 1000, 100, 0]) {
             document.body.scrollTop = y;
-            await sleep(80);
+            await nextFrame();
             const lost = start[0] - edge("#big", "height");
             const size = lost === y ? "same" : edge("#big", "height");
             const jump = Math.round(fromTop() - start[1]);
@@ -161,11 +166,11 @@
         const replay = () => (bigReplay.offsetWidth ? "replay" : "no replay");
         const first = `${shownTheme}: ${replay()}`;
         card.scrollIntoView({ block: "end" });
-        await sleep(2500); // the cards above it grow when their tags appear
+        await previewsLoaded(); // the cards above it grow when their tags appear
         const cardTop = () => Math.round(card.getBoundingClientRect().top);
         const before = cardTop();
         card.querySelector(".view").click();
-        await sleep(1500);
+        await previewsLoaded();
         const picked = [
             first,
             document.getElementById("bigName").textContent,
@@ -181,7 +186,7 @@
         const [w1, h1, w2, h2] = `${once}×${twice}`.split("×").map(Number);
         picked.push(Math.abs(w2 - w1 * 2) <= 1 && Math.abs(h2 - h1 * 2) <= 1 ? "2x is double" : `${once} to ${twice}`);
         bigView.click();
-        for (let i = 0; i < 60 && document.body.scrollTop > 0; i++) await sleep(50);
+        await until("the page to go to the top", () => document.body.scrollTop === 0);
         await until("the Replay button", () => replay() === "replay"); // hidden until it's big again
         picked.push(`back to ${document.body.scrollTop}: ${replay()}`);
         r.bigPicked = picked.join(", ");
@@ -204,16 +209,16 @@
         await until("the row to scroll", moved);
         rows.push(ends());
         shelf.scrollLeft = 99999;
-        await sleep(200);
+        await until("the end of the row", () => next.disabled);
         rows.push(ends());
         const last = shelf.lastElementChild;
-        for (let i = 0; i < 100 && !last.querySelector("iframe"); i++) await sleep(50);
+        await until("the last preview in the row", () => last.querySelector("iframe"));
         rows.push(last.querySelector("iframe") ? "last one loads" : "last one never loads");
         rows.push(document.querySelector("#favorites .see-all").offsetWidth ? "favorites: buttons" : "favorites fit");
         document.body.scrollTop = 900;
-        await sleep(100);
+        await nextFrame();
         all.click();
-        await sleep(300);
+        await nextFrame();
         const place = edge("#sections .head", "top") >= edge(".big-bar", "bottom") ? "below" : "behind";
         rows.push(`see all: ${kinds().join()} / ${text(".side-item.on .text").join()}, ${place} the preview`);
         await search("neon");
@@ -222,6 +227,7 @@
         await search("");
         document.body.scrollTop = 0;
         r.rows = rows.join(" | ");
+        await previewsLoaded();
         const tags = text("#sections .tag:not(.size)");
         r.cardTags = `${tags.length > 0 ? "some" : "no"} tags, ${tags.filter(t => t === "cover" || t === "progress bar").length} of those`;
     }
@@ -236,10 +242,8 @@
         return false; // as if the browser refused
     };
     document.querySelector("#sections .view").click();
-    await sleep(500);
     const copyBig = document.querySelector(".big .copy");
     copyBig.click();
-    await sleep(100);
     r.copyFocusWithoutClipboard = focused;
     r.copyLabelWhenItFails = copyBig.textContent;
 

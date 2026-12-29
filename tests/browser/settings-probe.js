@@ -46,20 +46,16 @@ const probeErrors = [];
 window.addEventListener("error", e => probeErrors.push(e.message));
 
 (async () => {
-    const sleep = ms => new Promise(r => setTimeout(r, ms));
-    // wait (up to 10 s) until the page shows what it loaded: the port, or the notice when it's refused
+    // wait until the page shows what it loaded: the port, or the notice when it's refused
     const text = id => document.getElementById(id)?.textContent.trim();
     const loaded = () => document.getElementById("port")?.value || text("notice");
-    for (let i = 0; i < 200 && !loaded(); i++) await sleep(50);
+    await until("the port or the notice", loaded);
     // Opened from another device: the server refuses the settings, so only record what's shown
     if (location.search.includes("refused")) {
-        await realFetch("/__result", {
-            method: "POST",
-            body: JSON.stringify({
-                notice: document.getElementById("notice").textContent,
-                panelsShown: [...document.querySelectorAll(".panel")].filter(p => !p.hidden).length,
-                errors: probeErrors.join("; "),
-            }),
+        await sendResult({
+            notice: document.getElementById("notice").textContent,
+            panelsShown: [...document.querySelectorAll(".panel")].filter(p => !p.hidden).length,
+            errors: probeErrors.join("; "),
         });
         return;
     }
@@ -76,8 +72,7 @@ window.addEventListener("error", e => probeErrors.push(e.message));
         r.whileHidden = `asked: ${__asked.join(",") || "nothing"} / open sockets: ${openSockets()} / new sockets: ${__sockets.length - madeBefore}`;
 
         __asked.length = 0;
-        setHidden(false);
-        await sleep(300);
+        setHidden(false); // it asks right away. After a wait, its timers would have asked too
         r.shownAgain = `open sockets: ${openSockets()} / settings: ${count(__asked, "/settings") > 0} / detected: ${count(__asked, "/players/detected") > 0}`;
 
         // hidden and shown again before the old connection has finished closing
@@ -87,12 +82,12 @@ window.addEventListener("error", e => probeErrors.push(e.message));
         await sleep(2500); // past the 2-second reconnect
         r.quickSwitch = `open sockets: ${openSockets()} / levels asked: ${count(__asked, "/spectrum")}`;
         r.errors = probeErrors.join("; ");
-        await realFetch("/__result", { method: "POST", body: JSON.stringify(r) });
+        await sendResult(r);
         return;
     }
 
     // the detected players come from a request of their own
-    for (let i = 0; i < 200 && !text("detected"); i++) await sleep(50);
+    await until("the detected players", () => text("detected"));
 
     const val = id => document.getElementById(id)?.value;
     const r = {
@@ -130,18 +125,18 @@ window.addEventListener("error", e => probeErrors.push(e.message));
 
     // wait for each state rather than a fixed time, so a slow machine doesn't fail it
     const status = () => document.getElementById("eq-status").textContent;
-    for (let i = 0; i < 100 && status() !== "Saved"; i++) await sleep(50);
+    await until("the sliders to save", () => status() === "Saved");
     r.twoSlidersSaved = __puts.splice(0).join(" ; ");
     r.statusAfterSave = status();
 
     // "Saved" goes 2 s after it shows: give it up to 4 s
-    for (let i = 0; i < 80 && status(); i++) await sleep(50);
+    await until("Saved to go away", () => !status(), 4);
     r.statusLater = status();
 
     // the equalizer's range is saved like the other sliders (0.6.2 had no sliders for it)
     if (val("eq_min_hz")) {
         move("eq_min_hz", 40);
-        for (let i = 0; i < 100 && status() !== "Saved"; i++) await sleep(50);
+        await until("the range to save", () => status() === "Saved");
         r.rangeSaved = __puts.splice(0).join(" ; ");
     }
 
@@ -151,7 +146,7 @@ window.addEventListener("error", e => probeErrors.push(e.message));
         const before = autosave.checked ? "on" : "off";
         autosave.click();
         r.autosave = `${before} / ${__puts.splice(0).join(" ; ")}`;
-        for (let i = 0; i < 100 && text("autosave-status") !== "Saved"; i++) await sleep(50);
+        await until("the auto save switch to save", () => text("autosave-status") === "Saved");
     }
 
     // the switch that hides the window on stream
@@ -160,7 +155,7 @@ window.addEventListener("error", e => probeErrors.push(e.message));
         const before = hide.checked ? "on" : "off";
         hide.click();
         r.hide = `${before} / ${__puts.splice(0).join(" ; ")}`;
-        for (let i = 0; i < 100 && text("hide-from-stream-status") !== "Saved"; i++) await sleep(50);
+        await until("the hide from stream switch to save", () => text("hide-from-stream-status") === "Saved");
     }
 
     // clicks the eye beside an address twice: what it shows before, between and after
@@ -201,7 +196,7 @@ window.addEventListener("error", e => probeErrors.push(e.message));
         const seen = [bar()];
         document.body.dispatchEvent(new Event("scroll"));
         seen.push(bar());
-        for (let i = 0; i < 100 && bar() !== seen[0]; i++) await sleep(50);
+        await until("the scroll bar to hide", () => bar() === seen[0]);
         seen.push(bar());
         r.scrollBar = seen.join(", ");
     }
@@ -230,5 +225,5 @@ window.addEventListener("error", e => probeErrors.push(e.message));
     r.lookPicked = `${looks()} / ${document.documentElement.dataset.look} / saved: ${stored} / ${getComputedStyle(document.body).backgroundColor}`;
 
     r.errors = probeErrors.join("; ");
-    await realFetch("/__result", { method: "POST", body: JSON.stringify(r) });
+    await sendResult(r);
 })();
