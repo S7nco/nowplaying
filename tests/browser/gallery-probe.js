@@ -1,6 +1,5 @@
 // Runs at the end of gallery.html: waits for the tag scan, then records what the gallery shows
 (async () => {
-    const sleep = ms => new Promise(r => setTimeout(r, ms));
     const text = sel => [...document.querySelectorAll(sel)].map(e => e.textContent.trim().replace(/\s+/g, " "));
     const cards = sel => [...document.querySelectorAll(sel)].map(c => c.dataset.name).join(",");
     const errors = [];
@@ -183,7 +182,7 @@
         picked.push(Math.abs(w2 - w1 * 2) <= 1 && Math.abs(h2 - h1 * 2) <= 1 ? "2x is double" : `${once} to ${twice}`);
         bigView.click();
         for (let i = 0; i < 60 && document.body.scrollTop > 0; i++) await sleep(50);
-        for (let i = 0; i < 200 && replay() === "no replay"; i++) await sleep(50); // hidden until it's big again
+        await until("the Replay button", () => replay() === "replay"); // hidden until it's big again
         picked.push(`back to ${document.body.scrollTop}: ${replay()}`);
         r.bigPicked = picked.join(", ");
     }
@@ -201,8 +200,8 @@
         const ends = () => `${back.disabled ? "start" : ""}${next.disabled ? "end" : ""}` || "middle";
         rows.push(ends());
         next.click();
-        const moving = () => shelf.scrollLeft < shelf.clientWidth * 0.6 || ends() === "start";
-        for (let i = 0; i < 200 && moving(); i++) await sleep(50);
+        const moved = () => shelf.scrollLeft >= shelf.clientWidth * 0.6 && ends() !== "start";
+        await until("the row to scroll", moved);
         rows.push(ends());
         shelf.scrollLeft = 99999;
         await sleep(200);
@@ -255,5 +254,5 @@
     r.playToggle = said.join(" / ");
 
     r.errors = errors.join("; ");
-    await fetch("/__result", { method: "POST", body: JSON.stringify(r) });
+    await sendResult(r);
 })();

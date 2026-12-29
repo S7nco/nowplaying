@@ -13,8 +13,10 @@
 param(
     [string]$Baseline,          # the release to compare with (default: the latest tag that isn't this commit)
     [switch]$FailOnDifferences, # also exit with 1 if anything differs from the baseline
-    [switch]$ChecksOnly         # skip the comparison, so only your current files run (GitHub uses this)
+    [switch]$ChecksOnly,        # skip the comparison, so only your current files run (GitHub uses this)
+    [switch]$LikeGitHub         # the same, the way GitHub's PCs run it: no scroll animations, 3 pages at once
 )
+if ($LikeGitHub) { $ChecksOnly = $true }
 $ErrorActionPreference = "Stop"
 $repo = (Resolve-Path (Join-Path $PSScriptRoot "..\..")).Path
 $probes = $PSScriptRoot
@@ -95,6 +97,7 @@ function Start-Page($pg) {
         Copy-Item -LiteralPath $pg.root $copy -Recurse
         $pg.root = $copy
     }
+
     # the editor and overlay checks get the test themes in tests\browser\themes as custom themes, in a copy of their own so the gallery never lists them
     if ($pg.testThemes) {
         $copy = Join-Path $work ("files-" + [guid]::NewGuid().ToString("N"))
@@ -104,6 +107,7 @@ function Start-Page($pg) {
         $pg.root = $copy
     }
     $pg.themeList = Get-ThemeList $pg.root
+
     # a free port. Another program can take it just before the server starts, so then it tries the next one
     for ($try = 1; $true; $try++) {
         $probe = New-Object Net.Sockets.TcpListener([Net.IPAddress]::Loopback, 0); $probe.Start(); $port = $probe.LocalEndpoint.Port; $probe.Stop()
@@ -114,8 +118,10 @@ function Start-Page($pg) {
     $pg.pending = $pg.listener.GetContextAsync()
     $edgeProfile = Join-Path $work ("edge-" + [guid]::NewGuid().ToString("N"))
     $edgeArgs = @("--headless=new", "--disable-gpu", "--no-first-run", "--log-level=3", "--window-size=1400,1000", "--user-data-dir=`"$edgeProfile`"")
+    if ($LikeGitHub) { $edgeArgs += "--disable-smooth-scrolling" }
     # the system setting pages see as prefers-color-scheme (0 is dark, 1 is light)
     if ($pg.colorScheme) { $edgeArgs += "--blink-settings=preferredColorScheme=$(if ($pg.colorScheme -eq 'light') { 1 } else { 0 })" }
+
     # Edge's own log messages go to files, so they don't clutter the results
     $pg.edge = Start-Process $edge -PassThru -WindowStyle Hidden -RedirectStandardOutput "$edgeProfile.out.log" -RedirectStandardError "$edgeProfile.err.log" `
         -ArgumentList ($edgeArgs + "http://localhost:$port$($pg.path)")
@@ -146,7 +152,7 @@ function Invoke-Request($pg, $c) {
             $stub = if ($inEditor) { '<head>' } else { '<head><script src="/__probe/overlay-stub.js"></script>' }
             Send-Text $c 200 "text/html" (& $page "overlay.html" $stub '<head>'); break
         }
-        '^/gallery\.html$' { Send-Text $c 200 "text/html" (& $page "gallery.html" '<script src="/__probe/gallery-probe.js"></script></body>' '</body>'); break }
+        '^/gallery\.html$' { Send-Text $c 200 "text/html" (& $page "gallery.html" '<script src="/__probe/probe-tools.js"></script><script src="/__probe/gallery-probe.js"></script></body>' '</body>'); break }
         '^/settings\.html$' { Send-Text $c 200 "text/html" (& $page "settings.html" '<script src="/__probe/settings-probe.js"></script><script src="settings.js">' '<script src="settings.js">'); break }
         '^/themes\.json$' { $pg.listCalls++; if ($pg.listCalls -le $pg.failThemeList) { Send-Text $c 500 "text/plain" "test failure" } else { Send-Text $c 200 "application/json" $pg.themeList }; break }
         '^/nowplaying$' { 
@@ -349,14 +355,20 @@ foreach ($v in $(if ($ChecksOnly) { "current" } else { "baseline", "current" }))
     $names = @($pages | Where-Object version -eq $v | ForEach-Object key) -join ", "
     Write-Host "  $v`: $names"
 }
+
 # The slowest pages start first, so the run takes about as long as the slowest one
 $slow = @{ saving = 0; hidden = 1; gallery = 2; settings = 3 }
 $pages = @($pages | Sort-Object { if ($_.key -like "overlay *") { 0 } elseif ($slow.ContainsKey($_.key)) { 1 + $slow[$_.key] } else { 9 } }, { [array]::IndexOf($pages, $_) })
-$atOnce = [Math]::Max(2, [Math]::Min(6, [Environment]::ProcessorCount - 1))
+$atOnce = if ($LikeGitHub) { 3 } else { [Math]::Max(2, [Math]::Min(6, [Environment]::ProcessorCount - 1)) }
 $clock = [Diagnostics.Stopwatch]::StartNew()
 Invoke-Pages $pages $atOnce
 Write-Host ("  {0} pages, {1} at a time, in {2:n0} s" -f $pages.Count, $atOnce, $clock.Elapsed.TotalSeconds)
-foreach ($pg in $pages) { $runs[$pg.version][$pg.key] = $pg.result | ConvertFrom-Json }
+foreach ($pg in $pages) {
+    $result = $pg.result | ConvertFrom-Json
+    $runs[$pg.version][$pg.key] = $result
+    foreach ($what in $result.gaveUp) { Write-Host "  $($pg.version) $($pg.key) gave up waiting for $what" -ForegroundColor Yellow }
+}
+
 # the overlay parts back into one result, themes in their usual order
 foreach ($v in @($runs.Keys)) {
     if ($runs[$v] -isnot [hashtable]) { continue }   # saved from an earlier run: already one
@@ -386,6 +398,7 @@ if ($runs.baseline -is [hashtable]) {
         Write-Host "  (couldn't save the baseline results: $($_.Exception.Message))"
     }
 }
+
 # Edge's helper processes close a moment after the browser is stopped, and hold its files until then
 $edgeLeft = { @(Get-CimInstance Win32_Process -Filter "Name = 'msedge.exe'" | Where-Object { $_.CommandLine -like "*$work*" }) }
 for ($i = 0; $i -lt 30 -and (& $edgeLeft).Count; $i++) { Start-Sleep -Milliseconds 100 }
