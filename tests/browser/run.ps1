@@ -142,7 +142,9 @@ function Invoke-Request($pg, $c) {
         # with the app's security rules (see guard.rs), so the editor can't rely on anything they block
         '^/editor\.html$' {
             $c.Response.Headers.Add("Content-Security-Policy", "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self' data:; connect-src 'self'; frame-src 'self'")
-            $scripts = @("probe-tools.js") + $(if ($pg.saving) { "save-probe.js" } else { "editor-tools.js", "editor-probe.js" })
+            # editor.html?looks runs editor-looks.js. Without a topic (the check for typing mistakes): the basics
+            $topic = if ($c.Request.Url.Query) { $c.Request.Url.Query.TrimStart("?") } else { "basics" }
+            $scripts = @("probe-tools.js") + $(if ($pg.saving) { "save-probe.js" } else { "editor-tools.js", "editor-$topic.js" })
             $tags = ($scripts | ForEach-Object { "<script src=`"/__probe/$_`"></script>" }) -join ""
             Send-Text $c 200 "text/html" (& $page "editor.html" "$tags</body>" '</body>'); break
         }
@@ -320,6 +322,7 @@ $hasEditor = Test-Path (Join-Path $roots.baseline "editor.html")
 $runs = @{}
 $pages = @()
 $overlayParts = 4
+$editorTopics = "basics", "text", "looks", "parts", "sound"   # each is a file: editor-basics.js and so on
 foreach ($v in $(if ($ChecksOnly) { "current" } else { "baseline", "current" })) {
     if ($v -eq "baseline" -and (Test-Path -LiteralPath $cacheFile)) {
         try {
@@ -337,9 +340,9 @@ foreach ($v in $(if ($ChecksOnly) { "current" } else { "baseline", "current" }))
     $pages += New-Page gallery $v "/gallery.html"
     $pages += New-Page galleryHash $v "/gallery.html#HALLOWEEN"
     if ($v -eq "current" -or $hasSettings) { $pages += New-Page settings $v "/settings.html" }
-    if ($v -eq "current" -or $hasEditor) { $pages += New-Page editor $v "/editor.html" -testThemes}
+    if ($v -eq "current" -or $hasEditor) { $pages += $editorTopics | ForEach-Object { New-Page "editor $_" $v "/editor.html?$_" -testThemes } }
     if ($v -eq "current") {
-        $pages += New-Page editorLive $v "/editor.html" -liveStream -testThemes
+        $pages += New-Page editorLive $v "/editor.html?basics" -liveStream -testThemes
         $pages += New-Page saving $v "/editor.html" -saving
         $pages += New-Page refused $v "/settings.html?refused" -refuseSettings
         $pages += New-Page hidden $v "/settings.html?hidden"
@@ -389,6 +392,18 @@ foreach ($v in @($runs.Keys)) {
         $runs[$v].Remove("overlay $n")
     }
     $runs[$v].overlay = [pscustomobject]@{ themes = [pscustomobject]$themes; energyVars = [pscustomobject]$energy; themeNames = $themeNames; partsShown = [pscustomobject]$partsShown; barsShown = [pscustomobject]$barsShown; whenPaused = $whenPaused; leftOut = $leftOut; sampleSong = $sampleSong; soundWave = $soundWave; waveform = $waveform }
+
+    # and the editor's topics
+    $editor = @{ errors = ""; blocked = "" }
+    foreach ($topic in $editorTopics) {
+        $one = $runs[$v]["editor $topic"]
+        if (-not $one) { continue }   # a release without the editor
+        foreach ($row in $one.PSObject.Properties) {
+            if ($row.Name -in "errors", "blocked") { $editor[$row.Name] += $row.Value } else { $editor[$row.Name] = $row.Value }
+        }
+        $runs[$v].Remove("editor $topic")
+        $runs[$v].editor = [pscustomobject]$editor
+    }
 }
 if ($runs.baseline -is [hashtable]) {
     try {
