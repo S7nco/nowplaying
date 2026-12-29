@@ -79,6 +79,10 @@ pub fn start(bands: Bands) {
     std::thread::Builder::new()
         .name(THREAD_NAME.into())
         .spawn(move || {
+            // Windows' audio functions need this once, for the whole app
+            if let Err(e) = windows::core::init_mta() {
+                crate::log(&format!("Capturing audio may not work: {e}"));
+            }
             // Find out which player is active before the first capture, so it doesn't start on the wrong one
             let _ = crate::media::read_track();
             // what was last logged, so a capture that keeps failing doesn't fill the log
@@ -124,11 +128,9 @@ pub fn start(bands: Bands) {
 }
 
 fn capture_loop(pid: u32, index: usize, bands: &Bands) -> Result<(), Box<dyn Error>> {
-    initialize_mta().ok()?;
-
     // 32-bit float, 48000 Hz, 2 channels (stereo)
     let format = WaveFormat::new(32, 32, SampleType::Float, 48000, 2, None);
-    let mut client = AudioClient::new_application_loopback_client(pid, true)?;
+    let mut client = AudioClient::new_application_loopback_client(pid, true).join()?;
     let mode = StreamMode::EventsShared {
         autoconvert: true,
         buffer_duration_hns: 0,
