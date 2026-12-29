@@ -6,7 +6,7 @@ A theme is one CSS file. The overlay page (style.css) provides the layout, and a
 
 The easiest way to make a theme, with no CSS needed.
 
-- Open the Theme Editor (_/editor.html_), pick a theme to start from, and change its color, sizes and more while you watch the preview.
+- Open the Theme Editor (_/editor.html_), pick a theme to start from, and change its color, sizes and more while you watch the preview. See [how to use the Theme Editor](EDITOR.md).
 - **Save As** keeps it as your own theme in `static/themes/custom`.
 
 The rest of this guide is for writing or editing a theme's CSS by hand.

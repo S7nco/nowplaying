@@ -33,7 +33,7 @@ Get-ChildItem "$folder\static\fonts\custom" -Exclude "README.txt" | Remove-Item 
 # Ship the template only, so unzipping an update never overwrites someone's config.toml
 Copy-Item "config.example.toml" $folder
 
-foreach ($file in "README.md", "THEMES.md", "LICENSE") {
+foreach ($file in "README.md", "EDITOR.md", "SETTINGS.md", "THEMES.md", "LICENSE") {
     if (Test-Path $file) { Copy-Item $file $folder }
 }
 
