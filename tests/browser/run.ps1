@@ -142,8 +142,9 @@ function Invoke-Request($pg, $c) {
         # with the app's security rules (see guard.rs), so the editor can't rely on anything they block
         '^/editor\.html$' {
             $c.Response.Headers.Add("Content-Security-Policy", "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self' data:; connect-src 'self'; frame-src 'self'")
-            $editorProbe = if ($pg.saving) { "save-probe.js" } else { "editor-probe.js" }
-            Send-Text $c 200 "text/html" (& $page "editor.html" "<script src=`"/__probe/probe-tools.js`"></script><script src=`"/__probe/$editorProbe`"></script></body>" '</body>'); break
+            $scripts = @("probe-tools.js") + $(if ($pg.saving) { "save-probe.js" } else { "editor-tools.js", "editor-probe.js" })
+            $tags = ($scripts | ForEach-Object { "<script src=`"/__probe/$_`"></script>" }) -join ""
+            Send-Text $c 200 "text/html" (& $page "editor.html" "$tags</body>" '</body>'); break
         }
         '^/__probe/(.+)$' { Send-Bytes $c 200 $types[[IO.Path]::GetExtension($Matches[1])] ([IO.File]::ReadAllBytes((Join-Path $probes $Matches[1]))); break }
         '^/overlay\.html$' { 

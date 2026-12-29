@@ -1,39 +1,12 @@
 // Runs on editor.html: uses the controls the way a person would, then records what the preview shows
 (async () => {
-    const errors = [],
-        blocked = [];
-    window.addEventListener("error", e => errors.push(e.message));
-
-    // a check that breaks reports where, or the run would wait for this page until its time is up
-    let mayBreak = false; // true around a theme an earlier version couldn't open: its error is only noted
-    window.addEventListener("unhandledrejection", e => {
-        if (mayBreak) errors.push(e.reason?.message ?? String(e.reason));
-        else fetch("/__result", { method: "POST", body: "STOPPED: " + (e.reason?.stack ?? e.reason) });
-    });
-
-    // the editor runs under the app's security rules here, so anything they'd block shows up
-    document.addEventListener("securitypolicyviolation", e => blocked.push(e.violatedDirective));
-
-    const ids = () => [...document.querySelectorAll(".control")].map(c => c.dataset.id);
-
-    // a part switched on or off finds the settings again, just after the change ("builtState" in editor.js)
-    const rebuilt = () => until("the settings to be found again", () => controlState() === builtState);
-    const frame = () => document.querySelector("#stage iframe");
-    const css = (selector, property) =>
-        frame().contentWindow.getComputedStyle(frame().contentDocument.querySelector(selector))[property];
-    const box = (id, selector) => document.querySelector(`.control[data-id="${id}"] ${selector}`);
-    const enter = (input, value) => {
-        input.value = value;
-        input.dispatchEvent(new Event("input"));
-        input.dispatchEvent(new Event("change"));
-    };
     const title = () => css("#title", "color") + " " + css("#title", "fontSize");
     const key = k => document.dispatchEvent(new KeyboardEvent("keydown", { key: k, ctrlKey: true, bubbles: true }));
     const undo = document.getElementById("undo");
 
     await until("the first theme", () => shown, 60);
     const r = { controls: ids().join(" ") };
-    r.sample = frame().contentDocument.querySelector("#title span").textContent;
+    r.sample = preview().contentDocument.querySelector("#title span").textContent;
     const start = title();
 
     // a whole drag is one step
@@ -213,14 +186,6 @@
     }
 
     // the artist and album have a size each, starting from the theme's own
-    // opens a theme, and waits until its preview takes the last one's place ("shown" in editor.js)
-    const opened = async name => {
-        const last = shown;
-        openTheme(name);
-        // up to a minute, since GitHub's computers can be slow
-        await until(`${name} to open`, () => shown !== last, 60);
-        if (shown === last) throw new Error(`${name} didn't open within a minute`);
-    };
     const sizes = () =>
         ["artistSize", "albumSize"].map(id => box(id, "input[type=number]")?.value ?? "none").join(" / ");
     await opened("sunset");
@@ -345,7 +310,7 @@
     const timesListed = [...(box("font", "select")?.options ?? [])].filter(o => o.value === ownFont).length;
     if (timesListed) enter(box("font", "select"), ownFont);
     const loaded = () =>
-        [...frame().contentDocument.fonts].some(
+        [...preview().contentDocument.fonts].some(
             f => f.family.includes(ownFont) && f.status === "loaded" && css("#title", "fontFamily").includes(ownFont),
         );
     await until(ownFont, loaded);
@@ -402,7 +367,6 @@
         const extras = [...document.querySelectorAll(`.control[data-id^="${id}-"] input[type=number]`)];
         return [row.querySelector("input[type=color]")?.value, ...extras.map(b => b.value)].join(" ");
     };
-    const shadowBox = (id, name) => document.querySelector(`.control[data-id="${id}-${name}"] input[type=number]`);
     await opened("default");
     r.shadowStart = `${shadow("textShadow")} | ${shadow("coverShadow")}`;
     const blur = shadowBox("textShadow", "Shadow blur");
@@ -468,12 +432,6 @@
     r.borderOff = `${css("#overlay", "borderTopStyle")} | ${changeBlock().match(/--border: [^;]+/)?.[0]}`;
 
     // each row of a border, shadow or background lights up, and resets, only for its own part
-    const lit = ids =>
-        ids
-            .map(id =>
-                document.querySelector(`.control[data-id="${id}"]`)?.classList.contains("changed") ? "lit" : "-",
-            )
-            .join(" ");
     const resetRow = id => document.querySelector(`.control[data-id="${id}"] .reset-one`)?.click();
     const borderRows = ["panelBorder", "panelBorder-Border width", "panelBorder-Border opacity"];
     await opened("default");
@@ -514,31 +472,7 @@
     resetRow("coverShadow-Shadow spread");
     r.spreadReset = `${spread?.value} | ${changeBlock().match(/--artwork-shadow: [^;]+/)?.[0] ?? "not saved"}`;
 
-    // the cards of a list, like a shadow's layers. "id" is the row with the list's Add button
-    const cardsOf = id => [
-        ...(document
-            .querySelector(`.control[data-id="${id}"]:not([hidden])`)
-            ?.closest("details")
-            .querySelectorAll(".item") ?? []),
-    ];
-    const cardNames = id =>
-        cardsOf(id)
-            .map(card => card.querySelector(".item-name").textContent)
-            .join(", ");
-    const pickCard = (id, i) => cardsOf(id)[i]?.querySelector(".item-name").click();
-    // the picked card's button, or Add, by the start of its hint
-    const cardButton = (id, name) =>
-        [
-            ...cardsOf(id).flatMap(card =>
-                card.matches(".picked") ? [...card.querySelectorAll(".layer-button")] : [],
-            ),
-            document.querySelector(`.control[data-id="${id}"] .add-item`),
-        ].find(b => b?.title.startsWith(name));
-
     // the shadow cards: the rows show, change, light up and reset the picked one
-    const pickLayer = i => pickCard("coverShadow-Layer", i);
-
-    const savedShadow = () => changeBlock().match(/--artwork-shadow: [^;]+/)?.[0] ?? "not saved";
     const blurLit = () => lit(["coverShadow-Shadow blur"]);
     await opened("default");
     r.layerNone = cardNames("coverShadow-Layer");
@@ -557,14 +491,6 @@
     r.layerReset = `${second?.value} | ${savedShadow()}`;
 
     // the layer buttons. Each row shows: which rows light up (Layer, blur), the picked layer's blur, and what's saved
-    const layerButton = name => cardButton("coverShadow-Layer", name);
-    const layerNow = () =>
-        [
-            lit(["coverShadow-Layer", "coverShadow-Shadow blur"]),
-            shadowBox("coverShadow", "Shadow blur")?.value,
-            savedShadow().replace("--artwork-shadow: ", ""),
-        ].join(" | ");
-    const undoOnce = () => document.getElementById("undo").click();
     await opened("neon");
     r.layerLimits = ["Move this shadow up", "Move this shadow down", "Remove"]
         .map(n => (layerButton(n)?.disabled ? "off" : "on"))
@@ -591,7 +517,6 @@
     r.layerRemoveReset = `${layerNow()} | ${cardsOf("coverShadow-Layer").length}`;
 
     // switching a shadow off leaves it out of the preview and of what's saved, but keeps it in the list
-    const layerNames = () => cardNames("coverShadow-Layer");
     await opened("neon");
     layerButton("Switch")?.click();
     r.layerOff = `${layerNow()} | ${layerNames()} | ${css("#artwork", "boxShadow")}`;
@@ -614,9 +539,6 @@
     r.layerButtonsFit = `${layerParts.length} buttons, ${new Set(layerParts.map(b => b.top)).size} line`;
 
     // gradient backgrounds: one color is a plain background, more make a gradient
-    const fillBox = name =>
-        document.querySelector(`.control[data-id="background-${name}"]:not([hidden]) input[type=number]`);
-    const fillButton = name => cardButton("background-Gradient", name);
     const fillSaved = () =>
         changeBlock()
             .match(/--panel-bg: [^;]+/)?.[0]
@@ -670,7 +592,7 @@
     r.fillRoundAdded = fillNow();
     // every theme's gradient, written back unchanged, reads the same
     if (typeof readGradient === "function") {
-        const read = () => JSON.stringify(readGradient(panelFill(frame().contentDocument)));
+        const read = () => JSON.stringify(readGradient(panelFill(preview().contentDocument)));
         const wrong = [];
         let same = 0;
         for (const name of [
@@ -756,11 +678,11 @@
     // a typed 2.55 rounds to the nearest tenth, 2.6 (it used to give 2.5)
     if (show) enter(show, 2.55);
     r.popupRounded = `${show?.value} | ${changeBlock().match(/--popup-show-time: [^;]+/)?.[0]}`;
-    const phase = () => frame().contentDocument.getElementById("overlay").dataset.phase;
+    const phase = () => preview().contentDocument.getElementById("overlay").dataset.phase;
 
     // one click plays it once (counted by wrapping the overlay's own function)
     let replays = 0;
-    const win = frame().contentWindow;
+    const win = preview().contentWindow;
     const play = win.replayPopup;
     win.replayPopup = () => {
         replays++;
@@ -785,8 +707,8 @@
     };
     r.ownWidth = await resize("cassette", "overlayWidth", 540, "#overlay");
     // cassette's screws are placed with --w: the right-hand ones must move with the width
-    r.ownScrews = frame()
-        .contentWindow.getComputedStyle(frame().contentDocument.documentElement)
+    r.ownScrews = preview()
+        .contentWindow.getComputedStyle(preview().contentDocument.documentElement)
         .getPropertyValue("--w")
         .trim();
     r.ownCover = await resize("vinyl-eq-bars", "cover", 200, "#artwork");
@@ -823,19 +745,6 @@
     r.percentSolid = faded();
 
     // the parts at the top: only the picked one's settings show, also on the next theme that has it
-    const partButtons = () => [...document.querySelectorAll(".part-button")];
-    const pickPart = name =>
-        partButtons()
-            .find(b => b.textContent === name)
-            ?.click();
-    // which part is picked, and the settings that can be seen
-    const partNow = () => {
-        const seen = [...document.querySelectorAll("#controls .control, #controls summary")].filter(e =>
-            e.checkVisibility(),
-        );
-        const picked = partButtons().filter(b => b.matches(".on"));
-        return `${picked.map(b => b.textContent).join(", ")}: ${seen.map(e => e.dataset.id ?? e.firstChild.textContent).join(", ")}`;
-    };
     const closeFolds = async () => {
         document.querySelectorAll("#controls details[name]").forEach(d => (d.open = false));
         await until("the settings to close", () => openSetting === "");
@@ -1141,11 +1050,6 @@
         const size = box("timeSize", "input[type=number]") ? "time size" : "no time size";
         return `${css("#time", "display")} / ${size} / ${saved}`;
     };
-    // a row that isn't there (in a version before 0.6) is skipped
-    const choose = (id, selector, value) => {
-        const field = box(id, selector);
-        if (field) enter(field, value);
-    };
     await opened("default");
     pickPart("Time"); // as a person would, to reach the switch
     r.switchStart = timeShown();
@@ -1186,8 +1090,8 @@
 
     // a wide overlay fits inside the preview's frame, so none of it is cut off (0.6's strip was, at 900px)
     await opened("test-wide");
-    const wideBox = frame().contentDocument.getElementById("overlay").getBoundingClientRect();
-    r.wideFits = `${Math.round(wideBox.width)} wide: ${wideBox.right <= frame().clientWidth ? "fits" : `cut off at ${frame().clientWidth}`}`;
+    const wideBox = preview().contentDocument.getElementById("overlay").getBoundingClientRect();
+    r.wideFits = `${Math.round(wideBox.width)} wide: ${wideBox.right <= preview().clientWidth ? "fits" : `cut off at ${preview().clientWidth}`}`;
 
     // the equalizer's bars and look: offered when the theme shows the equalizer, and they change the preview
     const barsRows = () => ["eqBars", "eqSteps"].map(id => box(id, "select")?.value ?? "none").join(" / ");
@@ -1197,7 +1101,7 @@
     choose("eqBars", "select", "32");
     choose("eqSteps", "select", "0");
     await rebuilt();
-    r.barsChanged = `${frame().contentDocument.querySelectorAll("#eq span").length} bars / ${barsRows()} / ${
+    r.barsChanged = `${preview().contentDocument.querySelectorAll("#eq span").length} bars / ${barsRows()} / ${
         changeBlock()
             .match(/--eq-[\w-]+: \w+/g)
             ?.join(", ") ?? "not saved"
@@ -1208,8 +1112,8 @@
     r.eqFall = `eq: ${fallBox()?.value ?? "none"}`;
     if (fallBox()) enter(fallBox(), 0.5);
     for (const level of [1, 0])
-        frame().contentWindow.applySpectrum(new Array(8).fill(level), new Array(64).fill(level));
-    const barLeft = frame().contentDocument.querySelector("#eq span").style.getPropertyValue("--level");
+        preview().contentWindow.applySpectrum(new Array(8).fill(level), new Array(64).fill(level));
+    const barLeft = preview().contentDocument.querySelector("#eq span").style.getPropertyValue("--level");
     r.eqFall += `, picked: falls to ${barLeft}, ${changeBlock().match(/--eq-fall: [\w.]+/)?.[0] ?? "not saved"}`;
     await opened("vinyl-eq-bars");
     r.eqFall += `, vinyl-eq-bars: ${fallBox()?.value ?? "none"}`;
@@ -1224,9 +1128,9 @@
     r.eqMirror = `eq: ${layout()}`;
     choose("eqMirror", "select", "1");
     const rising = [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8];
-    frame().contentWindow.stopWithoutApp(); // the sample song's bars back to 0
-    frame().contentWindow.applySpectrum(rising, new Array(64).fill(0));
-    const heights = [...frame().contentDocument.querySelectorAll("#eq span")].map(s =>
+    preview().contentWindow.stopWithoutApp(); // the sample song's bars back to 0
+    preview().contentWindow.applySpectrum(rising, new Array(64).fill(0));
+    const heights = [...preview().contentDocument.querySelectorAll("#eq span")].map(s =>
         s.style.getPropertyValue("--level"),
     );
     r.eqMirror += `, picked: ${heights.join(" ")}, ${changeBlock().match(/--eq-mirror: \w+/)?.[0] ?? "not saved"}`;
@@ -1265,8 +1169,8 @@
         enter(box("eqGap", "input[type=number]"), 7);
         enter(box("eqColor", "input.hex"), "#ff0000");
     }
-    const painted = frame().contentWindow.getComputedStyle(
-        frame().contentDocument.querySelector("#eq span"),
+    const painted = preview().contentWindow.getComputedStyle(
+        preview().contentDocument.querySelector("#eq span"),
         "::after",
     );
     r.eqLookPicked = `${css("#eq span", "width")} ${css("#eq", "columnGap")} ${painted.backgroundImage.includes("rgb(255, 0, 0)") ? "red" : "not red"} / ${
@@ -1283,10 +1187,10 @@
         peaksOffered.push(`${name}: ${peaksRow()}`);
     }
     const marker = () =>
-        frame().contentWindow.getComputedStyle(frame().contentDocument.querySelector("#eq span"), "::before");
+        preview().contentWindow.getComputedStyle(preview().contentDocument.querySelector("#eq span"), "::before");
     if (box("eqColor", "input.hex")) enter(box("eqColor", "input.hex"), "#ff0000");
     choose("eqPeaks", "select", "1");
-    frame().contentWindow.applySpectrum(new Array(8).fill(1), new Array(64).fill(1));
+    preview().contentWindow.applySpectrum(new Array(8).fill(1), new Array(64).fill(1));
     r.eqPeaks = `${peaksOffered.join(", ")}, picked: ${marker().height} at ${marker().bottom} ${marker().backgroundColor}, ${changeBlock().match(/--eq-peaks: \w+/)?.[0] ?? "not saved"}`;
     choose("eqPeaks", "select", "0");
     r.eqPeaks += `, off again: ${marker().content}`;
@@ -1324,8 +1228,8 @@
         enter(box("waveSeconds", "input[type=number]"), 3);
         choose("waveBars", "select", "20");
         choose("waveMirror", "select", "0");
-        const win = frame().contentWindow;
-        const drawn = () => frame().contentDocument.querySelector("#wave path").getAttribute("d");
+        const win = preview().contentWindow;
+        const drawn = () => preview().contentDocument.querySelector("#wave path").getAttribute("d");
         win.showWave(new Array(256).fill(0));
         r.wavePicked += ` | ${drawn().split("M").length - 1} bars ending at ${drawn().split("V").pop()} / ${waveSaved()}`;
         choose("waveBars", "select", "0");
@@ -1357,7 +1261,5 @@
     await rebuilt();
     r.themeSwitch += ` | theme's: ${album()}`;
 
-    r.errors = errors.join("; ");
-    r.blocked = blocked.join("; ");
-    await sendResult(r);
+    await finish(r);
 })();
