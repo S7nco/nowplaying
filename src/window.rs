@@ -2,6 +2,7 @@
 
 use crate::config;
 use std::net::TcpStream;
+use std::sync::Mutex;
 use std::time::Duration;
 use tauri::webview::{NewWindowResponse, PageLoadEvent};
 use tauri::{
@@ -10,6 +11,9 @@ use tauri::{
 
 const LABEL: &str = "main";
 const PAGES: [&str; 3] = ["gallery", "editor", "settings"];
+
+/// Held while the window opens, so another click waits for it instead of opening a second one
+static OPENING: Mutex<()> = Mutex::new(());
 
 /// Shows a page, such as "settings", in the app's window. Opens the window if it isn't open yet
 pub fn show(app: &AppHandle, page: &str) {
@@ -20,6 +24,7 @@ pub fn show(app: &AppHandle, page: &str) {
     let app = app.clone();
     // on Windows, a window made while handling a click on the menu would freeze the app
     std::thread::spawn(move || {
+        let _wait = OPENING.lock().unwrap();
         let shown = match app.get_webview_window(LABEL) {
             Some(window) => bring_back(&window, url),
             None => open(&app, url),

@@ -103,6 +103,13 @@ fn current(window: &WebviewWindow) -> Option<Place> {
         // Windows' normal place leaves out snapping to a side, so ask where it really is
         rect = RECT::default();
         unsafe { GetWindowRect(hwnd, &mut rect) }.ok()?;
+    } else if let Ok(Some(monitor)) = window.current_monitor() {
+        // that one is measured from the edge of a taskbar at the top or left, not from the monitor's
+        let (free, all) = (monitor.work_area().position, monitor.position());
+        rect.left += free.x - all.x;
+        rect.right += free.x - all.x;
+        rect.top += free.y - all.y;
+        rect.bottom += free.y - all.y;
     }
     Some(Place {
         left: rect.left,
