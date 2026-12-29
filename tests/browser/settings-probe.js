@@ -76,6 +76,7 @@ window.addEventListener("error", e => probeErrors.push(e.message));
         r.shownAgain = `open sockets: ${openSockets()} / settings: ${count(__asked, "/settings") > 0} / detected: ${count(__asked, "/players/detected") > 0}`;
 
         // hidden and shown again before the old connection has finished closing
+        await until("the levels connection", () => __sockets.at(-1).state === "open");
         setHidden(true);
         setHidden(false);
         __asked.length = 0; // what the switch itself asks for is fine; only what follows counts

@@ -1,23 +1,23 @@
 // Runs on editor.html: uses the controls the way a person would, then records what the preview shows
 (async () => {
-    const sleep = ms => new Promise(r => setTimeout(r, ms));
     const errors = [],
         blocked = [];
     window.addEventListener("error", e => errors.push(e.message));
+
     // a check that breaks reports where, or the run would wait for this page until its time is up
     let mayBreak = false; // true around a theme an earlier version couldn't open: its error is only noted
     window.addEventListener("unhandledrejection", e => {
         if (mayBreak) errors.push(e.reason?.message ?? String(e.reason));
         else fetch("/__result", { method: "POST", body: "STOPPED: " + (e.reason?.stack ?? e.reason) });
     });
+
     // the editor runs under the app's security rules here, so anything they'd block shows up
     document.addEventListener("securitypolicyviolation", e => blocked.push(e.violatedDirective));
 
     const ids = () => [...document.querySelectorAll(".control")].map(c => c.dataset.id);
-    const ready = async () => {
-        for (let i = 0; i < 300 && !ids().length; i++) await sleep(50);
-        await sleep(300);
-    };
+
+    // a part switched on or off finds the settings again, just after the change ("builtState" in editor.js)
+    const rebuilt = () => until("the settings to be found again", () => controlState() === builtState);
     const frame = () => document.querySelector("#stage iframe");
     const css = (selector, property) =>
         frame().contentWindow.getComputedStyle(frame().contentDocument.querySelector(selector))[property];
@@ -31,7 +31,7 @@
     const key = k => document.dispatchEvent(new KeyboardEvent("keydown", { key: k, ctrlKey: true, bubbles: true }));
     const undo = document.getElementById("undo");
 
-    await ready();
+    await until("the first theme", () => shown, 60);
     const r = { controls: ids().join(" ") };
     r.sample = frame().contentDocument.querySelector("#title span").textContent;
     const start = title();
@@ -72,7 +72,7 @@
         },
     });
     document.getElementById("copyCss").click();
-    await sleep(800);
+    await until("the copy", () => document.getElementById("statusUpdate").textContent.startsWith("Copied"));
     r.warnsAfterCopy = leaving();
     r.copiedTheme = copied.startsWith("/*") && copied.includes("--overlay-width");
     r.copiedChanges = copied.slice(copied.indexOf("/* ===== Theme editor")).replace(/\s+/g, " ").trim();
@@ -107,7 +107,7 @@
         };
         r.warnsBeforeExport = leaving();
         document.getElementById("export").click();
-        for (let i = 0; i < 40 && !exported?.name; i++) await sleep(50);
+        await until("the export", () => exported?.name);
         URL.createObjectURL = realCreate;
         HTMLAnchorElement.prototype.click = realClick;
         const text = exported ? await exported.blob.text() : "";
@@ -156,7 +156,7 @@
     const under = [];
     for (const y of [0, 60]) {
         document.body.scrollTop = y;
-        await sleep(100); // scrolling closes the menus, so let it finish first
+        await nextFrame(); // scrolling closes the menus, so let it finish first
         for (const menu of menus) {
             const button = document.querySelector(`[popovertarget="${menu.id}"]`);
             button.click();
@@ -172,7 +172,7 @@
     // and they close when the page scrolls, instead of staying behind
     menus[0]?.showPopover();
     document.body.scrollTop = 0;
-    await sleep(100);
+    await nextFrame();
     r.menuScrolled = menus[0] && !isOpen(menus[0]) ? "closed" : "open";
     long.remove();
     r.menusUnder = under.join(", ");
@@ -208,18 +208,18 @@
             document.getElementById("themeName").textContent + " / " + document.getElementById("themeKind").textContent;
         list.value = "neon";
         list.selectedOptions[0]?.click();
-        await sleep(100);
         r.openPicked = [both(), document.getElementById("ask").open ? "asks" : "does not ask"].join(" / ");
         document.getElementById("askCancel").click();
     }
 
     // the artist and album have a size each, starting from the theme's own
+    // opens a theme, and waits until its preview takes the last one's place ("shown" in editor.js)
     const opened = async name => {
+        const last = shown;
         openTheme(name);
         // up to a minute, since GitHub's computers can be slow
-        for (let i = 0; i < 1200 && document.getElementById("controls").inert; i++) await sleep(50);
-        if (document.getElementById("controls").inert) throw new Error(`${name} didn't open within a minute`);
-        await sleep(300);
+        await until(`${name} to open`, () => shown !== last, 60);
+        if (shown === last) throw new Error(`${name} didn't open within a minute`);
     };
     const sizes = () =>
         ["artistSize", "albumSize"].map(id => box(id, "input[type=number]")?.value ?? "none").join(" / ");
@@ -344,11 +344,12 @@
     const ownFont = "My Own Font";
     const timesListed = [...(box("font", "select")?.options ?? [])].filter(o => o.value === ownFont).length;
     if (timesListed) enter(box("font", "select"), ownFont);
-    await sleep(500);
-    const loaded = [...frame().contentDocument.fonts].some(
-        f => f.family.includes(ownFont) && f.status === "loaded" && css("#title", "fontFamily").includes(ownFont),
-    );
-    r.fontOwn = `listed ${timesListed} time, ${loaded ? "loaded" : "not loaded"}, ${changeBlock().match(/--font: [^;]+/)?.[0] ?? "not saved"}`;
+    const loaded = () =>
+        [...frame().contentDocument.fonts].some(
+            f => f.family.includes(ownFont) && f.status === "loaded" && css("#title", "fontFamily").includes(ownFont),
+        );
+    await until(ownFont, loaded);
+    r.fontOwn = `listed ${timesListed} time, ${loaded() ? "loaded" : "not loaded"}, ${changeBlock().match(/--font: [^;]+/)?.[0] ?? "not saved"}`;
     document.getElementById("undo").click();
 
     r.weightStart = weights();
@@ -767,9 +768,8 @@
     };
 
     replay?.click();
-    await sleep(100);
     const first = phase();
-    await sleep(900);
+    await until("the popup to play", () => phase() !== first);
     r.popupReplay = `${first} then ${phase()}, played ${replays}x`;
 
     // a size the theme takes from its own variable changes that variable, so the rest of the theme follows
@@ -838,7 +838,7 @@
     };
     const closeFolds = async () => {
         document.querySelectorAll("#controls details[name]").forEach(d => (d.open = false));
-        await sleep(50);
+        await until("the settings to close", () => openSetting === "");
     };
     await closeFolds();
     await opened("default");
@@ -968,10 +968,10 @@
     r.labels += ` | ${labels('.control[data-id^="coverShadow-"] .label')} | ${box("titleSize", "input")?.getAttribute("aria-label")}`;
     r.lineRows = [...(foldLine("coverBorder")?.querySelectorAll(".control") ?? [])].map(c => c.dataset.id).join(", ");
     foldLine("coverShadow")?.querySelector("summary").click();
-    await sleep(50);
+    await until("the shadow's rows to open", () => openSetting === "coverShadow");
     r.lineOpened = openFolds();
     foldLine("coverBorder")?.querySelector("summary").click();
-    await sleep(50);
+    await until("the border's rows to open", () => openSetting === "coverBorder");
     r.lineOpened += ` then ${openFolds()}`;
     // it's still open on the next theme, or after a save
     await opened("neon");
@@ -1082,9 +1082,9 @@
     openList.dispatchEvent(new Event("change", { bubbles: true })); // what an arrow key sends
     await sleep(600);
     r.arrowOpens = shownTheme();
+    const beforeEnter = shown;
     openList.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
-    await sleep(100);
-    for (let i = 0; i < 200 && document.getElementById("controls").inert; i++) await sleep(50);
+    await until("Enter to open neon", () => shown !== beforeEnter);
     r.enterOpens = `${shownTheme()} / ${document.getElementById("fileMenu")?.matches(":popover-open") ? "menus open" : "menus closed"}`;
     showOpen();
     openList.value = "default";
@@ -1162,21 +1162,21 @@
 
     box("showTime", "select")?.focus();
     choose("showTime", "select", "1");
-    await sleep(500);
+    await rebuilt();
     r.switchOn = `${timeShown()} / focus: ${document.activeElement === box("showTime", "select") ? "kept" : "lost"}`;
 
     // a setting changed while its part was on stays when the part goes back to the theme's
     choose("timeSize", "input[type=number]", 30);
     choose("showTime", "select", "auto");
-    await sleep(500);
+    await rebuilt();
     r.switchKeeps = timeShown();
     undoOnce();
     undoOnce();
     undoOnce();
-    await sleep(500);
+    await rebuilt();
     r.switchUndone = timeShown();
     choose("showCover", "select", "0");
-    await sleep(500);
+    await rebuilt();
     r.switchOff = `${css("#artwork", "display")} / ${changeBlock()
         .match(/--show-[\w-]+: \w+/g)
         ?.join(", ")}`;
@@ -1196,7 +1196,7 @@
     r.barsOffered += `, eq: ${barsRows()}`;
     choose("eqBars", "select", "32");
     choose("eqSteps", "select", "0");
-    await sleep(300);
+    await rebuilt();
     r.barsChanged = `${frame().contentDocument.querySelectorAll("#eq span").length} bars / ${barsRows()} / ${
         changeBlock()
             .match(/--eq-[\w-]+: \w+/g)
@@ -1318,7 +1318,7 @@
         enter(box("waveSteady", "input[type=number]"), 50);
         r.wavePicked = `${css("#wave path", "stroke")} ${css("#wave path", "strokeWidth")} ${css("#wave", "height")} / ${waveSaved()}`;
         choose("showWave", "select", "0");
-        await sleep(300);
+        await rebuilt();
         r.waveOff = css("#wave", "display");
         await opened("test-waveform");
         enter(box("waveSeconds", "input[type=number]"), 3);
@@ -1348,16 +1348,16 @@
         `${box("showAlbum", "select")?.value} ${css("#album", "display")} / ${changeBlock().match(/--show-album: \w+/)?.[0] ?? "not saved"}`;
     r.themeSwitch = `start: ${album()}`;
     choose("showAlbum", "select", "auto");
-    await sleep(500);
+    await rebuilt();
     r.themeSwitch += ` | straight back: ${album()}`;
     choose("showAlbum", "select", "0");
-    await sleep(500);
+    await rebuilt();
     r.themeSwitch += ` | no: ${album()}`;
     choose("showAlbum", "select", "auto");
-    await sleep(500);
+    await rebuilt();
     r.themeSwitch += ` | theme's: ${album()}`;
 
     r.errors = errors.join("; ");
     r.blocked = blocked.join("; ");
-    await fetch("/__result", { method: "POST", body: JSON.stringify(r) });
+    await sendResult(r);
 })();
