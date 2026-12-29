@@ -84,7 +84,8 @@ const observer = new IntersectionObserver(
             }
         });
     },
-    { root: document.body, rootMargin: `${MARGIN}px` }, // body is what scrolls
+    // body is what scrolls. scrollMargin: the same, for the rows that scroll sideways
+    { root: document.body, rootMargin: `${MARGIN}px`, scrollMargin: `${MARGIN}px` },
 );
 
 // Removes everything in a container and stops watching its previews
@@ -152,7 +153,10 @@ function showTags(frame, view) {
     if (!frame.isConnected) return;
     const box = view.parentElement.querySelector(".tags");
     if (!box) return; // the big preview has none
-    box.replaceChildren(box.querySelector(".size"), ...readTags(frame).map(t => el("span", { className: "tag" }, t)));
+
+    // almost every theme has a cover and a progress bar, so those are only in the sidebar's filters
+    const tags = readTags(frame).filter(t => t !== "cover" && t !== "progress bar");
+    box.replaceChildren(box.querySelector(".size"), ...tags.map(t => el("span", { className: "tag" }, t)));
 }
 
 // Measures the overlay and scales the frame so the overlay fits the card or the big preview, centered

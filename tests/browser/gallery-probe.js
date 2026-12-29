@@ -31,7 +31,7 @@
     // The test copy has no custom themes, like a fresh install: that section must say how to make one
     // (0.4.2 said "No results found.", though nothing was searched)
     const customTitle = [...document.querySelectorAll("#sections h2")].find(h => h.textContent.startsWith("Custom"));
-    const afterTitle = customTitle?.nextElementSibling;
+    const afterTitle = (customTitle?.closest(".head") ?? customTitle)?.nextElementSibling;
     r.emptyCustom = afterTitle?.classList.contains("empty") ? afterTitle.textContent : "(no message)";
 
     const card = document.querySelector("#sections .card");
@@ -176,6 +176,44 @@
         for (let i = 0; i < 60 && document.body.scrollTop > 0; i++) await sleep(50);
         picked.push(`back to ${document.body.scrollTop}: ${replay()}`);
         r.bigPicked = picked.join(", ");
+    }
+
+    // the first page has a row for each list. The arrows move it, "See all" opens it as a grid, and a search shows grids
+    if (document.querySelector(".shelf")) {
+        const kinds = () =>
+            [...document.querySelectorAll(".head")].map(head => {
+                const title = head.querySelector("h2").textContent.replace(/^\W+/, "");
+                return title + (head.nextElementSibling.matches(".shelf") ? " row" : "");
+            });
+        const rows = [kinds().join(", ")];
+        const shelf = [...document.querySelectorAll("#sections .shelf")].find(s => s.children.length > 10);
+        const [all, back, next] = shelf.previousElementSibling.querySelectorAll("button");
+        const ends = () => `${back.disabled ? "start" : ""}${next.disabled ? "end" : ""}` || "middle";
+        rows.push(ends());
+        next.click();
+        for (let i = 0; i < 60 && shelf.scrollLeft < shelf.clientWidth * 0.6; i++) await sleep(50);
+        rows.push(ends());
+        shelf.scrollLeft = 99999;
+        await sleep(200);
+        rows.push(ends());
+        const last = shelf.lastElementChild;
+        for (let i = 0; i < 100 && !last.querySelector("iframe"); i++) await sleep(50);
+        rows.push(last.querySelector("iframe") ? "last one loads" : "last one never loads");
+        rows.push(document.querySelector("#favorites .see-all").offsetWidth ? "favorites: buttons" : "favorites fit");
+        document.body.scrollTop = 900;
+        await sleep(100);
+        all.click();
+        await sleep(300);
+        const place = edge("#sections .head", "top") >= edge(".big-bar", "bottom") ? "below" : "behind";
+        rows.push(`see all: ${kinds().join()} / ${text(".side-item.on .text").join()}, ${place} the preview`);
+        await search("neon");
+        document.querySelector('.side-item[title="All themes"]').click();
+        rows.push(document.querySelector(".shelf") ? "search: rows" : "search: grids");
+        await search("");
+        document.body.scrollTop = 0;
+        r.rows = rows.join(" | ");
+        const tags = text("#sections .tag:not(.size)");
+        r.cardTags = `${tags.length > 0 ? "some" : "no"} tags, ${tags.filter(t => t === "cover" || t === "progress bar").length} of those`;
     }
 
     // Another device over plain http has no clipboard API: the older way to copy needs the focus,

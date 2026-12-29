@@ -7,10 +7,11 @@ const LABELS = name =>
         .join(" ");
 let themes = [];
 
-// Gallery shows examples first and custom last
+// The order of the lists. A folder someone made themselves goes between Seasonal and Examples
 function galleryOrder() {
-    const rank = n => (n === "examples" ? 0 : n === "custom" ? 2 : 1);
-    return [...themes].sort((a, b) => rank(a.name) - rank(b.name));
+    const order = ["styles", "game-inspired", "seasonal", "", "examples", "custom"];
+    const place = f => order.indexOf(order.includes(f.name) ? f.name : "");
+    return [...themes].sort((a, b) => place(a) - place(b));
 }
 
 let filter = "all"; // "all", "favorites" or a folder
@@ -33,6 +34,8 @@ function pickList(name) {
     filter = name;
     lists.forEach((item, name) => setOn(item, name === filter));
     render();
+    // scrolled down: go to where the list starts, right below the small preview
+    document.body.scrollTop = Math.min(document.body.scrollTop, fullH - SMALL_H);
 }
 
 // ====================================================
@@ -390,11 +393,8 @@ function renderFavorites(rebuild = false) {
     box.querySelector(".empty")?.remove();
     let grid = box.querySelector(".grid");
     if (!grid) {
-        const title = document.createElement("h2");
-        box.appendChild(title);
-        grid = document.createElement("div");
-        grid.className = "grid";
-        box.appendChild(grid);
+        box.append(...makeList("favorites", "", []));
+        grid = box.querySelector(".grid");
     }
     box.querySelector("h2").textContent = `★ Favorites (${wanted.length})`;
 
@@ -411,6 +411,7 @@ function renderFavorites(rebuild = false) {
         const has = [...grid.children].some(card => card.dataset.name === name);
         if (!has) grid.insertBefore(makeCard(name), grid.children[i] || null);
     });
+    grid.showButtons?.(); // a row can have more or fewer than fit now
 }
 
 function updateCount() {
@@ -441,25 +442,16 @@ function render() {
         const names = folder.themes.filter(n => matches(n));
         if (names.length === 0 && (query || activeTags.size > 0)) continue;
 
-        const title = document.createElement("h2");
-        title.textContent = `${LABELS(group)} (${names.length})`;
-        sections.appendChild(title);
-
+        const [head, grid] = makeList(group, `${LABELS(group)} (${names.length})`, names.map(makeCard));
         if (names.length === 0) {
-            const note = document.createElement("div");
-            note.className = "empty";
-            note.textContent =
+            const text =
                 group === "custom"
                     ? "No custom themes yet. Open a theme in the Editor and use Save As."
                     : "No themes in this folder yet.";
-            sections.appendChild(note);
-            continue;
+            sections.append(head, el("div", { className: "empty" }, text));
+        } else {
+            sections.append(head, grid);
         }
-
-        const grid = document.createElement("div");
-        grid.className = "grid";
-        names.forEach(name => grid.appendChild(makeCard(name)));
-        sections.appendChild(grid);
     }
     // A search or filter that matches nothing: say so instead of leaving the page blank
     if (filter !== "favorites" && (query || activeTags.size > 0) && !sections.querySelector(".card")) {
