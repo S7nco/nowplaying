@@ -54,7 +54,7 @@ The pages also work in a browser, for example at `http://localhost:5000/gallery.
 
 The big preview shows the theme you picked, running with your current song, or a sample when nothing is playing. Click any other theme to see it there. It gets smaller as you scroll down, and a click on it takes you back to the top.
 
-- **Address and size:** next to the preview are the theme's address for OBS and the size to use. **1×**, **1.5×** and **2×** change both.
+- **Address and size:** next to the preview are the theme's address for OBS and the size to use. The address shows as dots until you click it or its eye, and **Copy URL** works either way. **1×**, **1.5×** and **2×** change both.
 - **Buttons:** **Copy URL** copies the address, **Open** shows the overlay in your browser, and **Customize** opens the theme in the Theme Editor.
 - **Sidebar:** search, or pick a list such as Favorites or Seasonal. Under **Includes** you can find themes with a certain feature, such as an equalizer. If you pick several, you see the themes that have all of them. The button at the top shrinks the sidebar to only icons.
 - **Favorites:** click the star on a theme. Favorites come first in the gallery, and they're also in the tray menu.
@@ -153,7 +153,7 @@ By default, only this PC can reach the app. To use the overlay on a second PC, o
 2. Click **Restart Now**. If Windows asks about network access, allow **Private networks**.
 3. Right-click the tray icon, choose a theme under **Copy Network URL**, and paste the address into OBS on the other PC.
 
-The address looks like `http://192.168.1.21:5000/overlay.html`. Settings shows it too, as dots until you click it, so it isn't seen on your stream.
+The address looks like `http://192.168.1.21:5000/overlay.html`. Settings shows it too, as dots until you click it or its eye, so it isn't seen on your stream.
 
 You can use this PC's name instead of the numbers, like `http://DESKTOP-ABC:5000/overlay.html`. If your network adds something to the name, like `desktop-abc.lan`, add it under **Other names for this PC** in Settings.
 

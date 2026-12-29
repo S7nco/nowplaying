@@ -18,7 +18,7 @@ Back to the [README](README.md).
 - **Startup:** start Now Playing when you sign in to Windows.
 - **Appearance:** choose how the app's pages look: Auto (follows Windows), Light, Dark, or Black, which is easier on OLED screens. This is saved in your browser, not in `config.toml`.
 
-This PC's network address and other names show as dots until you click them, so they aren't seen on your stream.
+This PC's network address and other names show as dots until you click them, so they aren't seen on your stream. To hide the address, click the eye again or click anywhere on the page.
 
 ## Tuning the Equalizer
 
