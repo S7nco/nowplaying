@@ -29,7 +29,7 @@ fn state() -> Value {
     let running = config::get();
     let (settings, unknown, error) = match config::read_file() {
         Ok((cfg, unknown)) => (cfg, unknown, None),
-        Err(e) => ((*running).clone(), Vec::new(), Some(e)),
+        Err(e) => ((*running).clone(), Vec::new(), Some(for_page(&e))),
     };
     let restart_needed =
         settings.port != running.port || settings.bind_address != running.bind_address;
@@ -45,6 +45,23 @@ fn state() -> Value {
     })
 }
 
+/// An error in config.toml, for the page. The whole one repeats what's in the file, which can be this PC's
+/// address or name, and the page can be on stream. The log has the whole one
+fn for_page(error: &str) -> String {
+    error
+        .lines()
+        .filter(|line| !line.contains(" |")) // the broken line, and the ^ under it
+        .map(|line| match (line.find('"'), line.rfind('"')) {
+            // 'invalid type: string "my-pc.lan", expected a sequence'
+            (Some(from), Some(to)) if from < to => {
+                format!("{}\"...\"{}", &line[..from], &line[to + 1..])
+            }
+            _ => line.to_string(),
+        })
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
 fn one_error(name: &str, message: impl Into<String>) -> Errors {
     let mut errors = Errors::new();
     errors.insert(name.into(), Value::String(message.into()));
@@ -57,7 +74,7 @@ fn apply(changes: &Map<String, Value>) -> Result<(), Errors> {
     let (current, _) = config::read_file().map_err(|e| {
         one_error(
             "config.toml",
-            format!("config.toml has an error; fix it first: {e}"),
+            format!("config.toml has an error; fix it first: {}", for_page(&e)),
         )
     })?;
     let mut merged = serde_json::to_value(&current).unwrap_or_default();
@@ -92,7 +109,7 @@ fn apply(changes: &Map<String, Value>) -> Result<(), Errors> {
     write(changes)
         .map_err(|e| one_error("config.toml", format!("couldn't save config.toml: {e}")))?;
     // Use them now. (The file watcher also notices, a moment later, but finds nothing new)
-    config::reload().map_err(|e| one_error("config.toml", e))
+    config::reload().map_err(|e| one_error("config.toml", for_page(&e)))
 }
 
 /// What's wrong with these values, one line each: for values typed in config.toml by hand,
@@ -202,11 +219,11 @@ fn network_problem(port: u16, bind: &str) -> Option<(&'static str, String)> {
         ),
         std::io::ErrorKind::AddrNotAvailable => (
             "bind_address",
-            format!("{bind} isn't an address of this PC."),
+            "The address in config.toml isn't one of this PC's.".into(),
         ),
         _ => (
             "bind_address",
-            format!("Can't listen on {bind}:{port}: {error}"),
+            format!("Can't use the address in config.toml with port {port}: {error}"),
         ),
     })
 }
@@ -215,7 +232,10 @@ fn network_problem(port: u16, bind: &str) -> Option<(&'static str, String)> {
 pub fn restart_problem() -> Option<String> {
     match config::read_file() {
         Ok((file, _)) => network_problem(file.port, &file.bind_address).map(|(_, message)| message),
-        Err(e) => Some(format!("config.toml has an error. Fix it first: {e}")),
+        Err(e) => Some(format!(
+            "config.toml has an error. Fix it first: {}",
+            for_page(&e)
+        )),
     }
 }
 
@@ -348,5 +368,26 @@ mod tests {
         // only the address changes: the app's own port mustn't count as "in use"
         let _held = std::net::TcpListener::bind(("127.0.0.1", running.port));
         assert_eq!(network_problem(running.port, "0.0.0.0"), None);
+    }
+
+    // 0.7.0: the page showed the whole line, also when it had this PC's address or name in it
+    #[test]
+    fn config_errors_on_the_page_leave_out_the_address() {
+        for text in [
+            "bind_address = \"192.168.1.21",
+            "bind_address = 192.168.1.21",
+            "bind_address \"192.168.1.21\"",
+            "allowed_hosts = \"192.168.1.21\"",
+        ] {
+            let whole = toml::from_str::<Config>(text).err().unwrap().to_string();
+            assert!(whole.contains("192.168.1.21"), "{whole}");
+            let shown = for_page(&whole);
+            assert!(!shown.contains("192"), "{shown}");
+            // still says where, and what's wrong
+            assert!(shown.starts_with("TOML parse error at line 1, column "));
+            assert_eq!(shown.lines().count(), 2, "{shown}");
+        }
+        let (_, message) = network_problem(5002, "203.0.113.5").unwrap();
+        assert!(!message.contains("203"), "{message}");
     }
 }
