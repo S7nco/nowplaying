@@ -61,7 +61,6 @@ bigView.addEventListener("preview-ready", e => {
 
 scaleButtons.forEach(b => b.addEventListener("click", () => setScale(Number(b.dataset.scale))));
 bigStar.addEventListener("click", () => toggleFavorite(shownTheme));
-bigUrl.addEventListener("focus", () => bigUrl.select());
 bigCopy.addEventListener("click", () => copy(bigUrl.value, bigCopy));
 
 // ====================================================

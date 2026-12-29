@@ -163,8 +163,19 @@ window.addEventListener("error", e => probeErrors.push(e.message));
         for (let i = 0; i < 100 && text("hide-from-stream-status") !== "Saved"; i++) await sleep(50);
     }
 
+    // clicks the eye beside an address twice: what it shows before, between and after
+    const coveredByEye = input => {
+        const look = () => (getComputedStyle(input).webkitTextSecurity === "none" ? "shown" : "dots");
+        const seen = [look()];
+        for (let i = 0; i < 2; i++) {
+            input.nextElementSibling.click();
+            seen.push(look());
+        }
+        return seen.join(" ");
+    };
+
     // private addresses and names: covered, shown while clicked, covered again
-    const address = document.querySelector("#network-url .secret");
+    const address = document.querySelector("#network-url .covered input");
     if (address) {
         const cover = node => getComputedStyle(node).webkitTextSecurity;
         const clicked = node => {
@@ -176,6 +187,7 @@ window.addEventListener("error", e => probeErrors.push(e.message));
             return seen.join(" ");
         };
         const empty = addHostRow();
+        r.eye = coveredByEye(address);
         r.secrets = `address: ${clicked(address)} / name: ${clicked(document.querySelector(".host input"))} / new name: ${cover(empty.querySelector("input"))}`;
         empty.remove();
     }

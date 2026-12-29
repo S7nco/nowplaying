@@ -368,7 +368,7 @@ function setNetworkInputs(settings) {
     const custom = !thisPC && !everyone;
     document.getElementById("bind-custom-row").hidden = !custom;
     document.getElementById("bind-custom").checked = custom;
-    document.getElementById("bind-custom-value").textContent = bind;
+    document.getElementById("bind-custom-value").value = bind;
     portBox.value = settings.port;
 }
 
@@ -379,8 +379,8 @@ function showNetworkState(state) {
     url.hidden = !state.network_url;
 
     // only when it changed, so selected text stays selected
-    const address = url.querySelector("code");
-    if (address.textContent !== (state.network_url ?? "")) address.textContent = state.network_url ?? "";
+    const address = url.querySelector("input");
+    if (address.value !== (state.network_url ?? "")) address.value = state.network_url ?? "";
 }
 
 // config.toml may have been edited in another program: keep the notices, Restart box and network choices current

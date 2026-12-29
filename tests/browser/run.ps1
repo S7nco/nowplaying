@@ -465,6 +465,7 @@ Test-Check "a copy that fails doesn't say Copied! (0.3.1 did)" ($now.gallery.cop
 Test-Check "the top bar stays while the gallery scrolls, with the big preview and the sidebar right below it" ($now.gallery.topBar -eq "bar 0 to 46, preview from 46, sidebar from 46") $now.gallery.topBar
 Test-Check "the big preview gets smaller while the page scrolls, and the themes below it don't jump" ($now.gallery.bigShrinks -eq "0: same, 100: same, 1000: 104 small, 100: same, 0: same") $now.gallery.bigShrinks
 Test-Check "a click on a card shows that theme in the big preview, and a click on the small preview goes back to the top" ($now.gallery.bigPicked -eq "default: no replay, Popup, ?theme=popup, marked, stayed, popup, 2x is double, back to 0: replay") $now.gallery.bigPicked
+Test-Check "the address in the big preview is dots until its eye is clicked, and again after (0.7.0 always showed it)" ($now.gallery.bigAddress -eq "dots shown dots") $now.gallery.bigAddress
 Test-Check "the first page shows its lists as rows: the arrows move them, See all opens a grid, and a search shows grids" ($now.gallery.rows -eq "Favorites (3) row, Styles (17) row, Game Inspired (5) row, Seasonal (3) row, Examples (12) row, Custom (0) | start | middle | end | last one loads | favorites fit | see all: Styles (17) / Styles, below the preview | search: grids") $now.gallery.rows
 Test-Check "cards don't say cover or progress bar: almost every theme has those" ($now.gallery.cardTags -eq "some tags, 0 of those") $now.gallery.cardTags
 Test-Check "in a browser, the top bar has no window buttons" ($now.gallery.windowButtons -eq 0) $now.gallery.windowButtons
@@ -482,6 +483,7 @@ Test-Check "the equalizer's range shows in Hz, and moving it saves it" ($now.set
 Test-Check "the auto save switch shows what's set, and a click saves it" ($now.settings.autosave -eq 'on / /settings {"autosave":false}') $now.settings.autosave
 Test-Check "the hide on stream switch shows what's set, and a click saves it" ($now.settings.hide -eq 'on / /settings {"hide_from_stream":false}') $now.settings.hide
 Test-Check "the network address and other names are dots until they're clicked, and again after" ($now.settings.secrets -eq "address: disc none disc / name: disc none disc / new name: none") $now.settings.secrets
+Test-Check "the network address has an eye that shows and covers it" ($now.settings.eye -eq "dots shown dots") $now.settings.eye
 Test-Check "the scroll bar is slim, and only seen while scrolling" ($now.settings.scrollBar -eq "thin hidden, thin seen, thin hidden") $now.settings.scrollBar
 Test-Check "the settings page shows the 8 bars and the 64, each with their own levels" ($now.settings.bars -eq "8: 25% to 25% / 64: 0% to 100%") $now.settings.bars
 Test-Check "'Saved' clears after a couple of seconds" (-not $now.settings.statusLater) $now.settings.statusLater

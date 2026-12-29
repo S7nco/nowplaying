@@ -83,6 +83,28 @@ addEventListener("pointermove", e => {
 });
 
 // =================================
+// Covered Addresses
+// =================================
+// Dots until the box or its eye is clicked, and again after, so they aren't seen on stream (.covered in gallery.css)
+document.querySelectorAll(".covered").forEach(box => {
+    const input = box.querySelector("input");
+    const eye = el("button", { type: "button", title: "Show or cover the address", tabIndex: -1 });
+    eye.innerHTML =
+        '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z" />' +
+        '<circle cx="12" cy="12" r="3" /><path class="slash" d="M4 20L20 4" /></svg>';
+    eye.addEventListener("mousedown", e => e.preventDefault()); // or the box would lose the focus before the click
+    eye.addEventListener("click", () => {
+        if (document.activeElement === input) {
+            input.blur();
+        } else {
+            input.focus();
+        }
+    });
+    input.addEventListener("focus", () => input.select());
+    box.append(eye);
+});
+
+// =================================
 // Window Buttons
 // =================================
 // The app's window has no title bar, so the top bar gets its buttons. Browsers don't have chrome.webview.

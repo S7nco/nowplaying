@@ -106,13 +106,17 @@
                     <input type="radio" name="bind" id="bind-custom" />
                     <span>
                         <label for="bind-custom">Set in config.toml:</label>
-                        <code id="bind-custom-value" class="secret" tabindex="0" title="Click to show"></code>
+                        <span class="covered">
+                            <input id="bind-custom-value" type="text" readonly aria-label="Address in config.toml" />
+                        </span>
                     </span>
                 </div>
-                <p id="network-url" class="hint" hidden>
-                    Other devices open: <code class="secret" tabindex="0" title="Click to show"></code>
-                </p>
-
+                <div id="network-url" class="hint" hidden>
+                    Other devices open:
+                    <span class="covered">
+                        <input type="text" readonly aria-label="Address for other devices" />
+                    </span>
+                </div>
                 <label class="field">
                     <span
                         >Port

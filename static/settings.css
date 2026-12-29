@@ -211,7 +211,7 @@ h3 {
     cursor: pointer;
 }
 
-.choice input {
+.choice > input {
     margin-top: 4px;
 }
 
@@ -238,15 +238,15 @@ h3 {
     margin-bottom: 6px;
 }
 
-/* Addresses and names that shouldn't be seen on stream: dots until they're clicked */
-.secret:not(:focus),
+/* Other names for this PC shouldn't be seen on stream: dots until they're clicked, like .covered in gallery.css */
 .host input:not(:focus, :placeholder-shown) {
     -webkit-text-security: disc;
 }
 
-.secret {
-    cursor: pointer;
-    overflow-wrap: anywhere;
+.choice .covered,
+#network-url .covered {
+    max-width: 420px;
+    margin-top: 4px;
 }
 
 .restart {

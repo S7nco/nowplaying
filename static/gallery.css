@@ -1015,15 +1015,57 @@ a.chip {
     font-size: 12px;
 }
 
-.big-url {
-    width: 100%;
-    padding: 5px 10px;
-    border-radius: 6px;
+/* an address and its eye (common.js): dots until it's clicked */
+.covered {
+    display: flex;
     border: 1px solid var(--line);
+    border-radius: 6px;
     background: var(--bg);
-    color: inherit;
+}
+
+.covered:hover {
+    border-color: var(--ring);
+}
+
+.covered:focus-within {
+    border-color: var(--focus);
+}
+
+.covered input {
+    flex: 1;
+    min-width: 0;
+    padding: 5px 10px;
+    border: 0;
+    background: none;
+    color: var(--text);
     font: inherit;
     font-size: 13px;
+    outline: none;
+}
+
+.covered input:not(:focus) {
+    -webkit-text-security: disc;
+    cursor: pointer;
+}
+
+.covered button {
+    padding: 0 10px;
+    border: 0;
+    background: none;
+    color: var(--accent);
+    cursor: pointer;
+}
+
+.covered svg {
+    display: block;
+    width: 17px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.8;
+}
+
+.covered input:not(:focus) + button .slash {
+    display: none;
 }
 
 .scale {

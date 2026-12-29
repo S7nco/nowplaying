@@ -148,6 +148,15 @@
         }
         r.bigShrinks = shape.join(", ");
 
+        // the address is dots until its eye is clicked, and again after a second click
+        const seen = () => (getComputedStyle(bigUrl).webkitTextSecurity === "none" ? "shown" : "dots");
+        const covered = [seen()];
+        for (let i = 0; i < 2; i++) {
+            document.querySelector(".big .covered button")?.click();
+            covered.push(seen());
+        }
+        r.bigAddress = covered.join(" ");
+
         // a click on a card shows that theme and stays where you are; a click on the small preview goes to the top
         const card = [...document.querySelectorAll("#sections .card")].find(c => c.dataset.name === "popup");
         const replay = () => (bigReplay.offsetWidth ? "replay" : "no replay");
