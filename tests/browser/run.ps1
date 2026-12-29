@@ -143,7 +143,7 @@ function Invoke-Request($pg, $c) {
         '^/editor\.html$' {
             $c.Response.Headers.Add("Content-Security-Policy", "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self' data:; connect-src 'self'; frame-src 'self'")
             $editorProbe = if ($pg.saving) { "save-probe.js" } else { "editor-probe.js" }
-            Send-Text $c 200 "text/html" (& $page "editor.html" "<script src=`"/__probe/$editorProbe`"></script></body>" '</body>'); break
+            Send-Text $c 200 "text/html" (& $page "editor.html" "<script src=`"/__probe/probe-tools.js`"></script><script src=`"/__probe/$editorProbe`"></script></body>" '</body>'); break
         }
         '^/__probe/(.+)$' { Send-Bytes $c 200 $types[[IO.Path]::GetExtension($Matches[1])] ([IO.File]::ReadAllBytes((Join-Path $probes $Matches[1]))); break }
         '^/overlay\.html$' { 
