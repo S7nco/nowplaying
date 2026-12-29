@@ -3,9 +3,9 @@
      Served by run.ps1 at /__probe/overlay-probe.html -->
 
 <body>
+    <script src="/__probe/probe-tools.js"></script>
     <script>
         (async () => {
-            const sleep = ms => new Promise(r => setTimeout(r, ms));
             const folders = await (await fetch("/themes.json")).json();
             // ?part=2/4: only the second quarter of the themes, so the parts can run side by side
             const [part, parts] = (new URLSearchParams(location.search).get("part") || "1/1").split("/").map(Number);
@@ -140,8 +140,8 @@
                 await new Promise(r => {
                     f.onload = r;
                 });
-                for (let i = 0; i < 250 && !f.contentWindow.overlayReady; i++) await sleep(20);
-                await sleep(60);
+                await until(`${query} to start`, () => f.contentWindow.overlayReady);
+                await nextFrame();
                 return f;
             }
 
@@ -284,11 +284,10 @@
                 const opacity = f => f.contentWindow.getComputedStyle(f.contentDocument.body).opacity;
                 // sends the same update again and again, as the app does: that must not start the wait over
                 const send = async (label, data, wanted, after = 0) => {
-                    for (let i = 0; i < 60; i++) {
+                    await until(`"${label}" to have opacity ${wanted}`, () => {
                         if (data) Object.values(frames).forEach(f => f.contentWindow.applyNowPlaying(data));
-                        if (opacity(frames.hides) === wanted) break;
-                        await sleep(100);
-                    }
+                        return opacity(frames.hides) === wanted;
+                    });
                     await sleep(after);
                     const now = Object.entries(frames).map(([name, f]) => `${name} ${opacity(f)}`);
                     whenPaused.push(`${label}: ${now.join(", ")}`);
@@ -338,13 +337,13 @@
                 w.Date.now = Date.now;
                 w.applyNowPlaying(nothing);
                 const seen = new Set();
-                for (let i = 0; i < 100 && seen.size < 5; i++) {
+                await until("the sample song's bars to move", () => {
                     if (bars().every(level => level > 0)) seen.add(bars().join());
-                    await sleep(50);
-                }
+                    return seen.size >= 5;
+                });
                 sampleSong.push(seen.size < 5 ? `bars don't move: ${bars().join(" ")}` : "bars move");
                 w.applyNowPlaying(song);
-                for (let i = 0; i < 100 && Math.max(...bars()) > 0; i++) await sleep(50);
+                await until("the bars to stop", () => Math.max(...bars()) === 0);
                 sampleSong.push(`real song: ${Math.max(...bars())}`);
                 eq.remove();
 
@@ -400,11 +399,12 @@
                     ww.applyParts();
 
                     // no live connection yet (the stub never opens one): it asks the app for the wave instead
-                    for (let i = 0; i < 40 && !ww.__answerWave; i++) await sleep(50);
+                    await until("the overlay to ask for the wave", () => ww.__answerWave);
+                    const before = path.getAttribute("d");
                     ww.__answerWave?.(new Array(256).fill(0.2));
-                    await sleep(50);
+                    await until("the wave to be drawn", () => path.getAttribute("d") !== before);
                     const others = frames.never.contentWindow.__answerWave ? "asks too" : "doesn't ask";
-                    soundWave.push(`without a connection ${highest()}, default ${others}`);
+                    soundWave.push(`without a connection ${heights()[0]}, default ${others}`);
                     const sample = await open("theme=test-wave&preview=1");
                     const samplePath = sample.contentDocument.querySelector("#wave path");
                     const drawn = data => {
@@ -495,20 +495,17 @@
                 f.remove();
             }
 
-            await fetch("/__result", {
-                method: "POST",
-                body: JSON.stringify({
-                    themes,
-                    energyVars,
-                    partsShown,
-                    barsShown,
-                    whenPaused,
-                    leftOut,
-                    sampleSong,
-                    soundWave,
-                    waveform,
-                    themeNames: names2,
-                }),
+            await sendResult({
+                themes,
+                energyVars,
+                partsShown,
+                barsShown,
+                whenPaused,
+                leftOut,
+                sampleSong,
+                soundWave,
+                waveform,
+                themeNames: names2,
             });
         })();
     </script>
