@@ -55,7 +55,7 @@ The pages also work in a browser, for example at `http://localhost:5000/gallery.
 The big preview shows the theme you picked, running with your current song, or a sample when nothing is playing. Click any other theme to see it there. It gets smaller as you scroll down, and a click on it takes you back to the top.
 
 - **Address and size:** next to the preview are the theme's address for OBS and the size to use. The address shows as dots until you click it or its eye, and **Copy URL** works either way. **1×**, **1.5×** and **2×** change both.
-- **Buttons:** **Copy URL** copies the address, **Open** shows the overlay in your browser, and **Customize** opens the theme in the Theme Editor.
+- **Buttons:** **Copy URL** copies the address, **Open** shows the overlay in your browser, and **Customize** opens the theme in the Theme Editor. To copy another theme's address without opening it first, hover over the theme and click the copy icon next to its star.
 - **Sidebar:** search, or pick a list such as Favorites or Seasonal. Under **Includes** you can find themes with a certain feature, such as an equalizer. If you pick several, you see the themes that have all of them. The button at the top shrinks the sidebar to only icons.
 - **Favorites:** click the star on a theme. Favorites come first in the gallery, and they're also in the tray menu.
 - **Preview background:** the colored dots show the themes on a dark, black, white, green or checkered background, which helps with see-through themes.
