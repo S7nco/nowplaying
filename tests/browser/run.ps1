@@ -504,7 +504,7 @@ Test-Check "a copy that fails doesn't say Copied! (0.3.1 did)" ($now.gallery.cop
 Test-Same "the top bar stays while the gallery scrolls, with the big preview and the sidebar right below it" $now.gallery.topBar "bar 0 to 46, preview from 46, sidebar from 46"
 Test-Same "the big preview gets smaller while the page scrolls, and the themes below it don't jump" $now.gallery.bigShrinks "0: same, 100: same, 1000: 104 small, 100: same, 0: same"
 Test-Same "a click on a card shows that theme in the big preview, and a click on the small preview goes back to the top" $now.gallery.bigPicked "default: no replay, Popup, ?theme=popup, marked, stayed, popup, 2x is double, back to 0: replay"
-Test-Same "the address in the big preview is dots until its eye is clicked, and again after (0.7.0 always showed it)" $now.gallery.bigAddress "dots shown dots"
+Test-Same "the address in the big preview is dots until its eye is clicked, and again after (0.7.0 always showed it, 0.7.1 kept it selected)" $now.gallery.bigAddress "dots, shown and selected, dots"
 Test-Same "the first page shows its lists as rows: the arrows move them, See all opens a grid, and a search shows grids" $now.gallery.rows "Favorites (3) row, Styles (17) row, Game Inspired (5) row, Seasonal (3) row, Examples (12) row, Custom (0) | start | middle | end | last one loads | favorites fit | see all: Styles (17) / Styles, below the preview | search: grids"
 Test-Same "cards don't say cover or progress bar: almost every theme has those" $now.gallery.cardTags "some tags, 0 of those"
 Test-Same "in a browser, the top bar has no window buttons" $now.gallery.windowButtons 0

@@ -101,6 +101,7 @@ document.querySelectorAll(".covered").forEach(box => {
         }
     });
     input.addEventListener("focus", () => input.select());
+    input.addEventListener("blur", () => input.setSelectionRange(0, 0));
     box.append(eye);
 });
 

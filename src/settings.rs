@@ -51,12 +51,19 @@ fn for_page(error: &str) -> String {
     error
         .lines()
         .filter(|line| !line.contains(" |")) // the broken line, and the ^ under it
-        .map(|line| match (line.find('"'), line.rfind('"')) {
-            // 'invalid type: string "my-pc.lan", expected a sequence'
-            (Some(from), Some(to)) if from < to => {
-                format!("{}\"...\"{}", &line[..from], &line[to + 1..])
+        .map(|line| {
+            // 'invalid type: string "my-pc.lan", expected a sequence', or 'floating point `192.168`'
+            let quote = if line.contains("floating point `") {
+                '`'
+            } else {
+                '"'
+            };
+            match (line.find(quote), line.rfind(quote)) {
+                (Some(from), Some(to)) if from < to => {
+                    format!("{}{quote}...{quote}{}", &line[..from], &line[to + 1..])
+                }
+                _ => line.to_string(),
             }
-            _ => line.to_string(),
         })
         .collect::<Vec<_>>()
         .join("\n")
@@ -378,9 +385,10 @@ mod tests {
             "bind_address = 192.168.1.21",
             "bind_address \"192.168.1.21\"",
             "allowed_hosts = \"192.168.1.21\"",
+            "allowed_hosts = [192.168]", // up to 0.7.1 this one still showed
         ] {
             let whole = toml::from_str::<Config>(text).err().unwrap().to_string();
-            assert!(whole.contains("192.168.1.21"), "{whole}");
+            assert!(whole.contains("192.168"), "{whole}");
             let shown = for_page(&whole);
             assert!(!shown.contains("192"), "{shown}");
             // still says where, and what's wrong
