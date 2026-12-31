@@ -145,7 +145,7 @@ function themeUrl(name, scale = 1) {
 function copy(text, button) {
     const show = (label, worked) => {
         // remember the real label once, so quick clicks can't make "Copied!" stick
-        if (!button.dataset.label) button.dataset.label = button.textContent;
+        button.dataset.label ??= button.textContent; // "" on the cards: only an icon
         clearTimeout(button.copyTimer);
         button.textContent = label;
         button.classList.toggle("done", worked);
@@ -204,11 +204,6 @@ function themeLabel(name) {
         .replace(/\b(eq|cp\d+)\b/gi, word => word.toUpperCase());
 }
 
-// Opens the theme in the editor (editor.html#name)
-function customizeLink(name) {
-    return el("a", { className: "open customize", href: `editor.html#${encodeURIComponent(name)}` }, "Customize");
-}
-
 function makeCard(name) {
     const view = el("div", { className: "view" }, el("div", { className: "ph" }, "Loading preview"));
     view.dataset.theme = name;
@@ -230,12 +225,12 @@ function makeCard(name) {
     star.dataset.name = name;
     star.addEventListener("click", () => toggleFavorite(name));
 
-    const copyBtn = el("button", { className: "copy primary" }, "Copy URL");
+    const copyBtn = el("button", { className: "copy copy-icon", title: "Copy URL" }); // the icon is in gallery.css
     copyBtn.addEventListener("click", () => copy(themeUrl(name), copyBtn));
 
     const label = themeLabel(name);
 
-    const size = el("span", { className: "tag size", title: "Width × Height for the OBS browser source" });
+    const size = el("span", { className: "size", title: "Width × Height for the OBS browser source" });
 
     const card = el(
         "div",
@@ -245,16 +240,9 @@ function makeCard(name) {
             "div",
             { className: "row" },
             el("span", { className: "name" }, label),
-            el(
-                "div",
-                { className: "action" },
-                star,
-                el("a", { className: "open", href: themeUrl(name), target: "_blank", rel: "noopener" }, "Open"),
-                copyBtn,
-            ),
+            el("div", { className: "action" }, copyBtn, star),
         ),
-        el("div", { className: "tags" }, size),
-        customizeLink(name),
+        el("div", { className: "tags" }, el("span", { className: "kinds" }), size),
     );
     card.dataset.name = name;
     markCard(card);

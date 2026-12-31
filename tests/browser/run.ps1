@@ -497,7 +497,7 @@ Test-Same "favorites sort ignoring capitals (0.3.0 put Halloween first)" $now.ga
 Test-Check "searching the name shown on a card finds it (0.3.1 needed the file name)" ($now.gallery.searchShownName -eq 1 -and $now.gallery.searchFileName -eq 1) "radio tuner -> $($now.gallery.searchShownName), radio-tuner -> $($now.gallery.searchFileName)"
 Test-Check "a search with no results says so (0.3.1 showed a blank page)" ($now.gallery.noResultsMessage -ne "(blank page)") $now.gallery.noResultsMessage
 Test-Check "with no custom themes, the Custom section says how to make one (0.4.2 said 'No results found.')" ($now.gallery.emptyCustom -match "Save As") $now.gallery.emptyCustom
-Test-Same "Copy URL goes back to its label after two quick clicks (0.3.1 stayed on Copied!)" $now.gallery.copyLabelAfterTwoClicks "Copy URL"
+Test-Same "a card's copy icon comes back after two quick clicks (0.3.1 stayed on Copied!)" $now.gallery.copyLabelAfterTwoClicks "the icon"
 Test-Same "a second Copy URL click restarts its 'Copied!' time (0.3.2 kept the first click's timer)" $now.gallery.copyLabelSoonAfterSecondClick "Copied!"
 Test-Same "without the clipboard API, the big preview still copies, the older way (0.3.1 couldn't)" $now.gallery.copyFocusWithoutClipboard "TEXTAREA"
 Test-Check "a copy that fails doesn't say Copied! (0.3.1 did)" ($now.gallery.copyLabelWhenItFails -and $now.gallery.copyLabelWhenItFails -ne "Copied!") $now.gallery.copyLabelWhenItFails
@@ -506,6 +506,8 @@ Test-Same "the big preview gets smaller while the page scrolls, and the themes b
 Test-Same "a click on a card shows that theme in the big preview, and a click on the small preview goes back to the top" $now.gallery.bigPicked "default: no replay, Popup, ?theme=popup, marked, stayed, popup, 2x is double, back to 0: replay"
 Test-Same "the address in the big preview is dots until its eye is clicked, and again after (0.7.0 always showed it, 0.7.1 kept it selected)" $now.gallery.bigAddress "dots, shown and selected, dots"
 Test-Same "the first page shows its lists as rows: the arrows move them, See all opens a grid, and a search shows grids" $now.gallery.rows "Favorites (3) row, Styles (17) row, Game Inspired (5) row, Seasonal (3) row, Examples (12) row, Custom (0) | start | middle | end | last one loads | favorites fit | see all: Styles (17) / Styles, below the preview | search: grids"
+Test-Same "a card has only the copy icon and the star (0.7.1 also had Open and Customize)" $now.gallery.cardButtons "Copy URL, Add to favorites"
+Test-Same "the cards show the size on the right" $now.gallery.cardSize "sizes on the right"
 Test-Same "cards don't say cover or progress bar: almost every theme has those" $now.gallery.cardTags "some tags, 0 of those"
 Test-Same "in a browser, the top bar has no window buttons" $now.gallery.windowButtons 0
 Test-Same "each list in the gallery's sidebar shows as many themes as it says, and Clear turns the filters off" $now.gallery.sideLists "Styles: right, cover: fewer, Clear: right, All themes: right / on: All themes"
@@ -534,7 +536,7 @@ Test-Check "opened from another device, the settings page says why and shows not
 Test-Check "a hidden settings tab asks for nothing and closes the levels connection, then catches up when shown (0.5.0 kept polling)" ($now.hidden.whileHidden -eq "asked: nothing / open sockets: 0 / new sockets: 0" -and $now.hidden.shownAgain -eq "open sockets: 1 / settings: true / detected: true" -and $now.hidden.quickSwitch -eq "open sockets: 1 / levels asked: 0" -and -not $now.hidden.errors) ($now.hidden | ConvertTo-Json -Compress)
 
 $edit = $now.editor
-Test-Same "the gallery's Customize link opens that theme in the editor" $now.gallery.customize $true
+Test-Same "the big preview's Customize link opens its theme in the editor" $now.gallery.customize $true
 Test-Check "the editor shows its controls and a sample song" ($edit.controls -match "titleSize" -and $edit.controls -match "background" -and $edit.sample -eq "Sample Song Title") "$($edit.controls) / $($edit.sample)"
 Test-Check "a live stream playing doesn't hide controls (0.4.0 hid the bar and cover ones)" ($now.editorLive.controls -match "barFill" -and $now.editorLive.controls -match "cover") $now.editorLive.controls
 Test-Check "a whole slider drag is one Undo step" ($edit.oneUndoTakesTheDragBack -eq $true -and $edit.redone -eq "40px") "$($edit.oneUndoTakesTheDragBack) $($edit.redone)"

@@ -156,7 +156,7 @@ function showTags(frame, view) {
 
     // almost every theme has a cover and a progress bar, so those are only in the sidebar's filters
     const tags = readTags(frame).filter(t => t !== "cover" && t !== "progress bar");
-    box.replaceChildren(box.querySelector(".size"), ...tags.map(t => el("span", { className: "tag" }, t)));
+    box.querySelector(".kinds").textContent = tags.join(" · ");
 }
 
 // Measures the overlay and scales the frame so the overlay fits the card or the big preview, centered

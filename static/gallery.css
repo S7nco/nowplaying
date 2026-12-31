@@ -724,32 +724,36 @@ a.chip {
     gap: 6px;
 }
 
+.card .row {
+    padding: 8px 12px 2px;
+}
+
+/* under the name: what kind of theme it is, and its size on the right */
 .tags {
     display: flex;
-    flex-wrap: wrap;
-    gap: 5px;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    min-height: 31px; /* the same before the preview has loaded */
     padding: 0 12px 10px;
+    font-size: 12px;
+    color: var(--muted);
 }
 
-.tags:empty {
-    display: none;
-}
-
-.tag {
-    font-size: 11px;
-    line-height: 1;
-    padding: 4px 8px;
-    border-radius: 10px;
+.tags .size {
+    flex-shrink: 0;
+    padding: 4px 7px;
+    border: 1px solid var(--line-strong);
+    border-radius: 5px;
     background: var(--hover);
-    color: var(--subtle);
-}
-
-.tag.size {
-    font-variant-numeric: tabular-nums;
+    color: var(--text);
+    font-size: 11px;
     font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    line-height: 1;
 }
 
-.tag.size:empty {
+.tags .size:empty {
     display: none;
 }
 
@@ -769,7 +773,7 @@ a.chip {
 }
 
 /* ============================================================
-   Buttons: Open and Copy URL (on cards and in the big view)
+   Buttons: Open and Copy URL (in the big preview), and the copy icon on the cards
    ============================================================ */
 
 .open,
@@ -798,6 +802,22 @@ a.chip {
 .copy:hover {
     background: var(--hover);
     border-color: var(--ring);
+}
+
+/* on the cards: an icon, until it says "Copied!" */
+.copy-icon {
+    padding: 4px;
+    border-color: transparent;
+    color: var(--muted);
+}
+
+.copy-icon:empty::before {
+    content: "";
+    display: block;
+    width: 16px;
+    height: 16px;
+    background: currentColor;
+    mask: url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h8"/></svg>');
 }
 
 /* the main button: after .copy, so it wins; before .copy.done, so "Copied!" still shows */
@@ -896,33 +916,12 @@ a.chip {
 }
 
 /* ============================================================
-    "Customize" in the corner of a card's preview: 
-    shown on hover or keyboard focus
-    =========================================================== */
-.card {
-    position: relative;
-}
-
-.card .customize {
-    position: absolute;
-    top: 8px;
-    right: 8px;
-    padding: 3px 8px;
-    font-size: 11px;
-    color: #e6e9f0;
-    background: rgba(0, 0, 0, 0.6);
-    opacity: 0;
-}
-
-.card:hover .customize,
-.card .customize:focus-visible {
-    opacity: 1;
-}
-
-/* no mouse to hover with: always show it */
-@media (hover: none) {
-    .card .customize {
-        opacity: 1;
+   The copy icon on a card: shown on hover or keyboard focus, and while it says how it went
+   ============================================================ */
+/* only with a mouse: a touch screen can't hover, so there it always shows */
+@media (hover: hover) {
+    .card:not(:hover) .copy-icon:not(:focus-visible, .done, .failed) {
+        opacity: 0;
     }
 }
 

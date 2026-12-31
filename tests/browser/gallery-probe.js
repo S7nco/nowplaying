@@ -31,7 +31,10 @@
     r.emptyCustom = afterTitle?.classList.contains("empty") ? afterTitle.textContent : "(no message)";
 
     const card = document.querySelector("#sections .card");
-    r.customize = card.querySelector(".customize")?.getAttribute("href") === "editor.html#" + card.dataset.name;
+    // what's on a card. Open and Customize are only in the big preview (since 0.7.2)
+    r.cardButtons = [...card.querySelectorAll("button, a")].map(b => b.title).join(", ");
+    const bigTheme = document.querySelector(".card.on")?.dataset.name;
+    r.customize = document.getElementById("bigEdit")?.getAttribute("href") === "editor.html#" + bigTheme;
     const link = document.getElementById("settingsLink");
     r.settingsLink = link && link.offsetWidth ? link.getAttribute("href") : "(none)";
 
@@ -122,7 +125,7 @@
         r.side = sides.join(" / ");
     }
 
-    // Copy URL clicked twice quickly must go back to "Copy URL" (0.3.1 stayed on "Copied!")
+    // the copy icon clicked twice quickly must go back to the icon, which has no text (0.3.1 stayed on "Copied!")
     Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText: async () => {} } });
     const copyButton = document.querySelector("#sections .copy");
     copyButton.click();
@@ -132,8 +135,8 @@
     // (0.3.2 kept the first click's timer by mistake and switched back 0.6 s early)
     await sleep(900);
     r.copyLabelSoonAfterSecondClick = copyButton.textContent;
-    await until("the Copy URL label", () => copyButton.textContent !== "Copied!");
-    r.copyLabelAfterTwoClicks = copyButton.textContent;
+    await until("the copy icon", () => copyButton.textContent !== "Copied!");
+    r.copyLabelAfterTwoClicks = copyButton.textContent || "the icon";
 
     // the big preview shrinks as the page scrolls, pixel for pixel, and the themes below it never jump
     if (document.getElementById("bigBar")) {
@@ -230,7 +233,11 @@
         document.body.scrollTop = 0;
         r.rows = rows.join(" | ");
         await previewsLoaded();
-        const tags = text("#sections .tag:not(.size)");
+        const tags = text("#sections .kinds").flatMap(kinds => kinds.split(" · ").filter(Boolean));
+        const sizes = [...document.querySelectorAll("#sections .size")].filter(s => s.textContent); // loaded ones
+        const right = e => Math.round(e.getBoundingClientRect().right);
+        r.cardSize = sizes.length > 0 && sizes.every(s => /^\d+×\d+$/.test(s.textContent)) ? "sizes" : "no sizes";
+        r.cardSize += ` ${sizes.every(s => right(s) === right(s.closest(".card")) - 13) ? "on the right" : "not on the right"}`;
         r.cardTags = `${tags.length > 0 ? "some" : "no"} tags, ${tags.filter(t => t === "cover" || t === "progress bar").length} of those`;
     }
 
