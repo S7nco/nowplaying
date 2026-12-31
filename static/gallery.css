@@ -956,7 +956,7 @@ a.chip {
 /* takes what's left of the height gallery-big.js gives the whole thing */
 .big-stage {
     position: relative;
-    flex: 1 1 clamp(230px, 44vh, 460px);
+    flex: 1 1 clamp(210px, 32vh, 380px);
     min-height: 0;
     overflow: hidden;
     background: var(--preview-bg);
